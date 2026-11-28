@@ -4,10 +4,9 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -19,11 +18,18 @@ import java.util.UUID
 
 data class ModelDownload(val modelId: String, val done: Long, val total: Long)
 
-class VocauxViewModel(app: Application) : AndroidViewModel(app) {
-    private val ctx get() = getApplication<Application>()
-    val settings = Settings(app)
-    val models = ModelStore(app)
-    private val repo = Repo(app)
+/** Moteur de l'app, partagé par tout le processus : il ne dépend pas de l'écran.
+ *  La transcription continue écran éteint ou app fermée (le service au premier plan garde le processus en vie). */
+class VocauxViewModel private constructor(private val ctx: Application) {
+    private val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    companion object {
+        @Volatile private var instance: VocauxViewModel? = null
+        fun get(app: Application) = instance ?: synchronized(this) { instance ?: VocauxViewModel(app).also { instance = it } }
+    }
+    val settings = Settings(ctx)
+    val models = ModelStore(ctx)
+    private val repo = Repo(ctx)
     private val transcriber = Transcriber(models)
     private val queueLock = Mutex()
 
@@ -101,9 +107,13 @@ class VocauxViewModel(app: Application) : AndroidViewModel(app) {
             update(v.id) { it.copy(status = Status.TRANSCRIBING, duration = samples.size / 16000.0) }
             status.value = "Transcription en cours…"
             progress.value = 0f
+            val left = items.value.count { it.status == Status.PENDING } + 1
             val lang = settings.language.takeIf { it != "auto" } ?: ""
             val text = withContext(Dispatchers.Default) {
-                transcriber.transcribe(m, lang, samples) { p -> progress.value = p }
+                transcriber.transcribe(m, lang, samples) { p ->
+                    progress.value = p
+                    WorkService.update(ctx, "Transcription de « ${v.name} »" + (if (left > 1) " ($left en attente)" else ""), p)
+                }
             }
             update(v.id) { it.copy(status = Status.DONE, text = text, corrected = "", summary = "", model = m.label) }
             if (settings.autoSummary && settings.apiKey.isNotBlank() && text.isNotBlank()) summarize(v.id)
@@ -115,10 +125,15 @@ class VocauxViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun downloadModel(m: AsrModel) = withContext(Dispatchers.IO) {
         try {
             download.value = ModelDownload(m.id, 0, m.sizeMb * 1_048_576L)
-            models.download(m, { d, t -> download.value = ModelDownload(m.id, d, t) })
+            WorkService.start(ctx)
+            models.download(m, { d, t ->
+                download.value = ModelDownload(m.id, d, t)
+                WorkService.update(ctx, "Téléchargement de ${m.label} : ${d / 1_048_576} / ${t / 1_048_576} Mo", if (t > 0) d.toFloat() / t else 0f)
+            })
         } finally {
             download.value = null
             modelVersion.update { it + 1 }
+            if (!queueLock.isLocked) WorkService.stop(ctx)
         }
     }
 
@@ -176,7 +191,6 @@ class VocauxViewModel(app: Application) : AndroidViewModel(app) {
         } finally { busyIds.update { it - id } }
     }
 
-    override fun onCleared() { transcriber.release() }
 
     fun handleIntent(intent: Intent?) {
         intent ?: return
