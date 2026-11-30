@@ -16,6 +16,20 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur,
 - Le service worker ne supprime plus les caches de l'app Vocaux et ne répond plus à sa place.
 - Page et données chargées depuis le réseau en priorité (cache si hors ligne) : la dernière version arrive tout de suite.
 - Numéro de version visible, « Quoi de neuf ? », notification après mise à jour et proposition de recharger.
+- La bannière « Installer l'app » est masquée quand une fenêtre est ouverte (elle bloquait Like/Nope, « Voir les N titres »…).
+- Swipe : l'état est mis à jour dès le geste ; « Annuler » juste après un geste annule bien la bonne carte ;
+  « Masquer » depuis la fiche ouverte en Swipe s'annule avec ↩ (favori compris).
+- Catalogue live : 6 requêtes TMDB à la fois, nouvel essai sur 429/5xx ; un catalogue incomplet est affiché
+  mais n'est plus mis en cache 7 jours.
+- Grille rendue par paquets de 90 titres (le catalogue live en compte plusieurs milliers).
+- Notifications : pleine largeur, et en haut de l'écran quand une fenêtre est ouverte.
+- Prénoms composés acceptés ; données locales abîmées ignorées au lieu de bloquer l'app.
+- OMDb : pause d'une heure quand le quota est atteint ; requêtes partagées.
+- Retirer un favori depuis la fiche met « Ma liste » à jour ; « Recharger » proposé seulement si utile.
+- Tuiles : titre sur toute la largeur, cœur en haut à gauche ; cœur de la vue liste en 44 px.
+- Sécurité : code de langue inconnu échappé avant affichage.
+- Après avoir fermé une fiche en la glissant, ou passé une carte Swipe au doigt, l'appui suivant n'est plus
+  « avalé » (le navigateur lançait un défilement par inertie que cet appui servait à arrêter).
 
 ## 2.1.0 — 30 novembre 2026
 - Filtres appliqués dès qu'on touche une puce (bouton « Voir les N titres »).

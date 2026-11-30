@@ -53,6 +53,9 @@
   .wrap{max-width:1240px;margin:0 auto;}
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
   body.noscroll{overflow:hidden;}
+  body.noscroll .installbar{display:none;}                 /* ne recouvre plus les boutons des fenêtres */
+  .ov .back{touch-action:none;}                            /* iOS : glisser sur le fond ne fait pas défiler la page */
+  .setup{overscroll-behavior:contain;}
 
   header{padding:calc(16px + var(--st)) 16px 2px;}
   .brand{display:flex;align-items:center;gap:7px;}
@@ -166,15 +169,17 @@
   .tile .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     font-size:46px;font-weight:900;color:rgba(255,255,255,.13);letter-spacing:-2px;}
   .tile .scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.15) 48%,transparent 70%);}
-  .tile .cap{position:absolute;left:8px;right:42px;bottom:8px;pointer-events:none;}
-  .tile .ct{font-size:12.5px;font-weight:800;line-height:1.18;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 4px rgba(0,0,0,.6);}
+  .tile .cap{position:absolute;left:8px;right:8px;bottom:8px;pointer-events:none;}
+  .tile .cm{display:flex;align-items:center;gap:5px;}
+  .tile .cm .pdot{width:7px;height:7px;flex:none;box-shadow:none;}
+  .tile .ct{overflow-wrap:anywhere;font-size:12.5px;font-weight:800;line-height:1.18;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 4px rgba(0,0,0,.6);}
   .tile .cm{font-size:10.5px;color:#d8d8e6;margin-top:2px;}
   .badge-rate{position:absolute;top:7px;right:7px;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);
     color:var(--gold);font-size:11.5px;font-weight:800;padding:3px 6px;border-radius:8px;}
   .pdots{position:absolute;top:9px;left:9px;display:flex;gap:4px;}
   .pdot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35);}
   .pdot.netflix{background:var(--netflix);} .pdot.prime{background:var(--prime);} .pdot.disney{background:var(--disney);}
-  .tile .fav{position:absolute;bottom:6px;right:6px;z-index:2;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;
+  .tile .fav{position:absolute;top:4px;left:4px;z-index:2;width:36px;height:36px;border-radius:50%;border:none;cursor:pointer;
     background:rgba(0,0,0,.5);backdrop-filter:blur(3px);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;line-height:1;}
   .tile .fav.on{color:var(--accent2);}
 
@@ -197,9 +202,10 @@
   .pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border);color:var(--dim);}
   .pill.plat{color:#fff;border:none;}
   .pill.plat.netflix{background:var(--netflix);} .pill.plat.prime{background:var(--prime);color:#04222e;} .pill.plat.disney{background:var(--disney);}
-  .card .heart{margin-left:auto;background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;line-height:1;align-self:center;}
+  .card .heart{margin:-10px -8px -10px auto;width:44px;height:44px;background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;line-height:1;align-self:center;}
   .card .heart.on{color:var(--accent2);}
 
+  .moresent{grid-column:1/-1;height:1px;}
   .empty{grid-column:1/-1;text-align:center;color:var(--dim);padding:46px 24px;font-size:14px;}
   .empty .big{display:block;font-size:42px;margin-bottom:10px;}
   .empty button{margin-top:16px;border:none;cursor:pointer;font-weight:800;font-size:14px;padding:11px 18px;border-radius:12px;
@@ -275,14 +281,17 @@
   .dactions .danger{background:#e5354f;color:#fff;}
 
   /* toast (retour discret + Annuler) */
-  .toast{position:fixed;left:50%;bottom:calc(18px + var(--sb));z-index:120;transform:translate(-50%,140%);opacity:0;
+  .toast{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(18px + var(--sb));z-index:120;transform:translateY(140%);opacity:0;
     display:flex;align-items:center;gap:12px;max-width:min(92vw,460px);padding:11px 12px 11px 16px;border-radius:14px;
     background:var(--txt);color:var(--bg);font-size:13.5px;font-weight:700;box-shadow:0 14px 34px -12px rgba(0,0,0,.7);
     transition:transform .28s cubic-bezier(.2,.9,.3,1),opacity .2s;pointer-events:none;}
-  .toast.show{transform:translate(-50%,0);opacity:1;pointer-events:auto;}
+  .toast.show{transform:none;opacity:1;pointer-events:auto;}
+
   .toast span{flex:1;min-width:0;}
   .toast button{background:none;border:none;color:var(--accent2);font-weight:900;font-size:13.5px;cursor:pointer;padding:4px 6px;white-space:nowrap;}
   body.ib .toast{bottom:calc(84px + var(--sb));}
+  body.noscroll .toast{bottom:auto;top:calc(14px + var(--st));transform:translateY(-160%);}   /* fenêtre ouverte : en haut, loin des boutons (prioritaire sur la règle ci-dessus) */
+  body.noscroll .toast.show{transform:none;}
 
   /* roulette */
   #roul .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:92vh;overflow-y:auto;
@@ -619,7 +628,14 @@
       "Tiroirs et fiche : on les ferme en glissant vers le bas ; vrai bouton ✕ sur la fiche",
       "Boutons de fermeture plus grands (40 px)",
       "L'app ne vide plus le cache hors-ligne de Vocaux",
-      "Numéro de version, « Quoi de neuf » et proposition de recharger quand une mise à jour arrive"]],
+      "Numéro de version, « Quoi de neuf » et proposition de recharger quand une mise à jour arrive",
+      "La bannière « Installer l'app » ne bloque plus les boutons des fenêtres (Swipe, Filtres…)",
+      "Swipe : « Annuler » juste après un geste annule bien la bonne carte",
+      "Catalogue : 6 requêtes TMDB à la fois avec nouvel essai ; un catalogue incomplet n'est plus gardé 7 jours",
+      "Grille bien plus fluide : les titres s'affichent par paquets en défilant",
+      "Prénoms composés acceptés (JEAN PIERRE), données locales abîmées sans effet, quota OMDb ménagé",
+      "Titres des tuiles lisibles en entier ; cœur de la vue liste plus facile à toucher",
+      "Après avoir fermé une fiche ou passé une carte d'un geste, l'appui suivant n'est plus perdu"]],
     ["2.1.0","2026-11-30",["Filtres appliqués dès qu'on touche une puce",
       "Humeur + Genre fusionnés en 10 genres clairs, avec le nombre de titres",
       "Périodes, langues les plus fréquentes, tri « Mieux notés »"]],
@@ -705,7 +721,10 @@
 
   /* ---- profils (multi-utilisateurs locaux, max 4) ---- */
   const PROFKEY="orq_profiles_v1", CURKEY="orq_cur_profile";
-  let profiles=[]; try{ profiles=JSON.parse(localStorage.getItem(PROFKEY)||"[]"); }catch(e){}
+  /* lecture sûre : JSON invalide OU mauvais type -> valeur par défaut (une donnée abîmée ne bloque plus l'app) */
+  function loadJSON(k, def, ok){ try{ const v=JSON.parse(localStorage.getItem(k)); if(v!=null && ok(v)) return v; }catch(e){} return def; }
+  const isObj = v => typeof v==='object' && !Array.isArray(v);
+  let profiles=loadJSON(PROFKEY,[],Array.isArray).filter(p=>p && typeof p.id==='string' && typeof p.name==='string' && p.name.trim());
   // migration : tout prénom passe en majuscules sans accents (idempotent)
   { const up=s=>(s||"").trim().normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
     let _m=false; profiles.forEach(p=>{ const n=up(p.name); if(n!==p.name){ p.name=n; _m=true; } });
@@ -768,7 +787,7 @@
   const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
 
   const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-  const normName = s => (s||"").trim().normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();   // KEVIN, TITIA, FRANCOIS…
+  const normName = s => (s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();   // KEVIN, JEAN PIERRE…
   const esc = s => s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function initials(t){const p=t.replace(/[^\p{L}\p{N} ]/gu,"").trim().split(/\s+/).filter(Boolean);return ((p[0]?.[0]||"")+(p[1]?.[0]||"")).toUpperCase()||"?";}
   function hueOf(t){let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))%360;return h;}
@@ -793,7 +812,7 @@
     ar:["🇸🇦","Arabe"], he:["🇮🇱","Hébreu"], sw:["🇰🇪","Swahili"], am:["🇪🇹","Amharique"], af:["🇿🇦","Afrikaans"], zu:["🇿🇦","Zoulou"], xh:["🇿🇦","Xhosa"],
     yo:["🇳🇬","Yoruba"], ig:["🇳🇬","Igbo"], ha:["🇳🇬","Haoussa"], so:["🇸🇴","Somali"], mg:["🇲🇬","Malgache"], mi:["🇳🇿","Maori"]
   };
-  const langLabel = code => LANGS[code] ? `${LANGS[code][0]} ${LANGS[code][1]}` : (code?`🌐 ${code.toUpperCase()}`:`🌐 Inconnue`);
+  const langLabel = code => LANGS[code] ? `${LANGS[code][0]} ${LANGS[code][1]}` : (code?`🌐 ${esc(String(code).toUpperCase())}`:`🌐 Inconnue`);
 
   /* ---- options des filtres (partagées entre le panneau principal et le Mode Swipe) ---- */
   const RATING_OPTS=[[0,"Toutes"],[6,"★ 6+"],[7,"★ 7+"],[7.5,"★ 7,5+"],[8,"★ 8+"]];
@@ -853,7 +872,7 @@
   try{ localStorage.removeItem("orq_posters_v1"); }catch(e){}
   const DEFAULT_TMDB="750aa479ccc2bdc391190f07374bc600";   // clé v3 (lecture seule, gratuite)
   let tmdbKey=DEFAULT_TMDB; try{ const s=localStorage.getItem(TMDBK); if(s) tmdbKey=s; }catch(e){}
-  let posters={}; try{posters=JSON.parse(localStorage.getItem(PCACHE)||"{}");}catch(e){}
+  let posters=loadJSON(PCACHE,{},isObj);
   const savePosters=()=>{try{localStorage.setItem(PCACHE,JSON.stringify(posters));}catch(e){}};
   /* requêtes en cours partagées : une seule recherche par titre, et un échec réseau n'est jamais mémorisé
      (avant, une coupure passagère pouvait enregistrer « pas d'affiche » pour toujours) */
@@ -866,7 +885,7 @@
       try{
         const type=m.type==="film"?"movie":"tv";
         const yk=m.type==="film"?"primary_release_year":"first_air_date_year";
-        const j=await tmdb(`/search/${type}?language=fr-FR&include_adult=false&query=${encodeURIComponent(m.t)}&${yk}=${m.year}`);
+        const j=await tmdbQ(`/search/${type}?language=fr-FR&include_adult=false&query=${encodeURIComponent(m.t)}&${yk}=${m.year}`);
         const hit=(j.results||[]).find(x=>x.poster_path);
         posters[m.t] = hit ? "https://image.tmdb.org/t/p/w342"+hit.poster_path : "";
         savePosters();
@@ -890,10 +909,11 @@
     else el.classList.add('noposter');
   }
   let io=null;
+  const moreIO=new IntersectionObserver(ents=>{ if(ents.some(e=>e.isIntersecting)) showMore(); },{rootMargin:"1200px"});
   function setupPosters(){
-    if(io){io.disconnect();io=null;}
+    const ms=$('moreSent'); moreIO.disconnect(); if(ms) moreIO.observe(ms);
     if(!tmdbKey) return;
-    io=new IntersectionObserver(ents=>{ents.forEach(en=>{
+    if(!io) io=new IntersectionObserver(ents=>{ents.forEach(en=>{
       if(!en.isIntersecting) return;
       const el=en.target; io.unobserve(el); const m=byTitle(el.dataset.t);
       if(m) loadHeadPoster(el,m);
@@ -902,7 +922,7 @@
         if(syn && !syn.dataset.done){ syn.dataset.done="1"; fetchDetail(m).then(d=>{ if(d&&d.overview) syn.textContent=d.overview; }); }
       }
     });},{rootMargin:"300px"});
-    resultsEl.querySelectorAll('[data-poster]').forEach(el=>io.observe(el));
+    resultsEl.querySelectorAll('[data-poster]:not([data-obs])').forEach(el=>{ el.dataset.obs="1"; io.observe(el); });
   }
 
   /* ---- index par identifiant unique (titre peut exister sur 2 plateformes) ---- */
@@ -1000,10 +1020,9 @@
   function tileHTML(m){
     return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
-      <span class="pdots">${m.plats.map(p=>`<span class="pdot ${p}"></span>`).join("")}</span>
       ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}
       <button class="fav ${isFav(m.t)?'on':''}" data-fav="${esc(m.t)}" aria-label="Ma liste" aria-pressed="${isFav(m.t)}">${isFav(m.t)?'♥':'♡'}</button>
-      <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${metaLine(m)}</span></span>
+      <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${m.plats.map(p=>`<span class="pdot ${p}" title="${PLAT[p]}"></span>`).join("")}${metaLine(m)}</span></span>
     </article>`;
   }
   function cardHTML(m){
@@ -1036,8 +1055,20 @@
                                              : ["🎬","Aucun titre ne correspond."];
       resultsEl.innerHTML=`<div class="empty"><span class="big">${msg[0]}</span>${msg[1]}${fa?'<br><button type="button" id="emptyReset">Réinitialiser les filtres</button>':''}</div>`; return;
     }
-    const fn = state.view==="grid"?tileHTML:cardHTML;
-    resultsEl.innerHTML = filtered.map(fn).join("");
+    if(io) io.disconnect();   // on repart d'une grille neuve
+    shownN = Math.min(PAGE, filtered.length);
+    resultsEl.innerHTML = filtered.slice(0,shownN).map(itemHTML).join("") + moreHTML();
+    setupPosters();
+  }
+  /* rendu par paquets : on n'injecte que ce qui est proche de l'écran (catalogue live = plusieurs milliers de titres) */
+  const PAGE=90; let shownN=0;
+  const itemHTML = m => state.view==="grid" ? tileHTML(m) : cardHTML(m);
+  const moreHTML = () => shownN<filtered.length ? `<div class="moresent" id="moreSent" aria-hidden="true"></div>` : "";
+  function showMore(){
+    const s=$('moreSent'); if(!s) return;
+    const next=filtered.slice(shownN, shownN+PAGE); shownN+=next.length;
+    s.insertAdjacentHTML('beforebegin', next.map(itemHTML).join(""));
+    if(shownN>=filtered.length) s.remove();
     setupPosters();
   }
   async function clearFavs(){
@@ -1164,12 +1195,13 @@
               {label:"Clé OMDb (Rotten Tomatoes, IMDb)", placeholder:"ex. 1a2b3c4d", value:get(OMDBK)}]});
     if(v===null) return;
     const [key, okey]=v.map(x=>x.trim());
+    for(let i=0; liveBusy && i<150; i++) await sleep(200);   // un rechargement est en cours : on attend sa fin avant de changer de clé
     if(key){ tmdbKey=key; try{localStorage.setItem(TMDBK,key);}catch(e){} }
     else { tmdbKey=DEFAULT_TMDB; try{localStorage.removeItem(TMDBK);}catch(e){} }
     if(okey){ OMDB_KEY=okey; try{localStorage.setItem(OMDBK,okey);}catch(e){} }
     else { OMDB_KEY=DEFAULT_OMDB; try{localStorage.removeItem(OMDBK);}catch(e){} }
     document.body.classList.toggle('tmdb', !!tmdbKey);
-    if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); }
+    if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); omdbPauseUntil=0; }
     if(tmdbKey!==old){   // clé changée -> on recharge, et on dit si la clé marche
       try{ localStorage.removeItem(LIVEKEY); }catch(e){} detailCache={}; saveDetail();
       const ok=await goLive(true);
@@ -1214,7 +1246,7 @@
 
   /* ---- détails enrichis (synopsis, durée, distribution, âge) via TMDB, mis en cache durablement ---- */
   const DCACHE="orq_detail_v1";
-  let detailCache={}; try{ detailCache=JSON.parse(localStorage.getItem(DCACHE)||"{}"); }catch(e){}
+  let detailCache=loadJSON(DCACHE,{},isObj);
   const saveDetail=()=>{ try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e){} };
   const detailReq={};
   function fetchDetail(m){
@@ -1247,11 +1279,16 @@
   let OMDB_KEY=DEFAULT_OMDB; try{ const s=localStorage.getItem(OMDBK); if(s) OMDB_KEY=s; }catch(e){}
   const OCACHE="orq_omdb_v2";   // v2 : idem pour les notes (l'ancien pouvait garder des vides dus au quota)
   try{ localStorage.removeItem("orq_omdb_v1"); }catch(e){}
-  let omdbCache={}; try{ omdbCache=JSON.parse(localStorage.getItem(OCACHE)||"{}"); }catch(e){}
+  let omdbCache=loadJSON(OCACHE,{},isObj);
   const saveOmdb=()=>{ try{ localStorage.setItem(OCACHE,JSON.stringify(omdbCache)); }catch(e){} };
-  async function fetchOmdb(imdbId){
-    if(!imdbId || !OMDB_KEY) return null;
-    if(imdbId in omdbCache) return omdbCache[imdbId];
+  let omdbPauseUntil=0; const omdbReq={};
+  function fetchOmdb(imdbId){
+    if(!imdbId || !OMDB_KEY) return Promise.resolve(null);
+    if(imdbId in omdbCache) return Promise.resolve(omdbCache[imdbId]);
+    if(Date.now()<omdbPauseUntil) return Promise.resolve(null);   // quota épuisé : on n'insiste pas (clé partagée)
+    return omdbReq[imdbId] || (omdbReq[imdbId]=fetchOmdbNow(imdbId).finally(()=>{ delete omdbReq[imdbId]; }));
+  }
+  async function fetchOmdbNow(imdbId){
     try{
       const r=await fetch(`https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(OMDB_KEY)}`);
       const d=await r.json();
@@ -1267,7 +1304,8 @@
       } else if(d && /not found|incorrect imdb/i.test(d.Error||"")){
         omdbCache[imdbId]=null; saveOmdb();   // titre réellement sans données externes
       } else {
-        return null;   // clé invalide / non activée, quota du jour atteint… : on ne fige rien, nouvel essai plus tard
+        if(/limit|api key/i.test((d&&d.Error)||"")) omdbPauseUntil=Date.now()+3600e3;   // quota / clé : pause 1 h
+        return null;   // on ne fige rien, nouvel essai plus tard
       }
     }catch(e){ return null; }
     return omdbCache[imdbId];
@@ -1342,13 +1380,15 @@
     $('sFav').onclick=()=>{ toggleFav(m.t); const on=isFav(m.t);
       $('sFav').innerHTML=favLbl(); $('sFav').classList.toggle('on',on);
       toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`);
-      resultsEl.querySelectorAll(`[data-fav="${cssEsc(m.t)}"]`).forEach(card=>{card.classList.toggle('on',on);card.textContent=on?'♥':'♡';});};
+      if(state.favOnly) render();
+      else resultsEl.querySelectorAll(`[data-fav="${cssEsc(m.t)}"]`).forEach(card=>{card.classList.toggle('on',on);card.textContent=on?'♥':'♡';card.setAttribute('aria-pressed',on);});};
     $('sAgain').onclick=()=>{const pool=(filtered.length?filtered:DATA).filter(x=>x!==m);if(pool.length) openSheet(pool[Math.floor(Math.random()*pool.length)]);};
     $('sHide').onclick=()=>{
-      const wasFav=isFav(m.t), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m;
-      addHidden(m.t); if(wasFav) toggleFav(m.t);
+      const wasFav=isFav(m.t), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
+      if(wasFav) toggleFav(m.t);
       closeOv('sheet');
-      if(fromSwipe && topCard) fly('nope'); else render();   // depuis le Swipe : la carte part aussi
+      if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`🙈 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
+      addHidden(m.t); render();
       toast(`🙈 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav && !isFav(m.t)) toggleFav(m.t); render(); });
     };
     $('sClose').onclick=()=>closeOv('sheet');
@@ -1363,8 +1403,11 @@
       if(e.pointerType==='mouse' || box.scrollTop>0 || !e.target.closest(handleSel) || e.target.closest('button:not(.sposter),a,input,select')) return;
       y0=e.clientY; dy=0; pid=e.pointerId; box.style.transition='none';
     });
+    // pendant le glisser, on bloque le défilement natif : sinon Chrome lance un défilement « par inertie »
+    // et l'appui suivant de l'utilisateur sert seulement à l'arrêter (le clic est perdu)
+    box.addEventListener('touchmove',e=>{ if(y0!=null && e.cancelable) e.preventDefault(); },{passive:false});
     box.addEventListener('pointermove',e=>{ if(y0==null || e.pointerId!==pid) return; dy=Math.max(0,e.clientY-y0); if(dy>3) box.style.transform=`translateY(${dy}px)`; });
-    const end=()=>{ if(y0==null) return; y0=null; box.style.transition='transform .22s ease';
+    const end=e=>{ if(y0==null || (e && e.pointerId!==pid)) return; y0=null; box.style.transition='transform .22s ease';
       if(dy>90){ ov.classList.add('dragged'); box.style.transform='translateY(110%)'; closeOv(id); }
       else box.style.transform='';
     };
@@ -1527,7 +1570,7 @@
     $('swUndo').onclick=undo;
     $('swNope').onclick=()=>trigger('nope');
     $('swLike').onclick=()=>trigger('like');
-    $('swInfo').onclick=()=>openSheet(sw.deck[sw.idx]);
+    $('swInfo').onclick=()=>{ if(sw.idx<sw.deck.length) openSheet(sw.deck[sw.idx]); };
     $('deck').querySelectorAll('.swslot').forEach(slot=>{
       const m=sw.deck[+slot.dataset.k];
       loadHeadPoster(slot.querySelector('.swcard'), m);
@@ -1547,6 +1590,7 @@
     slot.addEventListener('pointermove',onMove);
     slot.addEventListener('pointerup',onUp);
     slot.addEventListener('pointercancel',onUp);
+    slot.addEventListener('touchmove',e=>{ if(dragging && e.cancelable) e.preventDefault(); },{passive:false});   // pas de défilement fantôme qui mangerait l'appui suivant
   }
   function onDown(e){ if(!topCard || dragging) return;
     dragging=true; sx=e.clientX; sy=e.clientY; dx=0; dy=0; t0=Date.now();   // remise à zéro : un tap après un glisser n'envoie plus la carte
@@ -1569,7 +1613,8 @@
       topCard.querySelector('.stamp.like').style.opacity=0; topCard.querySelector('.stamp.nope').style.opacity=0; }
   }
   function trigger(action){ if(!topCard||dragging)return; dy=0; fly(action); }
-  function fly(action){
+  let flyT=null;
+  function fly(action, extra){
     if(!topCard)return;
     const dir = action==='like'?1:-1;
     topCard.style.transition='transform .32s ease-out, opacity .32s';
@@ -1577,23 +1622,25 @@
     topCard.style.opacity='0';
     topCard.querySelector('.stamp.'+action).style.opacity=1;
     topCard=null;
-    setTimeout(()=>decide(action),190);
+    decide(action, extra);                       // état mis à jour immédiatement (Annuler / ✕ / ⓘ restent justes)
+    clearTimeout(flyT); flyT=setTimeout(()=>{ flyT=null; if(isOpen('swipe')) renderDeck(); },190);   // l'affichage suit l'animation
   }
-  function decide(action){
+  function decide(action, extra){
     const m=sw.deck[sw.idx];
     let addedFav=false, addedHide=false;
     if(action==='like' && !isFav(m.t)){ toggleFav(m.t); addedFav=true; }
     if(action==='nope' && !isHidden(m.t)){ addHidden(m.t); addedHide=true; }   // passer = masquer définitivement
-    sw.history.push({action, addedFav, addedHide});
+    sw.history.push({action, addedFav, addedHide, removedFav:!!(extra&&extra.removedFav)});
     sw.idx++;
-    renderDeck();
   }
   function undo(){
     if(!sw.history.length)return;
+    clearTimeout(flyT); flyT=null;
     const last=sw.history.pop(); sw.idx--;
     const m=sw.deck[sw.idx];
     if(last.addedFav && isFav(m.t)) toggleFav(m.t);
     if(last.addedHide && isHidden(m.t)) removeHidden(m.t);
+    if(last.removedFav && !isFav(m.t)) toggleFav(m.t);   // « Masquer » depuis la fiche avait retiré un favori
     renderDeck();
   }
   function renderEnd(){
@@ -1650,20 +1697,32 @@
     if(isV4){ opts={headers:{Authorization:`Bearer ${tmdbKey}`}}; }
     else { url += (pathQuery.includes('?')?'&':'?') + `api_key=${encodeURIComponent(tmdbKey)}`; }
     const r = await fetch(url, opts);
-    if(!r.ok) throw new Error("TMDB "+r.status);
+    if(!r.ok){ const err=new Error("TMDB "+r.status); err.status=r.status; throw err; }
     return r.json();
   }
+  /* file d'attente : 6 requêtes TMDB à la fois (au-delà, TMDB renvoie des 429), avec 2 nouveaux essais */
+  const tmdbQueue=(()=>{ let active=0; const q=[];
+    const next=()=>{ if(active>=6||!q.length) return; active++; const [fn,ok,ko]=q.shift(); fn().then(ok,ko).finally(()=>{ active--; next(); }); };
+    return fn=>new Promise((ok,ko)=>{ q.push([fn,ok,ko]); next(); }); })();
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  async function tmdbQ(pathQuery){
+    for(let i=0;;i++){
+      try{ return await tmdbQueue(()=>tmdb(pathQuery)); }
+      catch(e){ if(i>=2 || (e.status && e.status!==429 && e.status<500)) throw e; await sleep(800*(i+1)); }
+    }
+  }
   async function fetchGenres(){
-    const [mv,tv] = await Promise.all([tmdb('/genre/movie/list?language=fr-FR'), tmdb('/genre/tv/list?language=fr-FR')]);
+    const [mv,tv] = await Promise.all([tmdbQ('/genre/movie/list?language=fr-FR'), tmdbQ('/genre/tv/list?language=fr-FR')]);
     const map={}; [...(mv.genres||[]),...(tv.genres||[])].forEach(g=>map[g.id]=g.name); return map;
   }
   async function fetchKind(prov, kind){ // kind: 'movie' | 'tv' — pagination auto sur la fenêtre glissante
     const df = kind==='movie' ? 'primary_release_date' : 'first_air_date';
     const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=popularity.desc&${df}.gte=${DATE_FROM}&${df}.lte=${DATE_TO}`;
-    const first = await tmdb(base+'&page=1').catch(()=>({results:[],total_pages:0}));
+    const fail=()=>{ liveFailed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
+    const first = await tmdbQ(base+'&page=1').catch(fail);
     const total = Math.min(first.total_pages||1, MAXPAGES);
     const reqs=[];
-    for(let p=2;p<=total;p++) reqs.push(tmdb(base+'&page='+p).catch(()=>({results:[]})));
+    for(let p=2;p<=total;p++) reqs.push(tmdbQ(base+'&page='+p).catch(fail));
     const rest = await Promise.all(reqs);
     return [first, ...rest].flatMap(pg=>pg.results||[]);
   }
@@ -1680,7 +1739,9 @@
       lang: (r.original_language||"").toLowerCase(),
       poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "" };
   }
+  let liveFailed=0;
   async function fetchLiveCatalog(){
+    liveFailed=0;
     const gmap = await fetchGenres();
     const jobs = Object.entries(PROV).map(([plat,id])=>(async()=>{
       const [mv,tv] = await Promise.all([fetchKind(id,'movie'), fetchKind(id,'tv')]);
@@ -1696,7 +1757,11 @@
   }
   function readCache(){
     try{ const c=JSON.parse(localStorage.getItem(LIVEKEY));
-      if(c && c.items && c.items.length && c.from===FROM_Y) return c;   // nouvelle année = nouvelle fenêtre -> on recharge
+      if(c && Array.isArray(c.items) && c.from===FROM_Y){   // nouvelle année = nouvelle fenêtre -> on recharge
+        c.items=c.items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
+                       .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
+        if(c.items.length) return c;
+      }
     }catch(e){}
     return null;
   }
@@ -1725,6 +1790,11 @@
     try{
       const items = await fetchLiveCatalog();
       if(!items.length) throw new Error("catalogue vide");
+      if(liveFailed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
+        if(silent && isLive) throw new Error("incomplet");   // on garde plutôt le catalogue complet déjà affiché
+        liveTs=Date.now(); applyLive(items); setStatus(liveStatus()+' · incomplet, nouvel essai au prochain lancement','busy');
+        return true;
+      }
       writeCache(items); applyLive(items);
       return true;
     }catch(e){
@@ -1809,8 +1879,8 @@
   }
   function loadUserData(){
     favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
-    try{ favs=new Set(JSON.parse(localStorage.getItem(pkey('fav'))||"[]")); }catch(e){}
-    try{ hidden=new Set(JSON.parse(localStorage.getItem(pkey('hide'))||"[]")); }catch(e){}
+    favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
+    hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
     try{ const s=JSON.parse(localStorage.getItem(pkey('plats'))||"null");
       if(Array.isArray(s)){ const v=s.filter(p=>PLAT[p]); if(v.length) platSel=new Set(v); } }catch(e){}
     try{ theme=localStorage.getItem(pkey('theme'))||''; }catch(e){}
@@ -1853,7 +1923,11 @@
         <div class="hint">Profils enregistrés sur cet appareil : tu restes connecté·e automatiquement à chaque visite.</div>
       </div>`;
     const cl=$('lgClose'); if(cl) cl.onclick=()=>closeOv('login');
-    const inp=$('lgName'); if(inp) inp.addEventListener('input',()=>{ const p=inp.selectionStart; inp.value=normName(inp.value); try{inp.setSelectionRange(p,p);}catch(e){} });
+    const inp=$('lgName'); if(inp) inp.addEventListener('input',e=>{
+      if(e.isComposing) return;   // clavier Android en cours de saisie : on ne touche à rien (sinon lettres doublées)
+      const up=inp.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();   // garde les espaces (JEAN PIERRE)
+      if(up!==inp.value){ const p=inp.selectionStart; inp.value=up; try{inp.setSelectionRange(p,p);}catch(_){} }
+    });
     $('loginBox').querySelectorAll('.profbtn').forEach(b=>b.addEventListener('click',e=>{
       const del=e.target.closest('.pdel');
       if(del){ e.stopPropagation(); deleteProfile(del.dataset.del); return; }
@@ -1920,7 +1994,9 @@
       // une nouvelle version vient de prendre la main pendant que l'app est ouverte : on propose de recharger
       let offered=false;
       navigator.serviceWorker.addEventListener('controllerchange',()=>{
-        if(!hadController || offered) return; offered=true;
+        if(!hadController || offered) return;
+        try{ const c=navigator.serviceWorker.controller; if(c && new URL(c.scriptURL).searchParams.get('v')===APP_VERSION) return; }catch(e){}   // la page est déjà à jour
+        offered=true;
         toast("🔄 Nouvelle version disponible", "Recharger", ()=>location.reload(), 15000);
       });
     });
