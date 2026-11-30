@@ -39,6 +39,7 @@
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
+  html{scrollbar-gutter:stable;}
   body{
     background:radial-gradient(120% 60% at 50% -10%, #1a1430 0%, var(--bg) 55%);
     color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
@@ -779,7 +780,8 @@
   DATA = CURATED.slice();
 
   /* ---- affiches TMDB (clé incluse par défaut ; surchargeable via ⚙️) ---- */
-  const TMDBK="orq_tmdb_key", PCACHE="orq_posters_v1";
+  const TMDBK="orq_tmdb_key", PCACHE="orq_posters_v2";   // v2 : repart d'un cache sain (l'ancien pouvait garder des « pas d'affiche » dus à une coupure)
+  try{ localStorage.removeItem("orq_posters_v1"); }catch(e){}
   const DEFAULT_TMDB="750aa479ccc2bdc391190f07374bc600";   // clé v3 (lecture seule, gratuite)
   let tmdbKey=DEFAULT_TMDB; try{ const s=localStorage.getItem(TMDBK); if(s) tmdbKey=s; }catch(e){}
   let posters={}; try{posters=JSON.parse(localStorage.getItem(PCACHE)||"{}");}catch(e){}
@@ -1088,7 +1090,11 @@
     else { OMDB_KEY=DEFAULT_OMDB; try{localStorage.removeItem(OMDBK);}catch(e){} }
     document.body.classList.toggle('tmdb', !!tmdbKey);
     if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); }
-    if(tmdbKey!==old){ try{ localStorage.removeItem(LIVEKEY); }catch(e){} detailCache={}; saveDetail(); await goLive(true); }   // clé changée -> on récupère
+    if(tmdbKey!==old){   // clé changée -> on recharge, et on dit si la clé marche
+      try{ localStorage.removeItem(LIVEKEY); }catch(e){} detailCache={}; saveDetail();
+      const ok=await goLive(true);
+      toast(ok ? "✅ Clé TMDB enregistrée, catalogue rechargé" : "⚠️ TMDB refuse cette clé (ou est injoignable). Vérifie-la dans ⚙️.");
+    }
     else toast("✅ Réglages enregistrés");
   });
 
@@ -1159,7 +1165,8 @@
   /* ---- notes externes (Rotten Tomatoes / IMDb / Metacritic) via OMDb, mises en cache ---- */
   const DEFAULT_OMDB="5050a27d", OMDBK="orq_omdb_key";   // clé OMDb incluse (gratuite, 1000 req/jour) ; surchargeable via ⚙️
   let OMDB_KEY=DEFAULT_OMDB; try{ const s=localStorage.getItem(OMDBK); if(s) OMDB_KEY=s; }catch(e){}
-  const OCACHE="orq_omdb_v1";
+  const OCACHE="orq_omdb_v2";   // v2 : idem pour les notes (l'ancien pouvait garder des vides dus au quota)
+  try{ localStorage.removeItem("orq_omdb_v1"); }catch(e){}
   let omdbCache={}; try{ omdbCache=JSON.parse(localStorage.getItem(OCACHE)||"{}"); }catch(e){}
   const saveOmdb=()=>{ try{ localStorage.setItem(OCACHE,JSON.stringify(omdbCache)); }catch(e){} };
   async function fetchOmdb(imdbId){
