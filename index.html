@@ -231,6 +231,32 @@
   @keyframes zoomIn{from{opacity:0;transform:scale(.9);}}
   @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important;} }
 
+  /* ---- panneau Filtres : tiroir du bas, les résultats restent visibles au-dessus ---- */
+  #filters .back{background:rgba(0,0,0,.45);}
+  #filters .box{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:80vh;max-height:80dvh;
+    display:flex;flex-direction:column;background:var(--bg2);border-top-left-radius:24px;border-top-right-radius:24px;
+    padding:18px 18px calc(12px + var(--sb));box-shadow:0 -10px 40px -10px #000;}
+  #filters.show .box{animation:sheetUp .32s cubic-bezier(.2,.9,.25,1) both;}
+  #filters.leaving .box{animation:sheetDown .2s ease-in both;}
+  #filters .swtop{margin-bottom:2px;}
+  #filters .setup{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -18px;padding:0 18px;}
+  #filters .fbar,#swipe .fbar{position:static;background:transparent;padding:12px 0 0;}
+  #swipe .setup{flex:1;min-height:0;}
+  .fsec{padding:14px 0 2px;}
+  .fsec+.fsec{border-top:1px solid var(--border);margin-top:12px;}
+  .fhead{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;}
+  .fhead .lbl{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--txt);margin:0;}
+  .fhead .hint{font-size:11.5px;color:var(--dim);margin:0;}
+  .fclear{margin-left:auto;background:none;border:none;color:var(--accent2);font-weight:800;font-size:12px;cursor:pointer;padding:0;}
+  .chips.wrapchips{flex-wrap:wrap;overflow:visible;padding:0;}
+  .fchip{display:inline-flex;align-items:center;gap:6px;color:var(--txt);}
+  .fchip .n{font-size:11px;font-weight:700;color:var(--dim);background:var(--bg3);border-radius:999px;padding:1px 6px;min-width:18px;text-align:center;}
+  .fchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .fchip[aria-pressed="true"] .n{background:rgba(255,255,255,.22);color:#fff;}
+  .fchip:disabled{opacity:.35;cursor:default;}
+  .morechip{border-style:dashed;color:var(--accent2);font-weight:700;}
+  .fbar button:disabled{opacity:.45;cursor:default;}
+
   /* boîte de dialogue maison (remplace alert/confirm/prompt) */
   .dbox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,380px);background:var(--bg2);
     border:1px solid var(--border);border-radius:20px;padding:20px 18px 16px;box-shadow:0 24px 60px -14px #000;}
@@ -528,7 +554,8 @@
     <div class="box" id="swipeBox"></div>
   </div>
   <!-- Filtres -->
-  <div class="ov full" id="filters" role="dialog" aria-modal="true" aria-label="Filtres">
+  <div class="ov" id="filters" role="dialog" aria-modal="true" aria-label="Filtres">
+    <div class="back" data-close></div>
     <div class="box" id="filtersBox"></div>
   </div>
   <!-- Stats -->
@@ -673,27 +700,35 @@
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
 
-  const state={q:"",type:"all",genre:"all",mood:"all",lang:[],yearSel:0,minRating:0,sort:"pop",view:"grid",favOnly:false};
+  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false};
 
   /* plateformes sélectionnées (multi, min 1, par profil) — défaut : Netflix + Prime */
   let platSel=new Set(["netflix","prime"]);
   const savePlatSel=()=>{ try{localStorage.setItem(pkey('plats'),JSON.stringify([...platSel]));}catch(e){} };
   function pressPlats(){ $('platChips').querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed', platSel.has(c.dataset.plat)?'true':'false')); }
-  let filtered=[], draft={};
-  /* années réellement présentes dans le catalogue chargé (fenêtre glissante en live) */
-  const yearOptions = () => [[0,"Toutes les années"], ...[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a).map(y=>[y,String(y)])];
+  let filtered=[];
 
-  /* humeurs -> ensembles de genres (couvre le vocabulaire TMDB live ET la sélection curée) */
-  const MOODS={
-    frissons:["Thriller","Mystère","Survie"],
-    rire:["Comédie","Comédie musicale"],
-    action:["Action","Aventure","Action & Adventure","Crime","Policier","Braquage","Guerre","Guerre & Politique","Super-héros"],
-    emotion:["Drame","Biopic"],
-    romance:["Romance"],
-    famille:["Famille","Familial","Enfants"],
-    cerveau:["Documentaire","Historique","Histoire","SF","Science-Fiction","Sci-Fi & Fantasy","Mystère"],
-    evasion:["Aventure","Fantastique","Fantasy","SF","Science-Fiction","Sci-Fi & Fantasy","Action & Adventure","Western","Super-héros"]
-  };
+  /* ---- GENRES : 10 grandes catégories lisibles, qui regroupent le vocabulaire brut
+     de TMDB (films + séries, en français) et de la sélection curée. Un titre peut être dans plusieurs. ---- */
+  const CATS=[
+    ["comedie", "😂","Comédie",            ["Comédie","Comédie musicale"]],
+    ["action",  "💥","Action & aventure",  ["Action","Aventure","Action & Adventure","Super-héros","Western","Braquage","Survie"]],
+    ["policier","🔍","Policier",           ["Crime","Policier","Braquage"]],
+    ["thriller","😱","Thriller & mystère", ["Thriller","Mystère","Survie"]],
+    ["drame",   "🎭","Drame",              ["Drame","Biopic"]],
+    ["romance", "❤️","Romance",            ["Romance"]],
+    ["sf",      "🚀","SF & fantastique",   ["SF","Science-Fiction","Sci-Fi & Fantasy","Science-Fiction & Fantastique","Fantastique","Fantasy","Anthologie"]],
+    ["histoire","🏛️","Histoire & guerre",  ["Historique","Histoire","Guerre","Guerre & Politique","War & Politics"]],
+    ["famille", "👨‍👩‍👧","Famille",           ["Famille","Familial","Enfants","Kids"]],
+    ["docu",    "🎥","Documentaire",       ["Documentaire","Reality","Téléréalité","Musique"]]
+  ];
+  const CAT_OF_GENRE={}; CATS.forEach(([id,,,gs])=>gs.forEach(g=>(CAT_OF_GENRE[g]=CAT_OF_GENRE[g]||[]).push(id)));
+  const CATLABEL=Object.fromEntries(CATS.map(([id,e,l])=>[id,`${e} ${l}`]));
+  function catsOf(m){   // mémorisé sur l'objet (le catalogue live recrée des objets neufs)
+    if(m._cats) return m._cats;
+    const set=new Set(); m.genre.split(" · ").forEach(g=>(CAT_OF_GENRE[g]||[]).forEach(c=>set.add(c)));
+    return m._cats=[...set];
+  }
   const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};};
 
   const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -724,24 +759,22 @@
   };
   const langLabel = code => LANGS[code] ? `${LANGS[code][0]} ${LANGS[code][1]}` : (code?`🌐 ${code.toUpperCase()}`:`🌐 Inconnue`);
 
-  /* ---- briques de filtres partagées entre le panneau principal et le Mode Swipe ---- */
-  const chipRow=(id,opts,cur)=>`<div class="chips" id="${id}">${opts.map(([v,l])=>`<button class="chip" data-v="${esc(String(v))}" aria-pressed="${cur===v}">${l}</button>`).join("")}</div>`;
-  const MOOD_OPTS=[["all","✨ Toutes"],["frissons","😱 Frissons"],["rire","😂 Rire"],["action","💥 Action"],["emotion","😢 Émotion"],["romance","❤️ Romance"],["famille","👨‍👩‍👧 Famille"],["cerveau","🧠 Cerveau"],["evasion","🌍 Évasion"]];
-  const RATING_OPTS=[[0,"Toutes"],[6,"★ 6+"],[7,"★ 7+"],[7.5,"★ 7,5+"],[8,"★ 8+"],[8.5,"★ 8,5+"],[9,"★ 9+"]];
-  const TYPE_OPTS=[["all","Tout"],["film","Films"],["serie","Séries"]];
-  const MOODMAP=Object.fromEntries(MOOD_OPTS), TYPEMAP={film:"🎬 Films", serie:"📺 Séries"};
-  /* langues réellement présentes dans le catalogue, triées par fréquence décroissante */
-  function langOptions(){
-    const c={}; DATA.forEach(m=>{ if(m.lang) c[m.lang]=(c[m.lang]||0)+1; });
-    return [["all","Toutes"], ...Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([code,n])=>[code,`${langLabel(code)} (${n})`])];
+  /* ---- options des filtres (partagées entre le panneau principal et le Mode Swipe) ---- */
+  const RATING_OPTS=[[0,"Toutes"],[6,"★ 6+"],[7,"★ 7+"],[7.5,"★ 7,5+"],[8,"★ 8+"]];
+  const TYPE_OPTS=[["all","Tout"],["film","🎬 Films"],["serie","📺 Séries"]];
+  const SORT_OPTS=[["pop","🔥 Populaires"],["rating","★ Mieux notés"],["year","🆕 Plus récents"],["title","A → Z"]];
+  const TYPEMAP={film:"🎬 Films", serie:"📺 Séries"};
+  /* périodes : les années une par une si le catalogue en couvre peu (live), sinon des tranches (sélection curée) */
+  function periodOptions(){
+    const ys=[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a);
+    if(ys.length<=6) return ys.map(y=>[`${y}-${y}`,String(y)]);
+    const out=[], add=(a,b,l)=>{ if(ys.some(y=>y>=a&&y<=b)) out.push([`${a}-${b}`,l]); };
+    add(CUR_Y-2,CUR_Y,`${CUR_Y-2} et après`); add(2020,CUR_Y-3,`2020 – ${CUR_Y-3}`);
+    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(0,1999,"Avant 2000");
+    return out;
   }
-  const langChipsHTML=(id,sel)=>`<div class="chips" id="${id}">${langOptions().map(([v,l])=>{
-    const on = v==="all" ? sel.length===0 : sel.includes(v);
-    return `<button class="chip" data-v="${esc(v)}" aria-pressed="${on}">${l}</button>`;
-  }).join("")}</div>`;
-  /* clic sur une chip de langue : "Toutes" remet à zéro, sinon toggle */
-  function toggleLang(arr,v){ if(v==="all"){ arr.length=0; return arr; } const i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else arr.push(v); return arr; }
-
+  const periodLabel = p => (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
+  const inPeriod = (y,p) => { if(!p) return true; const [a,b]=p.split('-').map(Number); return y>=a && y<=b; };
   /* ---- fusion : un même titre dispo sur plusieurs plateformes = une seule fiche ---- */
   const PORDER = {netflix:0, prime:1, disney:2};
   const EXCLUDED_GENRES = new Set(["Animation","Horreur"]);   // genres exclus du catalogue
@@ -842,36 +875,90 @@
   function reindex(){ byUid=new Map(); DATA.forEach(m=>byUid.set(uidOf(m),m)); }
 
   /* genres dynamiques (recalculés selon le catalogue chargé) */
-  let genreList=[];
+  /* après un changement de catalogue : on retire les choix devenus impossibles (période disparue) */
   function buildGenres(){
-    genreList=[...new Set(DATA.flatMap(m=>m.genre.split(" · ")))].filter(g=>g&&g!=="—").sort((a,b)=>a.localeCompare(b,'fr'));
-    if(!genreList.includes(state.genre)) state.genre="all";   // le genre choisi n'existe plus dans ce catalogue
-    const ys=new Set(DATA.map(m=>m.year));
-    if(state.yearSel && !ys.has(state.yearSel)) state.yearSel=0;   // idem pour l'année (fenêtre glissante)
-    if(sw.genre!=="all" && !genreList.includes(sw.genre)) sw.genre="all";
-    if(sw.year && !ys.has(sw.year)) sw.year=0;
+    const ps=new Set(periodOptions().map(o=>o[0]));
+    if(state.period && !ps.has(state.period)) state.period="";
+    if(sw.period && !ps.has(sw.period)) sw.period="";
   }
 
-  function computeFiltered(){
+  /* ---- moteur de filtres commun (page principale + Mode Swipe) ----
+     skip = la facette à ignorer, pour calculer « combien de titres si je touche cette puce » */
+  function matchF(m,f,skip){
+    if(skip!=='type'   && f.type!=="all" && m.type!==f.type) return false;
+    if(skip!=='cats'   && f.cats.length && !catsOf(m).some(c=>f.cats.includes(c))) return false;
+    if(skip!=='period' && f.period && !inPeriod(m.year,f.period)) return false;
+    if(skip!=='lang'   && f.lang.length && !f.lang.includes(m.lang)) return false;
+    if(skip!=='rating' && f.minRating && (!m.rating || m.rating < f.minRating)) return false;
+    return true;
+  }
+  /* titres avant filtres du panneau : masqués, plateformes, recherche, « Ma liste » */
+  function basePool(){
     const q=norm(state.q.trim());
-    const moodSet = state.mood!=="all" ? new Set(MOODS[state.mood]||[]) : null;
-    filtered = DATA.filter(m=>{
-      if(hidden.has(m.t)) return false;   // titres masqués : jamais affichés
+    return DATA.filter(m=>{
+      if(hidden.has(m.t)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
-      if(state.type!=="all" && m.type!==state.type) return false;
-      if(state.yearSel && m.year!==state.yearSel) return false;
-      if(state.lang.length && !state.lang.includes(m.lang)) return false;
-      if(state.minRating && (!m.rating || m.rating < state.minRating)) return false;
-      const gs = m.genre.split(" · ");
-      if(state.genre!=="all" && !gs.includes(state.genre)) return false;
-      if(moodSet && !gs.some(g=>moodSet.has(g))) return false;
       if(state.favOnly && !isFav(m.t)) return false;
       if(q && !(norm(m.t).includes(q)||norm(m.genre).includes(q))) return false;
       return true;
     });
-    if(state.sort==="year") filtered.sort((a,b)=>b.year-a.year||(b.pop||0)-(a.pop||0));
-    else if(state.sort==="title") filtered.sort((a,b)=>a.t.localeCompare(b.t,'fr'));
-    else filtered.sort((a,b)=>(b.pop||0)-(a.pop||0)||b.year-a.year);   // défaut : populaire
+  }
+  const SORTERS={
+    pop:   (a,b)=>(b.pop||0)-(a.pop||0)||(b.rating||0)-(a.rating||0)||b.year-a.year,
+    rating:(a,b)=>(b.rating||0)-(a.rating||0)||(b.pop||0)-(a.pop||0),
+    year:  (a,b)=>b.year-a.year||(b.pop||0)-(a.pop||0),
+    title: (a,b)=>a.t.localeCompare(b.t,'fr')
+  };
+  const activeCount = f => [f.type!=="all", f.period, f.minRating>0].filter(Boolean).length + f.cats.length + f.lang.length;
+
+  /* sections du panneau, avec le nombre de titres de chaque puce (en tenant compte des autres filtres) */
+  const ui={moreLang:false};
+  function filterSectionsHTML(f, pool, withSort){
+    const cnt=(skip,fn)=>{ const c={}; pool.forEach(m=>{ if(matchF(m,f,skip)) fn(m,c); }); return c; };
+    const tc=cnt('type',(m,c)=>{ c[m.type]=(c[m.type]||0)+1; c.all=(c.all||0)+1; });
+    const cc=cnt('cats',(m,c)=>catsOf(m).forEach(k=>c[k]=(c[k]||0)+1));
+    const pc=cnt('period',(m,c)=>periodOptions().forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
+    const lc=cnt('lang',(m,c)=>{ if(m.lang) c[m.lang]=(c[m.lang]||0)+1; });
+    const chip=(k,v,label,on,n)=>`<button type="button" class="chip fchip" data-f="${k}" data-v="${esc(String(v))}" aria-pressed="${on}" ${!on&&n===0?'disabled':''}>${label}${n!=null?` <span class="n">${n}</span>`:''}</button>`;
+    const sec=(title,hint,body,clearKey)=>`<section class="fsec"><div class="fhead"><span class="lbl">${title}</span>${hint?`<span class="hint">${hint}</span>`:''}${clearKey?`<button type="button" class="fclear" data-f="${clearKey}" data-v="clear">Effacer</button>`:''}</div><div class="chips wrapchips">${body}</div></section>`;
+    /* listes établies sur tout le catalogue (pas seulement les résultats filtrés) : les puces ne bougent
+       pas sous le doigt, seuls leurs compteurs changent ; une puce à 0 est grisée */
+    const allC=new Set(), allL={}; pool.forEach(m=>{ catsOf(m).forEach(c=>allC.add(c)); if(m.lang) allL[m.lang]=(allL[m.lang]||0)+1; });
+    const cats=CATS.filter(([id])=>allC.has(id)||f.cats.includes(id));
+    const periods=periodOptions();
+    const langs=Object.entries(allL).sort((a,b)=>b[1]-a[1]).map(([k])=>k);
+    f.lang.forEach(l=>{ if(!langs.includes(l)) langs.push(l); });
+    const shown = ui.moreLang ? langs : langs.slice(0,6).concat(f.lang.filter(l=>langs.indexOf(l)>=6));
+    const moreN = langs.length-shown.length;
+    return `
+      ${sec("Type","",TYPE_OPTS.map(([v,l])=>chip('type',v,l,f.type===v,tc[v]||0)).join(""))}
+      ${sec("Genres","plusieurs possibles",cats.map(([id,e,l])=>chip('cats',id,`${e} ${l}`,f.cats.includes(id),cc[id]||0)).join(""), f.cats.length?'cats':'')}
+      ${sec("Note minimale","",RATING_OPTS.map(([v,l])=>chip('rating',v,l,f.minRating===v)).join(""))}
+      ${periods.length>1?sec("Sortie","",periods.map(([v,l])=>chip('period',v,l,f.period===v,pc[v]||0)).join(""), f.period?'period':''):''}
+      ${langs.length>1?sec("Langue originale","plusieurs possibles",shown.map(l=>chip('lang',l,langLabel(l),f.lang.includes(l),lc[l]||0)).join("")
+          +(moreN>0?`<button type="button" class="chip morechip" data-f="morelang" data-v="1">+ ${moreN} langue${moreN>1?'s':''}</button>`:'')
+          +(ui.moreLang&&langs.length>6?`<button type="button" class="chip morechip" data-f="morelang" data-v="0">Moins</button>`:''), f.lang.length?'lang':''):''}
+      ${withSort?sec("Trier par","",SORT_OPTS.map(([v,l])=>chip('sort',v,l,f.sort===v)).join("")):''}`;
+  }
+  /* un tap sur une puce : on modifie l'état tout de suite (pas de bouton « Appliquer ») */
+  function applyFilterClick(e,f){
+    const b=e.target.closest('[data-f]'); if(!b || b.disabled) return false;
+    const k=b.dataset.f, v=b.dataset.v;
+    const toggle=(arr,x)=>{ const i=arr.indexOf(x); if(i>=0) arr.splice(i,1); else arr.push(x); };
+    if(v==="clear"){ if(k==='cats') f.cats=[]; else if(k==='lang') f.lang=[]; else if(k==='period') f.period=""; }
+    else if(k==='type') f.type=v;
+    else if(k==='cats') toggle(f.cats,v);
+    else if(k==='lang') toggle(f.lang,v);
+    else if(k==='period') f.period = f.period===v ? "" : v;   // re-tap = désélectionner
+    else if(k==='rating') f.minRating=+v;
+    else if(k==='sort') f.sort=v;
+    else if(k==='morelang') ui.moreLang = v==="1";
+    else return false;
+    return true;
+  }
+
+  function computeFiltered(){
+    filtered = basePool().filter(m=>matchF(m,state)).sort(SORTERS[state.sort]||SORTERS.pop);
   }
 
   function tileHTML(m){
@@ -898,7 +985,7 @@
     </article>`;
   }
 
-  const filtersActive = () => state.q || state.type!=="all" || state.genre!=="all" || state.mood!=="all" || state.lang.length || state.yearSel || state.minRating || state.favOnly;
+  const filtersActive = () => state.q || activeCount(state) || state.favOnly;
   function render(){
     computeFiltered();
     resultsEl.className = "results "+state.view;
@@ -927,7 +1014,7 @@
     toast("🗑️ Liste vidée", "Annuler", ()=>{ favs=new Set(backup); try{localStorage.setItem(pkey('fav'),JSON.stringify(backup));}catch(e){} updateFavChip(); render(); });
   }
   function resetFilters(){
-    Object.assign(state,{q:"",type:"all",genre:"all",mood:"all",lang:[],yearSel:0,minRating:0,favOnly:false});
+    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false});
     $('q').value=""; syncQClear();
     $('favToggle').setAttribute('aria-pressed','false');
     updateFilterBtn(); render(); scrollToResults();
@@ -942,10 +1029,9 @@
     const a=[];
     if(state.q.trim()) a.push(['q',`🔍 « ${esc(state.q.trim())} »`]);
     if(state.type!=="all") a.push(['type',TYPEMAP[state.type]]);
-    if(state.mood!=="all") a.push(['mood',MOODMAP[state.mood]]);
-    if(state.genre!=="all") a.push(['genre',esc(state.genre)]);
+    state.cats.forEach(c=>a.push(['cat:'+c, CATLABEL[c]]));
     state.lang.forEach(l=>a.push(['lang:'+l, langLabel(l)]));
-    if(state.yearSel) a.push(['year',String(state.yearSel)]);
+    if(state.period) a.push(['period',esc(periodLabel(state.period))]);
     if(state.minRating) a.push(['rating',`★ ${String(state.minRating).replace('.',',')}+`]);
     $('activeF').innerHTML = a.map(([k,l])=>`<button type="button" class="afchip" data-k="${esc(k)}" aria-label="Retirer le filtre ${esc(String(l).replace(/<[^>]+>/g,''))}">${l}<span class="x" aria-hidden="true">✕</span></button>`).join("")
       + (a.length>1?`<button type="button" class="afclear" data-k="all">Tout effacer</button>`:'');
@@ -956,17 +1042,16 @@
     if(k==='all'){ resetFilters(); return; }
     if(k==='q'){ state.q=""; $('q').value=""; syncQClear(); }
     else if(k==='type') state.type="all";
-    else if(k==='mood') state.mood="all";
-    else if(k==='genre') state.genre="all";
-    else if(k==='year') state.yearSel=0;
+    else if(k==='period') state.period="";
+    else if(k.startsWith('cat:')) state.cats=state.cats.filter(x=>x!==k.slice(4));
     else if(k==='rating') state.minRating=0;
     else if(k.startsWith('lang:')) state.lang=state.lang.filter(x=>x!==k.slice(5));
     updateFilterBtn(); render();
   });
   /* ramène le haut des résultats sous la barre collante (après un changement de filtre) */
-  function scrollToResults(){
+  function scrollToResults(instant){
     const top=$('stuckSentinel').getBoundingClientRect().top+window.scrollY;
-    if(window.scrollY>top+1) window.scrollTo({top, behavior:REDUCED?'auto':'smooth'});
+    if(window.scrollY>top+1) window.scrollTo({top, behavior:(REDUCED||instant)?'auto':'smooth'});
   }
 
   /* ---- interactions liste/grille (délégation) ---- */
@@ -1002,73 +1087,32 @@
   $('qClear').addEventListener('click',()=>{ $('q').value=''; state.q=''; syncQClear(); render(); $('q').focus(); });
   new IntersectionObserver(([en])=>$('stickybar').classList.toggle('stuck', !en.isIntersecting)).observe($('stuckSentinel'));
 
-  /* ---- panneau de filtres (pré-filtrage + Appliquer) ---- */
-  function countMatches(d){
-    const q=norm(state.q.trim());
-    const moodSet=d.mood!=="all"?new Set(MOODS[d.mood]||[]):null;
-    let n=0;
-    for(const m of DATA){
-      if(hidden.has(m.t)) continue;
-      if(!m.plats.some(p=>platSel.has(p))) continue;
-      if(d.type!=="all" && m.type!==d.type) continue;
-      if(d.yearSel && m.year!==d.yearSel) continue;
-      if(d.lang.length && !d.lang.includes(m.lang)) continue;
-      if(d.minRating && (!m.rating || m.rating < d.minRating)) continue;
-      const gs=m.genre.split(" · ");
-      if(d.genre!=="all" && !gs.includes(d.genre)) continue;
-      if(moodSet && !gs.some(g=>moodSet.has(g))) continue;
-      if(q && !(norm(m.t).includes(q)||norm(m.genre).includes(q))) continue;
-      n++;
-    }
-    return n;
-  }
+  /* ---- panneau de filtres : tiroir, chaque tap s'applique immédiatement ---- */
   function updateFilterBtn(){
-    const n=[state.type!=="all",state.genre!=="all",state.mood!=="all",state.lang.length>0,state.yearSel>0,state.minRating>0].filter(Boolean).length;
+    const n=activeCount(state);
     $('openFilters').innerHTML = `☰ Filtres${n?` <span class="fb">${n}</span>`:''}`;
   }
-  const applyCountLabel = () => { const a=$('fApply'); if(a) a.textContent=`Appliquer · ${countMatches(draft)}`; };
   function renderFilters(){
-    const chips=chipRow;
-    const langChips = langChipsHTML('fLang', draft.lang);
     const prev=$('filtersBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;   // on garde sa place en touchant une puce
+    const n=filtered.length;
     $('filtersBox').innerHTML = `
-      <div class="swtop"><h2>☰ Filtres</h2><button class="close" id="fClose" aria-label="Fermer">✕</button></div>
-      <div class="setup">
-        <div class="lbl">Type</div>
-        ${chips('fType',TYPE_OPTS,draft.type)}
-        <div class="lbl">Humeur</div>
-        ${chips('fMood',MOOD_OPTS,draft.mood)}
-        <div class="lbl">Langue VO <span class="hint">(plusieurs possibles)</span></div>
-        ${langChips}
-        <div class="lbl">Genre</div>
-        <select id="fGenre"><option value="all">Tous les genres</option>${genreList.map(g=>`<option value="${esc(g)}" ${draft.genre===g?'selected':''}>${esc(g)}</option>`).join("")}</select>
-        <div class="lbl">Année</div>
-        <select id="fYear">${yearOptions().map(([v,l])=>`<option value="${v}" ${draft.yearSel==v?'selected':''}>${l}</option>`).join("")}</select>
-        <div class="lbl">Note minimale</div>
-        ${chips('fRating',RATING_OPTS,draft.minRating)}
-        <div class="lbl">Trier</div>
-        <select id="fSort">${[["pop","Populaire"],["year","Plus récent"],["title","A → Z"]].map(([v,l])=>`<option value="${v}" ${draft.sort===v?'selected':''}>${l}</option>`).join("")}</select>
-      </div>
+      <span class="grab"></span>
+      <div class="swtop"><h2>Filtres</h2><button class="close" id="fClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">${filterSectionsHTML(state, basePool(), true)}</div>
       <div class="fbar">
-        <button class="ghost" id="fReset">Réinitialiser</button>
-        <button class="primary" id="fApply">Appliquer · ${countMatches(draft)}</button>
+        <button class="ghost" id="fReset" ${activeCount(state)?'':'disabled'}>Tout effacer</button>
+        <button class="primary" id="fApply" ${n?'':'disabled'}>${n?`Voir ${n>1?'les ':'le '}${n} titre${n>1?'s':''}`:'Aucun titre'}</button>
       </div>`;
     const box=$('filtersBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
-    $('fClose').onclick=()=>closeOv('filters');
-    $('fType').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;draft.type=b.dataset.v;renderFilters();};
-    $('fMood').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;draft.mood=b.dataset.v;renderFilters();};
-    $('fLang').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
-      toggleLang(draft.lang, b.dataset.v); renderFilters();
-    };
-    $('fGenre').onchange=e=>{draft.genre=e.target.value;applyCountLabel();};
-    $('fYear').onchange=e=>{draft.yearSel=+e.target.value;applyCountLabel();};
-    $('fRating').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;draft.minRating=+b.dataset.v;renderFilters();};
-    $('fSort').onchange=e=>{draft.sort=e.target.value;};
-    $('fReset').onclick=()=>{ Object.assign(draft,{type:"all",genre:"all",mood:"all",lang:[],yearSel:0,minRating:0,sort:"pop"}); renderFilters(); };
-    $('fApply').onclick=()=>{ Object.assign(state,draft); updateFilterBtn(); render(); closeOv('filters'); scrollToResults(); };
   }
+  function filtersChanged(){ updateFilterBtn(); render(); scrollToResults(true); renderFilters(); }
+  $('filtersBox').addEventListener('click',e=>{
+    if(e.target.closest('#fClose') || e.target.closest('#fApply')){ closeOv('filters'); return; }
+    if(e.target.closest('#fReset')){ Object.assign(state,{type:"all",cats:[],period:"",lang:[],minRating:0}); filtersChanged(); return; }
+    if(applyFilterClick(e,state)) filtersChanged();
+  });
   function openFilters(){
-    draft={type:state.type,genre:state.genre,mood:state.mood,lang:state.lang.slice(),yearSel:state.yearSel,minRating:state.minRating,sort:state.sort};
+    ui.moreLang=false;
     $('filtersBox').innerHTML=''; renderFilters(); openOv('filters');
   }
   $('openFilters').addEventListener('click',openFilters);
@@ -1330,27 +1374,19 @@
   $('surprise').addEventListener('click',spin);
 
   /* ====================== MODE SWIPE (Tinder) ====================== */
-  const sw = {plats:[], type:"all", mood:"all", genre:"all", lang:[], year:0, minRating:0, skipFav:false,
+  const sw = {plats:[], type:"all", cats:[], period:"", lang:[], minRating:0, skipFav:false,
               seeded:false, deck:[], idx:0, history:[]};   // plats=[] / lang=[] = toutes
 
-  function swMatches(){
-    const moodSet = sw.mood!=="all" ? new Set(MOODS[sw.mood]||[]) : null;
+  function swPool(){
     return DATA.filter(m=>{
       if(hidden.has(m.t)) return false;
       if(sw.plats.length && !m.plats.some(p=>sw.plats.includes(p))) return false;
-      if(sw.type!=="all" && m.type!==sw.type) return false;
-      if(sw.year && m.year !== sw.year) return false;
-      if(sw.lang.length && !sw.lang.includes(m.lang)) return false;
-      if(sw.minRating && (!m.rating || m.rating < sw.minRating)) return false;
       if(sw.skipFav && isFav(m.t)) return false;
-      const gs = m.genre.split(" · ");
-      if(sw.genre!=="all" && !gs.includes(sw.genre)) return false;
-      if(moodSet && !gs.some(g=>moodSet.has(g))) return false;
       return true;
     });
   }
-  const swFilterCount = () => [sw.type!=="all", sw.mood!=="all", sw.genre!=="all", sw.lang.length>0,
-                               sw.year>0, sw.minRating>0, sw.skipFav].filter(Boolean).length;
+  const swMatches = () => swPool().filter(m=>matchF(m,sw));
+  const swFilterCount = () => activeCount(sw) + (sw.skipFav?1:0);
 
   function renderSetup(){
     const n = swMatches().length;
@@ -1359,50 +1395,37 @@
     const scroll = prev ? prev.scrollTop : 0;   // on ne perd pas sa place en changeant un filtre
     $('swipeBox').innerHTML = `
       <div class="swtop"><h2>💘 Mode Swipe${nf?` <span class="fb">${nf}</span>`:''}</h2><button class="close" id="swClose" aria-label="Fermer">✕</button></div>
-      <div class="setup">
-        <div class="lbl">Plateforme <span class="hint">(plusieurs possibles)</span></div>
-        <div class="chips" id="swPlat">
+      <div class="setup" id="swSetup">
+        <section class="fsec"><div class="fhead"><span class="lbl">Plateformes</span><span class="hint">plusieurs possibles</span></div>
+        <div class="chips wrapchips">
           ${[["all","Toutes"],["netflix","Netflix"],["prime","Prime Video"],["disney","Disney+"]].map(([v,l])=>{
             const on = v==="all" ? sw.plats.length===0 : sw.plats.includes(v);
-            return `<button class="chip" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+            return `<button type="button" class="chip fchip" data-f="plat" data-v="${v}" aria-pressed="${on}">${l}</button>`;
           }).join("")}
-        </div>
-        <div class="lbl">Type</div>
-        ${chipRow('swType',TYPE_OPTS,sw.type)}
-        <div class="lbl">Humeur</div>
-        ${chipRow('swMood',MOOD_OPTS,sw.mood)}
-        <div class="lbl">Langue VO <span class="hint">(plusieurs possibles)</span></div>
-        ${langChipsHTML('swLang', sw.lang)}
-        <div class="lbl">Genre</div>
-        <select id="swGenre"><option value="all">Tous les genres</option>${genreList.map(g=>`<option value="${esc(g)}" ${sw.genre===g?'selected':''}>${esc(g)}</option>`).join("")}</select>
-        <div class="lbl">Année de sortie</div>
-        <select id="swYear">${yearOptions().map(([v,l])=>`<option value="${v}" ${sw.year==v?'selected':''}>${l}</option>`).join("")}</select>
-        <div class="lbl">Note minimale</div>
-        ${chipRow('swRating',RATING_OPTS,sw.minRating)}
+        </div></section>
+        ${filterSectionsHTML(sw, swPool(), false)}
         <label class="swtoggle"><input type="checkbox" id="swSkipFav" ${sw.skipFav?'checked':''}>
           <span>Ignorer les titres déjà dans ma liste ❤️</span></label>
-        <button class="start" id="swStart" ${n?'':'disabled'}>Commencer (${n} titre${n>1?'s':''}) →</button>
-        ${nf?`<button class="swreset" id="swReset">Réinitialiser les filtres</button>`:''}
-        <div class="hint">Glisse à droite ❤️ pour garder, à gauche ✕ pour passer (un titre passé est masqué).<br>Sur ordinateur : flèches ← → du clavier.</div>
+        <div class="hint" style="margin-top:14px">Glisse à droite ❤️ pour garder, à gauche ✕ pour passer (un titre passé est masqué).<br>Sur ordinateur : flèches ← → du clavier.</div>
+      </div>
+      <div class="fbar">
+        ${nf?`<button class="ghost" id="swReset">Tout effacer</button>`:''}
+        <button class="primary" id="swStart" ${n?'':'disabled'}>${n?`Commencer · ${n} titre${n>1?'s':''} →`:'Aucun titre'}</button>
       </div>`;
     const box = $('swipeBox').querySelector('.setup'); if(box) box.scrollTop = scroll;
     $('swClose').onclick=()=>closeOv('swipe');
-    $('swPlat').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
-      const v=b.dataset.v;
-      if(v==="all") sw.plats=[];
-      else { const i=sw.plats.indexOf(v); if(i>=0) sw.plats.splice(i,1); else sw.plats.push(v); }
-      renderSetup();
+    $('swSetup').onclick=e=>{
+      const b=e.target.closest('[data-f="plat"]');
+      if(b){ const v=b.dataset.v;
+        if(v==="all") sw.plats=[];
+        else { const i=sw.plats.indexOf(v); if(i>=0) sw.plats.splice(i,1); else sw.plats.push(v); }
+        renderSetup(); return; }
+      if(applyFilterClick(e,sw)) renderSetup();
     };
-    $('swType').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;sw.type=b.dataset.v;renderSetup();};
-    $('swMood').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;sw.mood=b.dataset.v;renderSetup();};
-    $('swLang').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;toggleLang(sw.lang,b.dataset.v);renderSetup();};
-    $('swRating').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;sw.minRating=+b.dataset.v;renderSetup();};
     $('swSkipFav').onchange=e=>{sw.skipFav=e.target.checked;renderSetup();};
-    $('swGenre').onchange=e=>{sw.genre=e.target.value;renderSetup();};
-    $('swYear').onchange=e=>{sw.year=+e.target.value;renderSetup();};
     $('swStart').onclick=startDeck;
     const rs=$('swReset'); if(rs) rs.onclick=()=>{
-      Object.assign(sw,{type:"all",mood:"all",genre:"all",lang:[],year:0,minRating:0,skipFav:false});
+      Object.assign(sw,{type:"all",cats:[],period:"",lang:[],minRating:0,skipFav:false});
       renderSetup();
     };
   }
@@ -1557,10 +1580,10 @@
   /* première ouverture : on reprend les filtres de la page principale ; ensuite le Swipe garde les siens */
   $('swipeBtn').addEventListener('click',()=>{
     if(!sw.seeded){
-      Object.assign(sw,{plats:[...platSel], type:state.type, mood:state.mood, genre:state.genre,
-                        lang:state.lang.slice(), year:state.yearSel, minRating:state.minRating, seeded:true});
+      Object.assign(sw,{plats:[...platSel], type:state.type, cats:state.cats.slice(), period:state.period,
+                        lang:state.lang.slice(), minRating:state.minRating, seeded:true});
     } else if(!sw.plats.length) sw.plats=[...platSel];
-    renderSetup(); openOv('swipe');
+    ui.moreLang=false; renderSetup(); openOv('swipe');
   });
 
   /* ====================== CATALOGUE LIVE TMDB (région FR) ====================== */
@@ -1686,7 +1709,6 @@
   });
 
   /* ---- stats / mes goûts (basées sur les favoris) ---- */
-  const MOODLABEL={frissons:"😱 Frissons",rire:"😂 Rire",action:"💥 Action",emotion:"😢 Émotion",romance:"❤️ Romance",famille:"👨‍👩‍👧 Famille",cerveau:"🧠 Cerveau",evasion:"🌍 Évasion"};
   function renderStats(){
     const items=[...favs].map(byTitle).filter(Boolean);
     let body;
@@ -1697,12 +1719,10 @@
       const rated=items.filter(m=>m.rating>0);
       const avg=rated.length?(rated.reduce((s,m)=>s+m.rating,0)/rated.length).toFixed(1):null;   // moyenne sur titres notés
       const films=items.filter(m=>m.type==='film').length, series=n-films;
-      const gc={}; items.forEach(m=>m.genre.split(" · ").forEach(g=>{ if(g&&g!=="—") gc[g]=(gc[g]||0)+1; }));
+      const gc={}; items.forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));   // mêmes catégories que les filtres
       const topG=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,6);
       const maxG=topG.length?topG[0][1]:1;
       const pc={netflix:0,prime:0,disney:0}; items.forEach(m=>m.plats.forEach(p=>{ if(pc[p]!=null) pc[p]++; }));
-      const mc={}; items.forEach(m=>{ const gs=m.genre.split(" · "); for(const mood in MOODS){ if(MOODS[mood].some(g=>gs.includes(g))) mc[mood]=(mc[mood]||0)+1; } });
-      const topMood=Object.entries(mc).sort((a,b)=>b[1]-a[1])[0];
       const bar=(lab,val,max)=>`<div class="statbar"><span class="lab">${lab}</span><span class="track"><span class="fill" style="width:${Math.max(6,Math.round(val/max*100))}%"></span></span><span class="val">${val}</span></div>`;
       body=`
         <div class="statgrid">
@@ -1710,9 +1730,9 @@
           ${avg?`<div class="statcard"><div class="num">★ ${avg}</div><div class="cap">note moyenne</div></div>`:''}
           <div class="statcard"><div class="num">${films}/${series}</div><div class="cap">films / séries</div></div>
         </div>
-        ${topMood?`<div class="domood">Ton humeur n°1 : <span>${MOODLABEL[topMood[0]]}</span></div>`:''}
+        ${topG.length?`<div class="domood">Ton genre n°1 : <span>${CATLABEL[topG[0][0]]}</span></div>`:''}
         <div class="lbl">Genres préférés</div>
-        ${topG.map(([g,v])=>bar(esc(g),v,maxG)).join("")}
+        ${topG.map(([g,v])=>bar(CATLABEL[g],v,maxG)).join("")}
         <div class="lbl">Plateformes</div>
         ${Object.entries(pc).filter(([p,v])=>v>0).map(([p,v])=>bar(PLAT[p],v,n)).join("")||'<div class="hint">—</div>'}`;
     }
