@@ -1,6 +1,6 @@
 /* Service worker — coquille d'app en cache (stale-while-revalidate).
    Les appels TMDB et les images (autres origines) ne sont pas interceptés. */
-const CACHE = "orq-shell-v1";
+const CACHE = "orq-shell-v2";   // v2 : refonte de l'interface (force le re-téléchargement)
 const ASSETS = ["index.html", "data.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
