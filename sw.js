@@ -1,29 +1,55 @@
-/* Service worker — coquille d'app en cache (stale-while-revalidate).
-   Les appels TMDB et les images (autres origines) ne sont pas interceptés. */
-const CACHE = "orq-shell-v2";   // v2 : refonte de l'interface (force le re-téléchargement)
-const ASSETS = ["index.html", "data.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+/* Service worker de « On regarde quoi ? ».
+   - La version vient de l'adresse d'enregistrement (sw.js?v=X.Y.Z, définie dans index.html) :
+     une nouvelle version = un nouveau cache, l'ancien est supprimé.
+   - Page et données (index.html, data.js) : réseau d'abord (3 s max), cache si hors ligne.
+     Icônes / manifeste : cache d'abord, rafraîchi en arrière-plan.
+   - Ne touche jamais à l'app Vocaux (/vocal/, caches « vocaux-… ») qui partage le même site.
+   - Les appels TMDB / OMDb et les images (autres origines) ne sont pas interceptés. */
+const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
+const PREFIX = "orq-shell-";
+const CACHE = PREFIX + VERSION;
+const ASSETS = ["./", "index.html", "data.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const FRESH = /(\/|\.html|data\.js)$/;   // ce qui doit être à jour en priorité
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith(PREFIX) || k === "orq-shell-v1" || k === "orq-shell-v2") && k !== CACHE)
+                                    .map(k => caches.delete(k))))   // uniquement nos anciens caches
       .then(() => self.clients.claim())
   );
 });
 
+function networkFirst(req) {
+  return caches.open(CACHE).then(c => {
+    const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; });
+    const timeout = new Promise(r => setTimeout(r, 3000)).then(() => c.match(req, { ignoreSearch: true }));
+    return Promise.race([net.catch(() => c.match(req, { ignoreSearch: true })), timeout])
+      .then(r => r || net)
+      .catch(() => req.mode === "navigate" ? c.match("index.html") : Response.error());
+  });
+}
+
+function cacheFirst(req) {
+  return caches.open(CACHE).then(async c => {
+    const cached = await c.match(req);
+    const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; }).catch(() => cached);
+    return cached || net;
+  });
+}
+
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
-  if (new URL(req.url).origin !== location.origin) return;   // TMDB / affiches : réseau direct
-  e.respondWith(
-    caches.open(CACHE).then(async c => {
-      const cached = await c.match(req);
-      const network = fetch(req).then(res => { c.put(req, res.clone()).catch(() => {}); return res; }).catch(() => cached);
-      return cached || network;
-    })
-  );
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;                       // TMDB / OMDb / affiches : réseau direct
+  const scope = new URL(self.registration.scope);
+  if (url.pathname.startsWith(scope.pathname + "vocal/")) return;   // l'app Vocaux a son propre service worker
+  e.respondWith(req.mode === "navigate" || FRESH.test(url.pathname) ? networkFirst(req) : cacheFirst(req));
 });
