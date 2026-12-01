@@ -291,6 +291,8 @@
   .fchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;}
   .fchip[aria-pressed="true"] .n{background:rgba(255,255,255,.22);color:#fff;}
   .fchip:disabled{opacity:.35;cursor:default;}
+  .xchip[aria-pressed="true"]{background:#e5354f;border-color:#e5354f;color:#fff;}
+  body.noir .xchip[aria-pressed="true"]{background:#b3263b;border-color:#b3263b;color:#fff;}
   .morechip{border-style:dashed;color:var(--accent2);font-weight:700;}
   .fbar button:disabled{opacity:.45;cursor:default;}
 
@@ -558,6 +560,18 @@
     background:var(--g);scroll-snap-align:center;transform:scale(.86);opacity:.55;transition:transform .35s cubic-bezier(.2,.8,.25,1),opacity .35s;
     box-shadow:0 24px 50px -22px rgba(0,0,0,.9);color:#fff;}
   .hcard.active{transform:none;opacity:1;}
+  .hbadge{position:absolute;top:10px;z-index:2;font-size:12px;font-weight:800;padding:5px 9px;border-radius:10px;color:#fff;line-height:1.2;
+    background:rgba(10,6,24,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
+  .hbadge.y{left:10px;}
+  .hbadge.vo{right:10px;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;}
+  .hbadge.vo b{font-weight:900;margin-right:2px;}
+  .hact{position:absolute;bottom:10px;z-index:3;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;line-height:1;
+    background:rgba(10,6,24,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .25s,transform .1s;}
+  .hcard.active .hact{opacity:1;pointer-events:auto;}
+  .hact:active{transform:scale(.92);}
+  .hact.hide{left:10px;} .hact.fav{right:10px;font-size:22px;} .hact.fav.on{color:var(--accent2);}
+  body.noir .hact.fav.on{color:#e3c27d;}
   .hcard .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.16);}
   .hinfo{position:relative;text-align:center;padding:8px 20px 0;min-height:104px;}
   .hinfo .y{font-size:12.5px;color:var(--dim);font-weight:600;}
@@ -822,6 +836,11 @@
   <div class="ov full" id="swipe" role="dialog" aria-modal="true" aria-label="Mode Swipe">
     <div class="box" id="swipeBox"></div>
   </div>
+  <!-- Filtres permanents -->
+  <div class="ov bs" id="excl" role="dialog" aria-modal="true" aria-label="Filtres permanents">
+    <div class="back" data-close></div>
+    <div class="box" id="exclBox"></div>
+  </div>
   <!-- Filtres -->
   <div class="ov bs" id="filters" role="dialog" aria-modal="true" aria-label="Filtres">
     <div class="back" data-close></div>
@@ -863,8 +882,11 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.0.4", APP_DATE = "2026-12-01";
+  const APP_VERSION = "3.1.0", APP_DATE = "2026-12-02";
   const CHANGELOG = [
+    ["3.1.0","2026-12-02",["Carrousel : année en haut à gauche, VO en haut à droite, 🙈 masquer en bas à gauche, ♡ Ma liste en bas à droite",
+      "Profil → Filtres permanents : genres et langues originales à ne jamais afficher (ex. Horreur, russe)",
+      "Horreur et Animation ne sont plus exclues pour tout le monde : nouveau profil = tout le catalogue (les profils existants gardent leur réglage)"]],
     ["3.0.4","2026-12-01",["Mode Swipe façon Tinder : ♥ à droite, ⓘ au milieu",
       "Glisser la carte vers le haut (ou molette sur ordinateur) ouvre les détails",
       "Dans les détails ouverts depuis le Swipe : boutons ✕ Passer / ♥ J'aime en bas",
@@ -1005,9 +1027,24 @@
   function toggleFav(t){ favs.has(t)?favs.delete(t):favs.add(t); try{localStorage.setItem(pkey('fav'),JSON.stringify([...favs]));}catch(e){} updateFavChip(); }
   function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; }
 
+  /* ---- FILTRES PERMANENTS (par profil) : genres et langues originales à ne jamais afficher ----
+     Nouveau profil : aucun filtre. Profils existant avant la 3.1.0 : Horreur + Animation, qu'ils excluaient déjà. */
+  const EXCL_GENRES=[["horreur","👻","Horreur",["Horreur"]],["animation","🎨","Animation",["Animation"]]];   // + les 10 genres (CATS), ajoutés plus bas
+  const EXCL_DEFAULT={g:[], l:[]}, EXCL_LEGACY={g:["horreur","animation"], l:[]};
+  let excl={g:[], l:[]}, exclGenreSet=new Set();
+  function syncExcl(){ exclGenreSet=new Set(); EXCL_GENRES.forEach(([id,,,gs])=>{ if(excl.g.includes(id)) gs.forEach(g=>exclGenreSet.add(g)); }); }
+  const genresOf = m => m._gs || (m._gs=m.genre.split(" · "));
+  const isPrefExcluded = m => (excl.l.length && excl.l.includes(m.lang)) || (exclGenreSet.size && genresOf(m).some(g=>exclGenreSet.has(g)));
+  const saveExcl = () => { try{ localStorage.setItem(pkey('excl'),JSON.stringify(excl)); }catch(e){} };
+  syncExcl();   // défaut (visiteur sans profil)
+  try{ if(!localStorage.getItem('orq_excl_migrated')){
+    profiles.forEach(p=>{ const k=`orq_p_${p.id}_excl`; if(localStorage.getItem(k)==null) localStorage.setItem(k, JSON.stringify(EXCL_LEGACY)); });
+    localStorage.setItem('orq_excl_migrated','1'); } }catch(e){}
+
   /* titres masqués (par profil) — exclus partout */
   let hidden = new Set();
   const isHidden = t => hidden.has(t);
+  const blocked = m => hidden.has(m.t) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
   const saveHidden = () => { try{localStorage.setItem(pkey('hide'),JSON.stringify([...hidden]));}catch(e){} };
   function addHidden(t){ hidden.add(t); saveHidden(); }
   function removeHidden(t){ hidden.delete(t); saveHidden(); }
@@ -1041,6 +1078,7 @@
     ["famille", "👨‍👩‍👧","Famille",           ["Famille","Familial","Enfants","Kids"]],
     ["docu",    "🎥","Documentaire",       ["Documentaire","Reality","Téléréalité","Musique"]]
   ];
+  EXCL_GENRES.push(...CATS);
   const CAT_OF_GENRE={}; CATS.forEach(([id,,,gs])=>gs.forEach(g=>(CAT_OF_GENRE[g]=CAT_OF_GENRE[g]||[]).push(id)));
   const CATLABEL=Object.fromEntries(CATS.map(([id,e,l])=>[id,`${e} ${l}`]));
   function catsOf(m){   // mémorisé sur l'objet (le catalogue live recrée des objets neufs)
@@ -1096,12 +1134,9 @@
   const inPeriod = (y,p) => { if(!p) return true; const [a,b]=p.split('-').map(Number); return y>=a && y<=b; };
   /* ---- fusion : un même titre dispo sur plusieurs plateformes = une seule fiche ---- */
   const PORDER = {netflix:0, prime:1, disney:2};
-  const EXCLUDED_GENRES = new Set(["Animation","Horreur"]);   // genres exclus du catalogue
-  const isExcluded = m => m.genre.split(" · ").some(g=>EXCLUDED_GENRES.has(g));
-  function mergeCatalog(items){
+  function mergeCatalog(items){   // (les exclusions ne sont plus figées ici : ce sont les filtres permanents de chaque profil)
     const map=new Map();
     for(const m of items){
-      if(isExcluded(m)) continue;   // on écarte les titres au genre exclu (ex. Animation)
       const key = m.id!=null ? `${m.type}|${m.id}` : `${m.type}|${norm(m.t)}`;
       const ex=map.get(key);
       if(ex){
@@ -1237,7 +1272,7 @@
   function basePool(){
     const q=norm(state.q.trim());
     return DATA.filter(m=>{
-      if(hidden.has(m.t)) return false;
+      if(blocked(m)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
       if(state.favOnly && !isFav(m.t)) return false;
       if(q && !(norm(m.t).includes(q)||norm(m.genre).includes(q))) return false;
@@ -1769,7 +1804,7 @@
 
   function swPool(){
     return DATA.filter(m=>{
-      if(hidden.has(m.t)) return false;
+      if(blocked(m)) return false;
       if(sw.plats.length && !m.plats.some(p=>sw.plats.includes(p))) return false;
       if(sw.skipFav && isFav(m.t)) return false;
       return true;
@@ -2196,6 +2231,10 @@
     favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
+    { const e=loadJSON(pkey('excl'),null,isObj);
+      excl = e ? {g:(Array.isArray(e.g)?e.g:[]).filter(x=>typeof x==='string'), l:(Array.isArray(e.l)?e.l:[]).filter(x=>typeof x==='string')}
+               : {g:EXCL_DEFAULT.g.slice(), l:EXCL_DEFAULT.l.slice()};
+      syncExcl(); }
     try{ const s=JSON.parse(localStorage.getItem(pkey('plats'))||"null");
       if(Array.isArray(s)){ const v=s.filter(p=>PLAT[p]); if(v.length) platSel=new Set(v); } }catch(e){}
     try{ theme=localStorage.getItem(pkey('theme'))||''; }catch(e){}
@@ -2216,7 +2255,7 @@
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ ['fav','hide','plats','theme','view','excl'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2307,7 +2346,7 @@
   let homeMode='trend';
   const inPlats = m => m.plats.some(p=>platSel.has(p));
   function homePool(){
-    return DATA.filter(m=>!hidden.has(m.t) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true));
+    return DATA.filter(m=>!blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true));
   }
   /* « Mieux notés » : on écarte les notes TMDB peu fiables (trop peu de votes) */
   const reliable = pool => { const hv=pool.some(m=>m.votes!=null); return hv ? pool.filter(m=>(m.votes||0)>=80) : pool; };
@@ -2324,7 +2363,7 @@
         <div class="rscroll">${items.slice(0,18).map(railCard).join("")}</div>
         <button type="button" class="navarrow next" data-scroll="1" aria-label="Défiler vers la droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`;
   }
-  let heroItems=[], heroIdx=0;
+  let heroItems=[], heroIdx=0, heroKeepIdx=null;
   function renderHome(){
     $('homeTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode===homeMode?'true':'false'));
     const pool=homePool();
@@ -2337,7 +2376,10 @@
       $('rails').innerHTML=""; return;
     }
     $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
-      <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<button type="button" class="hcard" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span></button>`).join("")}</div>
+      <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<div class="hcard" role="button" tabindex="0" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
+        ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
+        <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">🙈</button>
+        <button type="button" class="hact fav ${isFav(m.t)?'on':''}" data-hact="fav" aria-label="Ma liste" aria-pressed="${isFav(m.t)}" title="Ma liste">${isFav(m.t)?'♥':'♡'}</button></div>`).join("")}</div>
       <button type="button" class="navarrow hprev" id="heroPrev" data-go="-1" aria-label="Affiche précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="navarrow hnext" id="heroNext" data-go="1" aria-label="Affiche suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="hinfo" id="heroInfo"></div>
@@ -2363,7 +2405,8 @@
     requestAnimationFrame(bindRailArrows);
     observePosters('home',$('vHome'));
     const hs=$('heroScroll');
-    const keep=prevHero?heroItems.findIndex(m=>m===prevHero):-1;
+    let keep=prevHero?heroItems.findIndex(m=>m===prevHero):-1;
+    if(heroKeepIdx!=null){ keep=Math.min(heroKeepIdx, heroItems.length-1); heroKeepIdx=null; }   // après « masquer » : on reste au même rang
     heroIdx=-1; setHero(keep>0?keep:0);
     if(keep>0) requestAnimationFrame(()=>{ const c=hs.children[keep]; if(c) hs.scrollLeft=c.offsetLeft-(hs.clientWidth-c.clientWidth)/2; });
     let raf=0;
@@ -2385,6 +2428,7 @@
   function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posters[m.t]?`url("${posters[m.t]}")`:'none'); }
   $('homeTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode===homeMode) return;
     homeMode=b.dataset.mode; heroItems=[]; renderHome(); dirty.home=false; });
+  $('hero').addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches('.hcard')){ e.preventDefault(); e.target.click(); } });
   function heroGo(i){   // centre l'affiche i du carrousel
     const hs=$('heroScroll'), c=hs&&hs.children[i]; if(!c) return;
     hs.scrollTo({left:c.offsetLeft-(hs.clientWidth-c.clientWidth)/2,behavior:REDUCED?'auto':'smooth'});
@@ -2394,6 +2438,15 @@
     const c=e.target.closest('.hcard'); if(!c) return;
     const i=+c.dataset.i;
     if(i!==heroIdx){ heroGo(i); return; }
+    const act=e.target.closest('[data-hact]');
+    if(act){ const m=heroItems[i];
+      if(act.dataset.hact==='fav'){ toggleFav(m.t); const on=isFav(m.t);
+        act.classList.toggle('on',on); act.textContent=on?'♥':'♡'; act.setAttribute('aria-pressed',on);
+        toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
+      const wasFav=isFav(m.t); if(wasFav) toggleFav(m.t);
+      addHidden(m.t); heroKeepIdx=i; render();
+      toast(`🙈 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav&&!isFav(m.t)) toggleFav(m.t); heroKeepIdx=i; render(); });
+      return; }
     openSheet(heroItems[i]);
   });
   /* ordinateur : flèches ← → du clavier sur le carrousel (Accueil, aucune fenêtre ouverte, pas en train d'écrire) */
@@ -2487,6 +2540,7 @@
         <div class="srowx"><span class="ic">🛰️</span><span class="tx"><b>${isLive?'Catalogue live (TMDB)':'Sélection curée'}</b><small><span class="stat" id="stat"></span></small></span>
           <button type="button" class="pillbtn ghost" id="profRefresh" style="padding:9px 12px;font-size:12.5px">↻ Mettre à jour</button></div>
         ${row('🔑','Clés API','TMDB (catalogue, affiches) · OMDb (notes)','<span class="chev">›</span>','data-act="keys"')}
+        ${row('🚫','Filtres permanents',exclSummary(),'<span class="chev">›</span>','data-act="excl"')}
         ${row('🙈','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
@@ -2513,7 +2567,51 @@
     const k=a.dataset.act;
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
     else if(k==='unhide'){ if(hidden.size) unhideAll(); else toast("Aucun titre masqué"); }
+    else if(k==='excl') openExcl();
   });
+
+  /* ---- tiroir « Filtres permanents » ---- */
+  function exclSummary(){
+    const gs=EXCL_GENRES.filter(([id])=>excl.g.includes(id)).map(x=>x[2]);
+    const ls=excl.l.map(l=>(LANGS[l]?LANGS[l][1]:l.toUpperCase()));
+    const all=[...gs,...ls]; if(!all.length) return "Aucun : tout le catalogue s'affiche";
+    return esc(all.slice(0,4).join(", ")+(all.length>4?` +${all.length-4}`:''));
+  }
+  const exclUI={moreLang:false};
+  function renderExcl(){
+    const prev=$('exclBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;
+    const pool=DATA.filter(inPlats);
+    const gc={}; EXCL_GENRES.forEach(([id,,,gs])=>{ const set=new Set(gs); gc[id]=pool.filter(m=>genresOf(m).some(g=>set.has(g))).length; });
+    const lc={}; pool.forEach(m=>{ if(m.lang) lc[m.lang]=(lc[m.lang]||0)+1; });
+    const langs=Object.entries(lc).sort((a,b)=>b[1]-a[1]).map(x=>x[0]); excl.l.forEach(l=>{ if(!langs.includes(l)) langs.push(l); });
+    const shown=exclUI.moreLang?langs:langs.slice(0,10).concat(excl.l.filter(l=>langs.indexOf(l)>=10));
+    const nBlocked=pool.filter(isPrefExcluded).length;
+    const chip=(k,v,label,on,n)=>`<button type="button" class="chip fchip xchip" data-x="${k}" data-v="${esc(v)}" aria-pressed="${on}">${label}${n!=null?` <span class="n">${n}</span>`:''}</button>`;
+    $('exclBox').innerHTML=`<span class="grab"></span>
+      <div class="swtop"><h2>🚫 Filtres permanents</h2><button class="close" id="xClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">
+        <p class="hint" style="margin:6px 0 0">Ce que tu coches n'apparaîtra <b>jamais</b> : Accueil, Découvrir, Swipe et Surprends-moi. Réglage propre à ton profil.</p>
+        <section class="fsec"><div class="fhead"><span class="lbl">Genres à ne jamais afficher</span></div>
+          <div class="chips wrapchips">${EXCL_GENRES.map(([id,e,l])=>chip('g',id,`${e} ${l}`,excl.g.includes(id),gc[id])).join("")}</div></section>
+        ${langs.length?`<section class="fsec"><div class="fhead"><span class="lbl">Langues originales à exclure</span></div>
+          <div class="chips wrapchips">${shown.map(l=>chip('l',l,langLabel(l),excl.l.includes(l),lc[l]||0)).join("")}
+          ${langs.length>shown.length?`<button type="button" class="chip morechip" data-x="more" data-v="1">+ ${langs.length-shown.length} langues</button>`:''}</div></section>`
+          :'<p class="hint">Les langues apparaîtront avec le catalogue live.</p>'}
+      </div>
+      <div class="fbar"><button class="ghost" id="xReset">Tout décocher</button><button class="primary" id="xDone">${nBlocked?`OK · ${nBlocked} titre${nBlocked>1?'s':''} exclu${nBlocked>1?'s':''}`:'OK'}</button></div>`;
+    const box=$('exclBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
+  }
+  function openExcl(){ exclUI.moreLang=false; $('exclBox').innerHTML=''; renderExcl(); openOv('excl'); }
+  $('exclBox').addEventListener('click',e=>{
+    if(e.target.closest('#xClose')||e.target.closest('#xDone')){ closeOv('excl'); return; }
+    if(e.target.closest('#xReset')){ excl={g:[],l:[]}; }
+    else { const b=e.target.closest('[data-x]'); if(!b) return;
+      const k=b.dataset.x, v=b.dataset.v;
+      if(k==='more'){ exclUI.moreLang=true; renderExcl(); return; }
+      const arr=k==='g'?excl.g:excl.l, i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else arr.push(v); }
+    syncExcl(); saveExcl(); renderExcl(); render();
+  });
+  dragToClose('excl','.swtop,.grab');
 
   /* ---- init ---- */
   document.body.classList.toggle('tmdb', !!tmdbKey);
