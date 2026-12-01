@@ -14,6 +14,8 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur,
   molette vers le bas ou flèche ↑.
 - Fiche ouverte depuis le Swipe : barre « ✕ Passer / ♥ J'aime » en bas, pour décider sans revenir à la carte.
 - Cartes Swipe et roulette : les initiales ne s'affichent plus par-dessus l'affiche chargée.
+- Fiche : le synopsis passe juste après la note, avant « Regarder sur… » et la distribution ; limité à 4 lignes
+  avec « Lire la suite » pour garder le bouton « Regarder » visible.
 
 ## 3.0.3 — 1er décembre 2026
 - Mises à jour immédiates : le service worker redemande toujours la page et les données au serveur
