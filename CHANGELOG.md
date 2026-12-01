@@ -8,6 +8,13 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.0.4 — 1er décembre 2026
+- Mode Swipe façon Tinder : boutons ↩ · ✕ · ⓘ (au milieu) · ♥ (à droite).
+- Glisser la carte vers le haut ouvre la fiche détaillée (indice « ⌃ Détails » sur la carte) ; sur ordinateur,
+  molette vers le bas ou flèche ↑.
+- Fiche ouverte depuis le Swipe : barre « ✕ Passer / ♥ J'aime » en bas, pour décider sans revenir à la carte.
+- Cartes Swipe et roulette : les initiales ne s'affichent plus par-dessus l'affiche chargée.
+
 ## 3.0.3 — 1er décembre 2026
 - Mises à jour immédiates : le service worker redemande toujours la page et les données au serveur
   (`cache: "no-cache"`, simple vérification 304 si rien n'a changé) au lieu de reprendre la copie du cache HTTP
