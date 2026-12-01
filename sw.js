@@ -1,4 +1,4 @@
-/* Service worker de « On regarde quoi ? ».
+/* Service worker de BingeBuddy (anciennement « On regarde quoi ? »).
    - La version vient de l'adresse d'enregistrement (sw.js?v=X.Y.Z, définie dans index.html) :
      une nouvelle version = un nouveau cache, l'ancien est supprimé.
    - Page et données (index.html, data.js) : réseau d'abord (3 s max), cache si hors ligne.

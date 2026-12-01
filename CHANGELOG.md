@@ -1,4 +1,4 @@
-# Journal des versions — « On regarde quoi ? »
+# Journal des versions — BingeBuddy (anciennement « On regarde quoi ? »)
 
 La version est définie à un seul endroit : `APP_VERSION` / `APP_DATE` en haut du script de `index.html`
 (avec la liste `CHANGELOG` affichée dans l'app, bouton « Quoi de neuf ? » en bas de page).
@@ -7,6 +7,12 @@ hors-ligne et supprime l'ancien. À chaque publication : incrémenter la version
 et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
+
+## 3.0.1 — 1er décembre 2026
+- L'app est renommée **BingeBuddy** (titre, nom sous l'icône, en-tête). Les données enregistrées sur le téléphone
+  (liste, profils, réglages) gardent leurs clés et sont conservées.
+- Nouveau thème 🎩 **Noir & or** (anthracite, accents dorés, texte foncé sur l'or pour la lisibilité),
+  en plus de Violet et Rose (Profil → Thème).
 
 ## 3.0.0 — 1er décembre 2026
 Nouvelle interface « app de streaming », en violet profond (le thème rose Pucinette reste disponible).

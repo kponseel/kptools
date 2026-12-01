@@ -13,8 +13,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="On regarde quoi ?">
-<title>On regarde quoi ?</title>
+<meta name="apple-mobile-web-app-title" content="BingeBuddy">
+<title>BingeBuddy</title>
 <style>
   :root{
     /* v3 : violet profond */
@@ -41,6 +41,30 @@
   body.pucinette .swipebtn{background:linear-gradient(100deg,#ff8fc7,var(--accent2));box-shadow:0 8px 22px -10px rgba(255,31,142,.75);}
   body.pucinette .search input,body.pucinette .controls select,body.pucinette .card,body.pucinette .upd{box-shadow:0 2px 10px -6px rgba(255,31,142,.5);}
   body.pucinette .pill:not(.plat){border-color:var(--accent);color:var(--accent2);}
+  /* ---- Thème « Noir & or » 🎩 : anthracite, accents dorés, texte noir sur l'or (lisibilité) ---- */
+  body.noir{
+    --bg:#0c0c0e; --bg2:#16161a; --bg3:#212126;
+    --txt:#f4efe4; --dim:#a39c8c; --border:#2e2c2a;
+    --accent:#c9a45c; --accent2:#e3c27d; --gold:#e3c27d;
+    background:radial-gradient(120% 55% at 50% -12%, #2b2416 0%, #141210 45%, #0c0c0e 72%) fixed #0c0c0e;
+  }
+  body.noir .brand h1{background:linear-gradient(90deg,#f4efe4 10%,#e3c27d);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  body.noir .swipebtn,body.noir .surprise{background:linear-gradient(100deg,#b8914a,#e3c27d);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px -14px rgba(227,194,125,.7);}
+  body.noir .swipebtn{background:linear-gradient(100deg,#2a2722,#3a352c);color:var(--txt);border:1px solid #4a4234;}
+  /* texte foncé sur les surfaces dorées */
+  body.noir .surprise, body.noir .pillbtn:not(.ghost), body.noir .fbar .primary, body.noir .dactions .primary, body.noir .setup .start,
+  body.noir .btn-ok, body.noir .swend .primary, body.noir .fchip[aria-pressed="true"], body.noir .viewtg button[aria-pressed="true"],
+  body.noir .avatar, body.noir .pavatar, body.noir .tbadge, body.noir .filterbig .fb, body.noir .chip .fb, body.noir .swtop .fb,
+  body.noir .empty button, body.noir .installbar, body.noir .installbar .ib-x, body.noir .chip.fav[aria-pressed="true"]{color:#17130b;}
+  body.noir .fchip[aria-pressed="true"] .n{background:rgba(0,0,0,.18);color:#17130b;}
+  body.noir .installbar .ib-btn{background:#17130b;color:#e3c27d;}
+  body.noir .toast{background:#f4efe4;color:#17130b;} body.noir .toast button{color:#8a6a2c;}
+  body.noir .tabbar button[aria-current="page"] svg{fill:rgba(201,164,92,.45);}
+  body.noir .toptabs button[aria-pressed="true"]::after{background:linear-gradient(90deg,#b8914a,#e3c27d);}
+  body.noir .lstats{background:linear-gradient(135deg,rgba(201,164,92,.14),var(--bg2));}
+  body.noir .pcard{background:linear-gradient(135deg,rgba(227,194,125,.12),var(--bg2));}
+  body.noir .afchip{background:rgba(201,164,92,.1);border-color:rgba(201,164,92,.45);}
+
 
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;}
@@ -681,7 +705,7 @@
   .hcard.haspim>.wm,.rposter.haspim>.wm,.dhero.haspim>.wm{display:none;}   /* initiales masquées une fois l'affiche chargée */
   .rposter,.rcard .rm{display:block;}
   .avatar{display:inline-flex;align-items:center;justify-content:center;}
-  body.noscroll .toast{bottom:auto;top:calc(14px + var(--st));transform:translateY(-160%);}   /* fenêtre ouverte : en haut */
+  body.noscroll .toast{bottom:auto;top:calc(66px + var(--st));transform:translateY(-220%);}   /* fenêtre ouverte : en haut, sous les boutons ‹ ✕ ♡ */
   body.noscroll .toast.show{transform:none;}
 </style>
 </head>
@@ -690,7 +714,7 @@
   <!-- ============ ACCUEIL ============ -->
   <section class="view" id="vHome" data-tab="home">
     <header class="vhead">
-      <div class="brand"><span class="emo">🍿</span><h1>On regarde quoi ?</h1></div>
+      <div class="brand"><span class="emo">🍿</span><h1>BingeBuddy</h1></div>
       <button type="button" class="iconbtn" id="homeSearch" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button type="button" class="avatar" id="homeAvatar" aria-label="Profil">👤</button>
     </header>
@@ -806,8 +830,10 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.0.0", APP_DATE = "2026-12-01";
+  const APP_VERSION = "3.0.1", APP_DATE = "2026-12-01";
   const CHANGELOG = [
+    ["3.0.1","2026-12-01",["L'app s'appelle désormais BingeBuddy 🍿 (ta liste, tes profils et tes réglages sont conservés)",
+      "Nouveau thème 🎩 « Noir & or » (Profil → Thème), en plus de Violet et Rose"]],
     ["3.0.0","2026-12-01",["Nouvelle interface « app de streaming » en violet profond",
       "Barre d'onglets en bas : Accueil, Découvrir, Ma liste, Profil",
       "Accueil : grand carrousel d'affiches (Tendances, Nouveautés, Films, Séries) et rangées Pour toi, Mieux notés, Nouveautés et par genre",
@@ -2080,11 +2106,13 @@
   }
 
   /* ---- thème (Pucinette 🎀 pour Titia, par profil) ---- */
+  const THEMES={"":{emo:'🍿',color:'#120b26'}, pucinette:{emo:'💖',color:'#ff9ad2'}, noir:{emo:'🎩',color:'#0c0c0e'}};
   function applyTheme(t){
-    const on = t==="pucinette";
-    document.body.classList.toggle('pucinette', on);
-    const emo=document.querySelector('.brand .emo'); if(emo) emo.textContent = on ? '💖' : '🍿';
-    const mt=document.querySelector('meta[name="theme-color"]'); if(mt) mt.content = on ? '#ff9ad2' : '#120b26';
+    if(!THEMES[t]) t="";
+    document.body.classList.toggle('pucinette', t==="pucinette");
+    document.body.classList.toggle('noir', t==="noir");
+    const emo=document.querySelector('.brand .emo'); if(emo) emo.textContent = THEMES[t].emo;
+    const mt=document.querySelector('meta[name="theme-color"]'); if(mt) mt.content = THEMES[t].color;
     dirty.profile=true;
   }
   let theme='';
@@ -2356,7 +2384,7 @@
       </div></section>
       <section class="sgroup"><h4>Affichage</h4><div class="slist">
         ${row('▦','Vue de Découvrir','',seg('view',[['grid','Grille'],['list','Liste']],state.view))}
-        ${row('🎨','Thème','',seg('theme',[['','Violet'],['pucinette','🎀 Rose']],theme))}
+        ${row('🎨','Thème','',seg('theme',[['','Violet'],['noir','🎩 Noir & or'],['pucinette','🎀 Rose']],theme))}
       </div></section>
       <section class="sgroup"><h4>Catalogue</h4><div class="slist">
         <div class="srowx"><span class="ic">🛰️</span><span class="tx"><b>${isLive?'Catalogue live (TMDB)':'Sélection curée'}</b><small><span class="stat" id="stat"></span></small></span>
