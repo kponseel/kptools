@@ -1,0 +1,46 @@
+# Journal des versions — « On regarde quoi ? »
+
+La version est définie à un seul endroit : `APP_VERSION` / `APP_DATE` en haut du script de `index.html`
+(avec la liste `CHANGELOG` affichée dans l'app, bouton « Quoi de neuf ? » en bas de page).
+Elle est transmise au service worker (`sw.js?v=…`) : chaque nouvelle version crée un nouveau cache
+hors-ligne et supprime l'ancien. À chaque publication : incrémenter la version et ajouter une entrée ici
+et dans `CHANGELOG` (index.html).
+
+Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
+
+## 2.2.0 — 30 novembre 2026
+- « Mes goûts » se ferme à nouveau : le message « Pas encore de goûts » recouvrait le bouton ✕. Le panneau devient un tiroir.
+- Le cœur ♡ des tuiles de la grille répond au toucher (il était recouvert par le titre).
+- Tiroirs (Filtres, Mes goûts) et fiche : fermeture en glissant vers le bas ; vrai bouton ✕ sur la fiche.
+- Boutons de fermeture agrandis à 40 px.
+- Le service worker ne supprime plus les caches de l'app Vocaux et ne répond plus à sa place.
+- Page et données chargées depuis le réseau en priorité (cache si hors ligne) : la dernière version arrive tout de suite.
+- Numéro de version visible, « Quoi de neuf ? », notification après mise à jour et proposition de recharger.
+- La bannière « Installer l'app » est masquée quand une fenêtre est ouverte (elle bloquait Like/Nope, « Voir les N titres »…).
+- Swipe : l'état est mis à jour dès le geste ; « Annuler » juste après un geste annule bien la bonne carte ;
+  « Masquer » depuis la fiche ouverte en Swipe s'annule avec ↩ (favori compris).
+- Catalogue live : 6 requêtes TMDB à la fois, nouvel essai sur 429/5xx ; un catalogue incomplet est affiché
+  mais n'est plus mis en cache 7 jours.
+- Grille rendue par paquets de 90 titres (le catalogue live en compte plusieurs milliers).
+- Notifications : pleine largeur, et en haut de l'écran quand une fenêtre est ouverte.
+- Prénoms composés acceptés ; données locales abîmées ignorées au lieu de bloquer l'app.
+- OMDb : pause d'une heure quand le quota est atteint ; requêtes partagées.
+- Retirer un favori depuis la fiche met « Ma liste » à jour ; « Recharger » proposé seulement si utile.
+- Tuiles : titre sur toute la largeur, cœur en haut à gauche ; cœur de la vue liste en 44 px.
+- Sécurité : code de langue inconnu échappé avant affichage.
+- Après avoir fermé une fiche en la glissant, ou passé une carte Swipe au doigt, l'appui suivant n'est plus
+  « avalé » (le navigateur lançait un défilement par inertie que cet appui servait à arrêter).
+
+## 2.1.0 — 30 novembre 2026
+- Filtres appliqués dès qu'on touche une puce (bouton « Voir les N titres »).
+- Humeur + Genre fusionnés en 10 genres clairs, avec le nombre de titres par puce.
+- Années en périodes, langues les plus fréquentes, tri « Mieux notés ».
+
+## 2.0.0 — 30 novembre 2026
+- Bouton retour Android : ferme la fenêtre ouverte ; plus de défilement derrière les fenêtres.
+- Nouvelle interface : barre collante, fiche repensée, filtres actifs retirables, dialogues intégrés avec « Annuler ».
+- Catalogue sur 3 ans glissants, rechargé automatiquement chaque semaine ; clé OMDb réglable.
+- Nombreux correctifs (Swipe, roulette, caches d'affiches et de notes).
+
+## 1.x — mai à juillet 2026
+- Catalogue Netflix / Prime Video / Disney+, Mode Swipe, profils, thème Pucinette, PWA installable.
