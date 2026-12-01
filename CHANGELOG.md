@@ -8,6 +8,15 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.1.0 — 2 décembre 2026
+- Carrousel de l'Accueil : année de sortie en haut à gauche, VO (drapeau + langue originale) en haut à droite,
+  🙈 masquer en bas à gauche (avec « Annuler »), ♡ / ♥ Ma liste en bas à droite. Les boutons agissent sur l'affiche
+  centrale ; toucher une affiche voisine la centre toujours.
+- **Profil → 🚫 Filtres permanents** (par profil) : genres et langues originales à ne jamais afficher, appliqués partout
+  (Accueil, Découvrir, Swipe, Surprends-moi), avec le nombre de titres concernés.
+- Horreur et Animation ne sont plus exclues pour tout le monde : un nouveau profil voit tout le catalogue. Les profils
+  qui existaient avant la 3.1.0 gardent Horreur + Animation cochés (ce qu'ils excluaient déjà), décochables.
+
 ## 3.0.4 — 1er décembre 2026
 - Mode Swipe façon Tinder : boutons ↩ · ✕ · ⓘ (au milieu) · ♥ (à droite).
 - Glisser la carte vers le haut ouvre la fiche détaillée (indice « ⌃ Détails » sur la carte) ; sur ordinateur,
