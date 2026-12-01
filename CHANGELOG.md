@@ -8,6 +8,22 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.0.0 — 1er décembre 2026
+Nouvelle interface « app de streaming », en violet profond (le thème rose Pucinette reste disponible).
+- **Barre d'onglets en bas** : Accueil, Découvrir, Ma liste, Profil. « Retour » sur Android ramène à l'Accueil, puis quitte l'app.
+- **Accueil** : onglets Tendances / Nouveautés / Films / Séries ; grand carrousel d'affiches (toucher l'affiche
+  voisine la centre, toucher l'affiche centrale ouvre la fiche) ; Surprends-moi et Mode Swipe ; rangées
+  « Pour toi » (d'après les genres de ta liste), « Mieux notés », « Nouveautés » et par genre, avec « Voir tout ».
+- **Fiche plein écran** : image de fond, bouton ▶ bande-annonce, date de sortie, durée / saisons, âge, note avec
+  nombre de votes, notes Rotten Tomatoes / IMDb / Metacritic, distribution avec photos, réalisation, synopsis.
+  Fermeture par ‹, par « retour » ou en glissant l'image vers le bas.
+- **Fiches complètes aussi pour la sélection curée** : l'identifiant TMDB est retrouvé par recherche.
+- **Profil / réglages** : catalogues à afficher (interrupteurs Netflix / Prime Video / Disney+, retirés de l'écran
+  principal), vue de Découvrir, thème, état et mise à jour du catalogue, clés API, titres masqués, « Quoi de neuf ? ».
+- **Ma liste** : un onglet avec ses statistiques (« Mes goûts ») ; badge du nombre de titres sur l'onglet.
+- « Mieux notés » ne met plus en avant des notes obtenues sur trop peu de votes.
+- Police Plus Jakarta Sans (repli sur la police du téléphone hors connexion).
+
 ## 2.2.0 — 30 novembre 2026
 - « Mes goûts » se ferme à nouveau : le message « Pas encore de goûts » recouvrait le bouton ✕. Le panneau devient un tiroir.
 - Le cœur ♡ des tuiles de la grille répond au toucher (il était recouvert par le titre).
