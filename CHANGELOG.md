@@ -8,6 +8,11 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.0.2 — 1er décembre 2026
+- Ordinateur uniquement (souris / pavé tactile) : flèches ‹ › sur le carrousel de l'Accueil et sur chaque rangée
+  (elles apparaissent au survol et disparaissent en bout de liste) ; flèches ← → du clavier sur le carrousel.
+  Rien ne change sur téléphone (on glisse au doigt).
+
 ## 3.0.1 — 1er décembre 2026
 - L'app est renommée **BingeBuddy** (titre, nom sous l'icône, en-tête). Les données enregistrées sur le téléphone
   (liste, profils, réglages) gardent leurs clés et sont conservées.

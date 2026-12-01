@@ -701,6 +701,25 @@
   .ov.page .scta{padding:16px 0 0;}
   .ov.page .qactions{padding:12px 0 0;}
   .ov.page .againbtn{width:100%;margin:22px 0 0;}
+  /* flèches de navigation (ordinateur uniquement : souris ou pavé tactile) */
+  .navarrow{display:none;}
+  @media (hover:hover) and (pointer:fine){
+    .navarrow{display:flex;position:absolute;z-index:5;width:48px;height:48px;border-radius:50%;align-items:center;justify-content:center;cursor:pointer;
+      border:1px solid color-mix(in srgb,var(--txt) 22%,transparent);color:var(--txt);transform:translateY(-50%);
+      background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+      box-shadow:0 10px 26px -10px rgba(0,0,0,.8);transition:opacity .2s,background .15s,transform .15s;}
+    .navarrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}
+    .navarrow:hover{background:color-mix(in srgb,var(--accent) 45%,var(--bg));transform:translateY(-50%) scale(1.06);}
+    .navarrow.off{opacity:0;pointer-events:none;}
+    .hprev,.hnext{top:calc(20px + min(58vw,280px) * .75);}
+    .hprev{left:max(16px, calc(50% - min(29vw,140px) - 76px));} .hnext{right:max(16px, calc(50% - min(29vw,140px) - 76px));}
+    .rwrap{position:relative;}
+    .rwrap .navarrow{top:calc(var(--rw,124px) * .75);width:42px;height:42px;opacity:0;}
+    .rwrap .prev{left:6px;} .rwrap .next{right:6px;}
+    .rail:hover .rwrap .navarrow:not(.off), .rwrap .navarrow:focus-visible{opacity:1;}   /* apparaissent au survol de la rangée */
+  }
+  .rail{--rw:124px;} .rail.wide{--rw:150px;}
+
   /* corrections de priorité (doivent rester en fin de feuille) */
   .hcard.haspim>.wm,.rposter.haspim>.wm,.dhero.haspim>.wm{display:none;}   /* initiales masquées une fois l'affiche chargée */
   .rposter,.rcard .rm{display:block;}
@@ -830,8 +849,9 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.0.1", APP_DATE = "2026-12-01";
+  const APP_VERSION = "3.0.2", APP_DATE = "2026-12-01";
   const CHANGELOG = [
+    ["3.0.2","2026-12-01",["Ordinateur : flèches ‹ › sur le carrousel et les rangées (et flèches ← → du clavier sur le carrousel)"]],
     ["3.0.1","2026-12-01",["L'app s'appelle désormais BingeBuddy 🍿 (ta liste, tes profils et tes réglages sont conservés)",
       "Nouveau thème 🎩 « Noir & or » (Profil → Thème), en plus de Violet et Rose"]],
     ["3.0.0","2026-12-01",["Nouvelle interface « app de streaming » en violet profond",
@@ -2253,7 +2273,9 @@
   function rail(key,title,items,wide){
     if(items.length<3) return "";
     return `<section class="rail${wide?' wide':''}"><div class="rhd"><h3>${title}</h3><button type="button" data-more="${esc(key)}">Voir tout ›</button></div>
-      <div class="rscroll">${items.slice(0,18).map(railCard).join("")}</div></section>`;
+      <div class="rwrap"><button type="button" class="navarrow prev" data-scroll="-1" aria-label="Défiler vers la gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="rscroll">${items.slice(0,18).map(railCard).join("")}</div>
+        <button type="button" class="navarrow next" data-scroll="1" aria-label="Défiler vers la droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`;
   }
   let heroItems=[], heroIdx=0;
   function renderHome(){
@@ -2269,6 +2291,8 @@
     }
     $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
       <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<button type="button" class="hcard" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span></button>`).join("")}</div>
+      <button type="button" class="navarrow hprev" id="heroPrev" data-go="-1" aria-label="Affiche précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="navarrow hnext" id="heroNext" data-go="1" aria-label="Affiche suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="hinfo" id="heroInfo"></div>
       <div class="hdots" id="heroDots">${heroItems.map(()=>'<i></i>').join("")}</div>`;
     // rangées
@@ -2289,6 +2313,7 @@
       html+=rail('cat:'+c, CATLABEL[c], pool.filter(m=>catsOf(m).includes(c)).sort(SORTERS.pop));
     });
     $('rails').innerHTML=html;
+    requestAnimationFrame(bindRailArrows);
     observePosters('home',$('vHome'));
     const hs=$('heroScroll');
     const keep=prevHero?heroItems.findIndex(m=>m===prevHero):-1;
@@ -2305,6 +2330,7 @@
     const m=heroItems[i], hs=$('heroScroll');
     [...hs.children].forEach((c,k)=>c.classList.toggle('active',k===i));
     [...$('heroDots').children].forEach((d,k)=>d.classList.toggle('on',k===i));
+    $('heroPrev').classList.toggle('off', i===0); $('heroNext').classList.toggle('off', i===heroItems.length-1);
     $('heroInfo').innerHTML=`<div class="y">${m.year||''}${m.year?' · ':''}${typeLabel(m)}</div><h3>${esc(m.t)}</h3>
       <div class="hchips">${catShort(m).map(g=>`<span class="hchip">${esc(g)}</span>`).join("")}${m.rating>0?`<span class="hchip gold">★ ${m.rating.toFixed(1)}</span>`:''}${m.plats.map(p=>`<span class="pill plat ${p}">${PLAT[p]}</span>`).join("")}</div>`;
     updateGlow();
@@ -2312,14 +2338,38 @@
   function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posters[m.t]?`url("${posters[m.t]}")`:'none'); }
   $('homeTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode===homeMode) return;
     homeMode=b.dataset.mode; heroItems=[]; renderHome(); dirty.home=false; });
+  function heroGo(i){   // centre l'affiche i du carrousel
+    const hs=$('heroScroll'), c=hs&&hs.children[i]; if(!c) return;
+    hs.scrollTo({left:c.offsetLeft-(hs.clientWidth-c.clientWidth)/2,behavior:REDUCED?'auto':'smooth'});
+  }
   $('hero').addEventListener('click',e=>{
+    const a=e.target.closest('[data-go]'); if(a){ heroGo(Math.max(0,Math.min(heroItems.length-1, heroIdx+ +a.dataset.go))); return; }
     const c=e.target.closest('.hcard'); if(!c) return;
     const i=+c.dataset.i;
-    if(i!==heroIdx){ const hs=$('heroScroll'); hs.scrollTo({left:c.offsetLeft-(hs.clientWidth-c.clientWidth)/2,behavior:REDUCED?'auto':'smooth'}); return; }
+    if(i!==heroIdx){ heroGo(i); return; }
     openSheet(heroItems[i]);
   });
+  /* ordinateur : flèches ← → du clavier sur le carrousel (Accueil, aucune fenêtre ouverte, pas en train d'écrire) */
+  document.addEventListener('keydown',e=>{
+    if(tab!=='home' || ovStack.length || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')) return;
+    if(e.key==='ArrowRight'){ e.preventDefault(); heroGo(Math.min(heroItems.length-1,heroIdx+1)); }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); heroGo(Math.max(0,heroIdx-1)); }
+  });
+  /* flèches des rangées : masquées en bout de liste */
+  function syncRailArrows(w){
+    const sc=w.querySelector('.rscroll'), max=sc.scrollWidth-sc.clientWidth;
+    w.querySelector('.prev').classList.toggle('off', sc.scrollLeft<=4);
+    w.querySelector('.next').classList.toggle('off', sc.scrollLeft>=max-4);
+  }
+  function bindRailArrows(){
+    $('rails').querySelectorAll('.rwrap').forEach(w=>{ const sc=w.querySelector('.rscroll');
+      sc.addEventListener('scroll',()=>syncRailArrows(w),{passive:true}); syncRailArrows(w); });
+  }
+  window.addEventListener('resize',debounce(()=>{ if(tab==='home') $('rails').querySelectorAll('.rwrap').forEach(syncRailArrows); },150));
   $('rails').addEventListener('click',e=>{
     const more=e.target.closest('[data-more]'); if(more){ seeAll(more.dataset.more); return; }
+    const ar=e.target.closest('[data-scroll]');
+    if(ar){ const sc=ar.parentElement.querySelector('.rscroll'); sc.scrollBy({left:+ar.dataset.scroll*sc.clientWidth*0.85,behavior:REDUCED?'auto':'smooth'}); return; }
     const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
   });
   /* « Voir tout » : ouvre Découvrir avec les filtres de la rangée */
