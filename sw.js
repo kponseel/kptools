@@ -1,7 +1,8 @@
 /* Service worker de BingeBuddy (anciennement « On regarde quoi ? »).
    - La version vient de l'adresse d'enregistrement (sw.js?v=X.Y.Z, définie dans index.html) :
      une nouvelle version = un nouveau cache, l'ancien est supprimé.
-   - Page et données (index.html, data.js) : réseau d'abord (3 s max), cache si hors ligne.
+   - Page et données (index.html, data.js) : réseau d'abord, toujours revalidé auprès du serveur
+     (cache:"no-cache"), copie hors ligne si pas de réseau (ou après 4 s).
      Icônes / manifeste : cache d'abord, rafraîchi en arrière-plan.
    - Ne touche jamais à l'app Vocaux (/vocal/, caches « vocaux-… ») qui partage le même site.
    - Les appels TMDB / OMDb et les images (autres origines) ne sont pas interceptés. */
@@ -26,10 +27,16 @@ self.addEventListener("activate", e => {
   );
 });
 
+/* Réponse « propre » : une réponse suivie de redirection ne peut pas servir une navigation telle quelle */
+const clean = res => res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
+
 function networkFirst(req) {
   return caches.open(CACHE).then(c => {
-    const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; });
-    const timeout = new Promise(r => setTimeout(r, 3000)).then(() => c.match(req, { ignoreSearch: true }));
+    // cache:"no-cache" : on redemande toujours au serveur (simple vérification, réponse 304 si rien n'a changé),
+    // au lieu de reprendre la copie du cache HTTP du navigateur (GitHub Pages la garde 10 min → ancienne version)
+    const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
+      .then(res => { res = clean(res); if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; });
+    const timeout = new Promise(r => setTimeout(r, 4000)).then(() => c.match(req, { ignoreSearch: true }));   // réseau très lent : copie hors ligne
     return Promise.race([net.catch(() => c.match(req, { ignoreSearch: true })), timeout])
       .then(r => r || net)
       .catch(() => req.mode === "navigate" ? c.match("index.html") : Response.error());

@@ -8,6 +8,16 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.0.3 — 1er décembre 2026
+- Mises à jour immédiates : le service worker redemande toujours la page et les données au serveur
+  (`cache: "no-cache"`, simple vérification 304 si rien n'a changé) au lieu de reprendre la copie du cache HTTP
+  du navigateur, que GitHub Pages garde 10 minutes. Avant, une ancienne version pouvait s'afficher après une publication.
+- App rouverte depuis l'arrière-plan (le téléphone la reprend sans la recharger, donc dans son ancienne version) :
+  elle lit le numéro de version publié ; s'il a changé, elle se recharge seule si elle est restée cachée plus de
+  10 minutes sans fenêtre ouverte, sinon elle propose « Recharger ».
+- Nouveau bouton **Profil → « Forcer la mise à jour »** : vérifie s'il existe une nouvelle version et recharge
+  l'app (liste, profils et réglages conservés).
+
 ## 3.0.2 — 1er décembre 2026
 - Ordinateur uniquement (souris / pavé tactile) : flèches ‹ › sur le carrousel de l'Accueil et sur chaque rangée
   (elles apparaissent au survol et disparaissent en bout de liste) ; flèches ← → du clavier sur le carrousel.

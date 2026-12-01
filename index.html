@@ -849,8 +849,11 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.0.2", APP_DATE = "2026-12-01";
+  const APP_VERSION = "3.0.3", APP_DATE = "2026-12-01";
   const CHANGELOG = [
+    ["3.0.3","2026-12-01",["La dernière version arrive tout de suite (avant, une ancienne pouvait rester jusqu'à 10 minutes)",
+      "App rouverte depuis l'arrière-plan : elle vérifie s'il existe une nouvelle version et se met à jour",
+      "Nouveau bouton Profil → « Forcer la mise à jour »"]],
     ["3.0.2","2026-12-01",["Ordinateur : flèches ‹ › sur le carrousel et les rangées (et flèches ← → du clavier sur le carrousel)"]],
     ["3.0.1","2026-12-01",["L'app s'appelle désormais BingeBuddy 🍿 (ta liste, tes profils et tes réglages sont conservés)",
       "Nouveau thème 🎩 « Noir & or » (Profil → Thème), en plus de Violet et Rose"]],
@@ -2444,6 +2447,7 @@
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${row('✨','Quoi de neuf ?',`Version ${APP_VERSION} · ${fmtDate(APP_DATE)}`,'<span class="chev">›</span>','data-act="news"')}
+        ${row('🔄','Forcer la mise à jour','Recharge la dernière version (ta liste et tes réglages sont conservés)','<span class="chev">›</span>','data-act="update"')}
       </div></section>
       <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives.
         ${theme==='pucinette'?'<br><span class="dedicace">🎀 Thème Pucinette — pour Titia, avec amour 💕</span>':''}</p>`;
@@ -2463,7 +2467,7 @@
     if(e.target.closest('#profRefresh')){ manualRefresh(); return; }
     const a=e.target.closest('[data-act]'); if(!a) return;
     const k=a.dataset.act;
-    if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog();
+    if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
     else if(k==='unhide'){ if(hidden.size) unhideAll(); else toast("Aucun titre masqué"); }
   });
 
@@ -2488,6 +2492,36 @@
   { const VKEY="orq_seen_version"; let seen=null; try{ seen=localStorage.getItem(VKEY); localStorage.setItem(VKEY,APP_VERSION); }catch(e){}
     if((seen && seen!==APP_VERSION) || (!seen && profiles.length))   // déjà utilisée avant (même sans version mémorisée)
       setTimeout(()=>toast(`✨ Mise à jour ${APP_VERSION} installée`, "Nouveautés", showChangelog, 7000), 900); }
+
+  /* ---- « Forcer la mise à jour » : demande la dernière version et recharge (les données locales ne sont pas touchées) ---- */
+  async function forceUpdate(){
+    if(navigator.onLine===false){ toast("📡 Pas de connexion : réessaie une fois en ligne"); return; }
+    toast("🔄 Recherche de la dernière version…");
+    try{ const reg=navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){}
+    try{ await fetch('index.html',{cache:'reload'}); await fetch('data.js',{cache:'reload'}); }catch(e){}   // rafraîchit aussi le cache du navigateur
+    setTimeout(()=>location.reload(), 300);
+  }
+
+  /* ---- app rouverte depuis l'arrière-plan : le téléphone la reprend sans la recharger (donc dans son ancienne version).
+     À chaque retour, on lit le numéro de version publié ; s'il a changé : rechargement automatique si l'app est restée
+     cachée plus de 10 min et qu'aucune fenêtre n'est ouverte, sinon proposition « Recharger ». ---- */
+  let hiddenAt=0, lastCheck=0, newVerOffered=false;
+  async function checkNewVersion(hiddenFor){
+    if(newVerOffered || Date.now()-lastCheck<30000 || navigator.onLine===false) return;
+    lastCheck=Date.now();
+    try{
+      const t=await (await fetch('index.html',{cache:'no-store'})).text();
+      const m=t.match(/APP_VERSION = "([0-9.]+)"/);
+      if(!m || m[1]===APP_VERSION) return;
+      if(hiddenFor>10*60e3 && !ovStack.length){ location.reload(); return; }
+      newVerOffered=true;
+      toast(`🔄 Nouvelle version ${esc(m[1])} disponible`, "Recharger", ()=>location.reload(), 15000);
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden'){ hiddenAt=Date.now(); return; }
+    checkNewVersion(hiddenAt ? Date.now()-hiddenAt : 0);
+  });
 
   /* ---- PWA : service worker (installable + hors-ligne), versionné ---- */
   if('serviceWorker' in navigator && location.protocol.startsWith('http')){
