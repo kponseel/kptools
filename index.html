@@ -624,6 +624,7 @@
   .installbar{bottom:calc(var(--tabh) + 12px + var(--sb));}
   .toast{bottom:calc(var(--tabh) + 14px + var(--sb));}
   body.ib .toast{bottom:calc(var(--tabh) + 84px + var(--sb));}
+  body.ib{padding-bottom:calc(var(--tabh) + 96px + var(--sb));}
 
   /* Découvrir : barre recherche + bouton filtres sur une ligne */
   #vDiscover .stickybar{display:flex;gap:10px;align-items:center;}
@@ -639,6 +640,11 @@
   .lstats .statcard{background:color-mix(in srgb,var(--bg) 40%,transparent);}
   .lstats .domood{margin:4px 0 8px;}
   .ltools{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 4px;}
+  .lmiss{margin:22px 16px 0;padding:14px;border-radius:16px;border:1px dashed var(--border);}
+  .lmiss h4{margin:0 0 4px;font-size:14px;} .lmiss h4 small{color:var(--dim);font-weight:700;}
+  .lmrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:14px;}
+  .lmrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .lmrow .clearfav{margin:0;min-height:34px;}
   .ltools .clearfav{margin:0;min-height:36px;padding:6px 14px;font-size:12.5px;}
   .lempty{text-align:center;padding:48px 28px;color:var(--dim);}
   .lempty .big{font-size:52px;display:block;margin-bottom:8px;}
@@ -733,6 +739,7 @@
   .ov.page .scta{padding:16px 0 0;}
   .ov.page .qactions{padding:12px 0 0;}
   .ov.page .againbtn{width:100%;margin:22px 0 0;}
+  .ov.page .box:has(.sdecide){padding-bottom:0;}
   .sdecide{position:sticky;bottom:0;z-index:4;display:flex;gap:12px;padding:16px 18px calc(14px + var(--sb));margin-top:18px;
     background:linear-gradient(to bottom,transparent,var(--bg) 35%);}
   .sdecide button{flex:1;min-height:54px;border-radius:16px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;}
@@ -845,6 +852,11 @@
   <div class="ov full" id="swipe" role="dialog" aria-modal="true" aria-label="Mode Swipe">
     <div class="box" id="swipeBox"></div>
   </div>
+  <!-- Titres masqués -->
+  <div class="ov bs" id="hid" role="dialog" aria-modal="true" aria-label="Titres masqués">
+    <div class="back" data-close></div>
+    <div class="box" id="hidBox"></div>
+  </div>
   <!-- Filtres permanents -->
   <div class="ov bs" id="excl" role="dialog" aria-modal="true" aria-label="Filtres permanents">
     <div class="back" data-close></div>
@@ -891,8 +903,15 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.2.0", APP_DATE = "2026-12-02";
+  const APP_VERSION = "3.2.1", APP_DATE = "2026-12-02";
   const CHANGELOG = [
+    ["3.2.1","2026-12-02",["Audit : la mémoire du téléphone ne sature plus (et Ma liste n'est plus perdue si elle est pleine)",
+      "Un film et une série du même nom ne sont plus confondus (liste, masqués, affiches)",
+      "Les cœurs ♡/♥ sont à jour partout (carrousel, Découvrir, fiche, Ma liste)",
+      "Profil → Titres masqués : réafficher un titre précis",
+      "Ma liste montre aussi les titres hors catalogue actuel, retirables",
+      "Découvrir garde sa place après avoir masqué un titre ; le carrousel aussi après un rafraîchissement",
+      "Correctifs : synopsis coupé à 2 lignes, Swipe ✕ sur un titre de Ma liste, flèches clavier, bannière d'installation"]],
     ["3.2.0","2026-12-02",["Accueil : l'affiche centrale reste en pleine lumière 1,5 s, puis s'assombrit et affiche son synopsis",
       "Profil → « Synopsis sur l'affiche » : Non, 1 s, 1,5 s, 2,5 s ou 4 s"]],
     ["3.1.1","2026-12-02",["Masquer un titre : 👎 au lieu de 🙈 (affiches, fiche, Profil)",
@@ -1033,14 +1052,40 @@
     if(_m){ try{localStorage.setItem(PROFKEY,JSON.stringify(profiles));}catch(e){} } }
   let curProf=null; try{ curProf=localStorage.getItem(CURKEY)||null; }catch(e){}
   if(curProf && !profiles.some(p=>p.id===curProf)) curProf=null;
-  const saveProfiles=()=>{ try{localStorage.setItem(PROFKEY,JSON.stringify(profiles));}catch(e){} };
+  /* écriture sûre : si la mémoire du navigateur est pleine, on libère d'abord les caches (résumés, notes, affiches),
+     puis on réessaie ; les données de l'utilisateur (liste, masqués, réglages) passent toujours avant les caches */
+  let storeWarned=false;
+  function freeCaches(){
+    ['orq_detail_v2','orq_omdb_v2','orq_posters_v2','orq_tmdbids_v1'].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+    try{ detailCache={}; omdbCache={}; }catch(e){}
+  }
+  function store(k,v){
+    try{ localStorage.setItem(k,v); return true; }catch(e){}
+    freeCaches();
+    try{ localStorage.setItem(k,v); return true; }catch(e){}
+    if(!storeWarned){ storeWarned=true; setTimeout(()=>toast("⚠️ Mémoire du navigateur pleine : ce changement n'a pas pu être enregistré"),400); }
+    return false;
+  }
+  const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
+  /* clés « type|titre » : un film et une série du même nom ne sont plus confondus.
+     « ?|titre » = ancienne clé (titre seul), convertie dès que le titre est retrouvé dans le catalogue. */
+  const fk = m => `${m.type}|${m.t}`, lk = m => `?|${m.t}`;
+  const keyTitle = k => k.replace(/^(film|serie|\?)\|/,'');
   /* favoris (par profil) */
   let favs = new Set();
-  const isFav = t => favs.has(t);
-  function toggleFav(t){ favs.has(t)?favs.delete(t):favs.add(t); try{localStorage.setItem(pkey('fav'),JSON.stringify([...favs]));}catch(e){} updateFavChip(); }
+  const isFav = m => favs.has(fk(m)) || favs.has(lk(m));
+  const saveFavs = () => store(pkey('fav'),JSON.stringify([...favs]));
+  function toggleFav(m){ if(isFav(m)){ favs.delete(fk(m)); favs.delete(lk(m)); } else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
+  let sheetFavSync=null;   // posé par la fiche ouverte
+  /* met à jour TOUS les cœurs de ce titre (grille, liste, carrousel, fiche), quelle que soit la vue d'où vient le changement */
+  function syncHearts(m){
+    const k=fk(m), on=isFav(m), sel=(window.CSS&&CSS.escape)?CSS.escape(k):k.replace(/["\\]/g,"\\$&");
+    document.querySelectorAll(`[data-fav="${sel}"]`).forEach(b=>{ b.classList.toggle('on',on); b.textContent=on?'♥':'♡'; b.setAttribute('aria-pressed',on); });
+    if(sheetFavSync) sheetFavSync(k);
+  }
   function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; }
 
   /* ---- FILTRES PERMANENTS (par profil) : genres et langues originales à ne jamais afficher ----
@@ -1051,7 +1096,7 @@
   function syncExcl(){ exclGenreSet=new Set(); EXCL_GENRES.forEach(([id,,,gs])=>{ if(excl.g.includes(id)) gs.forEach(g=>exclGenreSet.add(g)); }); }
   const genresOf = m => m._gs || (m._gs=m.genre.split(" · "));
   const isPrefExcluded = m => (excl.l.length && excl.l.includes(m.lang)) || (exclGenreSet.size && genresOf(m).some(g=>exclGenreSet.has(g)));
-  const saveExcl = () => { try{ localStorage.setItem(pkey('excl'),JSON.stringify(excl)); }catch(e){} };
+  const saveExcl = () => store(pkey('excl'),JSON.stringify(excl));
   syncExcl();   // défaut (visiteur sans profil)
   try{ if(!localStorage.getItem('orq_excl_migrated')){
     profiles.forEach(p=>{ const k=`orq_p_${p.id}_excl`; if(localStorage.getItem(k)==null) localStorage.setItem(k, JSON.stringify(EXCL_LEGACY)); });
@@ -1059,22 +1104,31 @@
 
   /* titres masqués (par profil) — exclus partout */
   let hidden = new Set();
-  const isHidden = t => hidden.has(t);
-  const blocked = m => hidden.has(m.t) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
+  const isHidden = m => hidden.has(fk(m)) || hidden.has(lk(m));
+  const blocked = m => isHidden(m) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
   /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
-  let confirmHidePref=true;
+  let confirmHidePref=true, hideNoteOnce=false;
+  const hiddenToast = m => `👎 « ${esc(m.t)} » masqué` + (hideNoteOnce ? (hideNoteOnce=false, `<br><small>Plus de confirmation : réactivable dans Profil</small>`) : '');
   function setConfirmHide(on){ confirmHidePref=on; try{ localStorage.setItem(pkey('hideconfirm'), on?'1':'0'); }catch(e){} dirty.profile=true; }
   async function confirmHide(m){
     if(!confirmHidePref) return true;
     const ok=await ask({title:`Ne plus voir « ${esc(m.t)} » ?`,
-      msg:"Il disparaîtra de l'Accueil, de Découvrir et du Swipe. Tu pourras le réafficher dans Profil → Titres masqués.",
+      msg:"Il disparaîtra de l'Accueil, de Découvrir et du Swipe. Tu pourras le réafficher à tout moment dans Profil → Titres masqués.",
       ok:"👎 Ne plus voir", check:"Ne plus me demander"});
-    if(ok && dlgChecked){ setConfirmHide(false); setTimeout(()=>toast("C'est noté : plus de confirmation (réactivable dans Profil)"),2600); }
+    if(ok && dlgChecked){ setConfirmHide(false); hideNoteOnce=true; }   // signalé DANS la notification « masqué / Annuler » (qui reste 5 s)
     return ok;
   }
-  const saveHidden = () => { try{localStorage.setItem(pkey('hide'),JSON.stringify([...hidden]));}catch(e){} };
-  function addHidden(t){ hidden.add(t); saveHidden(); }
-  function removeHidden(t){ hidden.delete(t); saveHidden(); }
+  const saveHidden = () => store(pkey('hide'),JSON.stringify([...hidden]));
+  function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
+  function removeHidden(m){ hidden.delete(fk(m)); hidden.delete(lk(m)); saveHidden(); }
+  /* migration : anciennes clés (titre seul) -> « ?|titre », puis « type|titre » quand le titre est dans le catalogue */
+  function upgradeLegacy(){
+    [[favs,saveFavs],[hidden,saveHidden]].forEach(([set,save])=>{ let ch=false;
+      [...set].forEach(k=>{ if(!/^(film|serie|\?)\|/.test(k)){ set.delete(k); set.add('?|'+k); ch=true; } });
+      [...set].forEach(k=>{ if(!k.startsWith('?|')) return; const t=k.slice(2), ms=DATA.filter(m=>m.t===t);
+        if(ms.length){ set.delete(k); ms.forEach(m=>set.add(fk(m))); ch=true; } });
+      if(ch) save(); });
+  }
   async function unhideAll(){
     if(!hidden.size) return;
     const n=hidden.size, pl=n>1?'s':'';
@@ -1087,7 +1141,7 @@
 
   /* plateformes sélectionnées (multi, min 1, par profil) — défaut : Netflix + Prime */
   let platSel=new Set(["netflix","prime"]);
-  const savePlatSel=()=>{ try{localStorage.setItem(pkey('plats'),JSON.stringify([...platSel]));}catch(e){} };
+  const savePlatSel=()=>store(pkey('plats'),JSON.stringify([...platSel]));
   function pressPlats(){ dirty.profile=true; }   // les plateformes se choisissent dans Profil
   let filtered=[];
 
@@ -1242,9 +1296,11 @@
     img.onerror=()=>{ img.remove(); el.classList.add('noposter'); };
     img.src=url; el.insertBefore(img, el.firstChild);
   }
+  const posterOf = m => m.poster || posters[m.t] || "";   // l'affiche propre au titre (catalogue live) avant le cache par nom
   function loadHeadPoster(el,m){
     if(!el||!m) return;
-    if(posters[m.t]) setPoster(el,posters[m.t]);
+    const own=posterOf(m);
+    if(own) setPoster(el,own);
     else if(tmdbKey) ensurePoster(m).then(u=>{ if(u) setPoster(el,u); else el.classList.add('noposter'); });
     else el.classList.add('noposter');
   }
@@ -1252,7 +1308,7 @@
   function posterIO(){
     return new IntersectionObserver((ents,obs)=>{ents.forEach(en=>{
       if(!en.isIntersecting) return;
-      const el=en.target; obs.unobserve(el); const m=byTitle(el.dataset.t);
+      const el=en.target; obs.unobserve(el); const m=byUid.get((el.closest('[data-uid]')||{}).dataset.uid)||byTitle(el.dataset.t);
       if(m) loadHeadPoster(el,m);
       if(m && el.closest('.card')){   // synopsis à la volée dans la vue liste (mode live)
         const syn=el.closest('.card').querySelector('.msyn');
@@ -1275,7 +1331,9 @@
   /* ---- index par identifiant unique (titre peut exister sur 2 plateformes) ---- */
   let byUid=new Map();
   const uidOf = m => m.id!=null ? `${m.type}|${m.id}` : `t|${norm(m.t)}`;
-  function reindex(){ byUid=new Map(); DATA.forEach(m=>byUid.set(uidOf(m),m)); }
+  let byK=new Map();
+  function reindex(){ byUid=new Map(); byK=new Map(); DATA.forEach(m=>{ byUid.set(uidOf(m),m); if(!byK.has(fk(m))) byK.set(fk(m),m); }); }
+  const byKey = k => k.startsWith('?|') ? DATA.find(m=>m.t===k.slice(2)) : byK.get(k);
 
   /* genres dynamiques (recalculés selon le catalogue chargé) */
   /* après un changement de catalogue : on retire les choix devenus impossibles (période disparue) */
@@ -1301,7 +1359,7 @@
     return DATA.filter(m=>{
       if(blocked(m)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
-      if(state.favOnly && !isFav(m.t)) return false;
+      if(state.favOnly && !isFav(m)) return false;
       if(q && !(norm(m.t).includes(q)||norm(m.genre).includes(q))) return false;
       return true;
     });
@@ -1369,7 +1427,7 @@
     return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
       ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}
-      <button class="fav ${isFav(m.t)?'on':''}" data-fav="${esc(m.t)}" aria-label="Ma liste" aria-pressed="${isFav(m.t)}">${isFav(m.t)?'♥':'♡'}</button>
+      <button class="fav ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
       <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${m.plats.map(p=>`<span class="pdot ${p}" title="${PLAT[p]}"></span>`).join("")}${metaLine(m)}</span></span>
     </article>`;
   }
@@ -1382,7 +1440,7 @@
         <div class="msyn" data-syn></div>
         <div class="tags">
           ${platPills(m)}
-          <button class="heart ${isFav(m.t)?'on':''}" data-fav="${esc(m.t)}" aria-label="Ma liste" aria-pressed="${isFav(m.t)}">${isFav(m.t)?'♥':'♡'}</button>
+          <button class="heart ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
         </div>
       </div>
     </article>`;
@@ -1395,11 +1453,14 @@
     dirty.home=dirty.list=dirty.profile=true;
     if(tab!=='discover') renderTab(tab);
   }
+  let lastSig="";
   function renderDiscover(){
+    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly]);
+    const keep = sig===lastSig, prevShown=shownN, y=window.scrollY; lastSig=sig;
     computeFiltered();
     resultsEl.className = "results "+state.view;
     const clearBtn = "";
-    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";
+    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";   // ouvre la liste des masqués
     countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${hideBtn}`;
     renderActive();
     if(!filtered.length){
@@ -1408,9 +1469,10 @@
                                              : ["🎬","Aucun titre ne correspond."];
       resultsEl.innerHTML=`<div class="empty"><span class="big">${msg[0]}</span>${msg[1]}${fa?'<br><button type="button" id="emptyReset">Réinitialiser les filtres</button>':''}</div>`; return;
     }
-    shownN = Math.min(PAGE, filtered.length);
+    shownN = Math.min(keep ? Math.max(PAGE,prevShown) : PAGE, filtered.length);
     resultsEl.innerHTML = filtered.slice(0,shownN).map(itemHTML).join("") + moreHTML();
     setupPosters();
+    if(keep && tab==='discover' && !ovStack.some(id=>id!=='sheet'&&id!=='dlg')) window.scrollTo(0,y);   // même filtres : on reste au même endroit
   }
   /* rendu par paquets : on n'injecte que ce qui est proche de l'écran (catalogue live = plusieurs milliers de titres) */
   const PAGE=90; let shownN=0;
@@ -1439,7 +1501,7 @@
   }
   countEl.addEventListener('click', e=>{
     if(e.target.closest('#clearFavs')) clearFavs();
-    else if(e.target.closest('#unhideAll')) unhideAll();
+    else if(e.target.closest('#unhideAll')) openHidden();
   });
 
   /* ---- filtres actifs : une puce par filtre, retirable d'un tap ---- */
@@ -1477,8 +1539,8 @@
   resultsEl.addEventListener('click', e=>{
     if(e.target.closest('#emptyReset')){ resetFilters(); return; }
     const favBtn = e.target.closest('[data-fav]');
-    if(favBtn){ e.stopPropagation(); const t=favBtn.dataset.fav; toggleFav(t);
-      const on=isFav(t); favBtn.classList.toggle('on',on); favBtn.textContent=on?'♥':'♡'; favBtn.setAttribute('aria-pressed',on);
+    if(favBtn){ e.stopPropagation(); const m=byUid.get((favBtn.closest('[data-uid]')||{}).dataset.uid)||byKey(favBtn.dataset.fav); if(!m) return;
+      toggleFav(m); const on=isFav(m);
       toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`);
       if(state.favOnly && !on) render(); return; }
     const item = e.target.closest('[data-uid]');
@@ -1592,7 +1654,9 @@
   const DCACHE="orq_detail_v2";   // v2 : + image de fond, date, votes, distribution avec photos
   try{ localStorage.removeItem("orq_detail_v1"); }catch(e){}
   let detailCache=loadJSON(DCACHE,{},isObj);
-  const saveDetail=()=>{ try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e){} };
+  const saveDetail=()=>{ try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e){
+    const ks=Object.keys(detailCache); ks.slice(0,Math.max(0,ks.length-60)).forEach(x=>delete detailCache[x]);   // mémoire pleine : on ne garde que 60 fiches
+    try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e2){ try{ localStorage.removeItem(DCACHE); }catch(e3){} } } };
   const detailReq={};
   async function fetchDetail(m){
     if(!tmdbKey) return null;
@@ -1618,6 +1682,7 @@
         cast, people, director, cert:extractCert(d,kind), imdbId,
         backdrop:d.backdrop_path||"", poster:d.poster_path||"", date:(kind==="movie"?d.release_date:d.first_air_date)||"",
         lastDate: kind==="tv" ? (d.last_air_date||"") : "", votes:d.vote_count||0, rating:d.vote_average||0 };
+      const ks=Object.keys(detailCache); if(ks.length>250) ks.slice(0,ks.length-250).forEach(x=>delete detailCache[x]);   // 250 fiches max (les plus anciennes partent)
       saveDetail();
     }catch(e){ return null; }   // échec : on n'enregistre rien, nouvelle tentative possible
     return detailCache[k];
@@ -1629,7 +1694,8 @@
   const OCACHE="orq_omdb_v2";   // v2 : idem pour les notes (l'ancien pouvait garder des vides dus au quota)
   try{ localStorage.removeItem("orq_omdb_v1"); }catch(e){}
   let omdbCache=loadJSON(OCACHE,{},isObj);
-  const saveOmdb=()=>{ try{ localStorage.setItem(OCACHE,JSON.stringify(omdbCache)); }catch(e){} };
+  const saveOmdb=()=>{ const ks=Object.keys(omdbCache); if(ks.length>600) ks.slice(0,ks.length-600).forEach(x=>delete omdbCache[x]);
+    try{ localStorage.setItem(OCACHE,JSON.stringify(omdbCache)); }catch(e){} };
   let omdbPauseUntil=0; const omdbReq={};
   function fetchOmdb(imdbId){
     if(!imdbId || !OMDB_KEY) return Promise.resolve(null);
@@ -1668,7 +1734,7 @@
     if(!m)return;
     const box=$('sheetBox');
     box.dataset.cur=uidOf(m);
-    const favLbl = () => isFav(m.t) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
+    const favLbl = () => isFav(m) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
     const chips=[typeLabel(m), ...catShort(m), m.lang?langLabel(m.lang):null].filter(Boolean);
     const fromSwipe = isOpen('swipe') && sw.idx<sw.deck.length && sw.deck[sw.idx]===m && !!topCard;   // fiche de la carte Swipe en cours
     box.innerHTML = `<div class="dwrap">
@@ -1676,7 +1742,7 @@
         <span class="wm">${initials(m.t)}</span>
         <div class="dtop">
           <button type="button" id="sClose" aria-label="Retour">‹</button>
-          <button type="button" id="sFavTop" class="${isFav(m.t)?'on':''}" aria-label="Ma liste" aria-pressed="${isFav(m.t)}">${isFav(m.t)?'♥':'♡'}</button>
+          <button type="button" id="sFavTop" class="${isFav(m)?'on':''}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
         </div>
         <a class="dplay" href="${ytUrl(m)}" target="_blank" rel="noopener" aria-label="Voir la bande-annonce">▶</a>
       </div>
@@ -1693,7 +1759,7 @@
           <button type="button" class="dmore" id="sMore" hidden>Lire la suite</button></section>
         <div class="scta">${watchBtns(m)}</div>
         <div class="qactions">
-          <button type="button" class="qa ${isFav(m.t)?'on':''}" id="sFav">${favLbl()}</button>
+          <button type="button" class="qa ${isFav(m)?'on':''}" id="sFav">${favLbl()}</button>
           <a class="qa" href="${ytUrl(m)}" target="_blank" rel="noopener"><span class="i">🎬</span>Bande-annonce</a>
           <a class="qa" id="sGoogle" href="${ggUrl(m)}" target="_blank" rel="noopener"><span class="i">🔍</span>Google</a>
           <button type="button" class="qa" id="sHide"><span class="i">👎</span>Masquer</button>
@@ -1715,7 +1781,7 @@
       const syn=$('ssyn');
       if(!d){ syn.textContent="Résumé indisponible (hors connexion ?)."; syn.classList.add('empty'); return; }
       setBackdrop(d.backdrop);
-      if(!posters[m.t] && d.poster){ posters[m.t]=IMG('w342',d.poster); setPoster(hero,posters[m.t]); }
+      if(!posterOf(m) && d.poster){ posters[m.t]=IMG('w342',d.poster); setPoster(hero,posters[m.t]); }
       // date + durée / saisons + âge
       if(d.date){ const dt=fmtDate(d.date);
         $('sDate').textContent = m.type==="film" ? `Sortie le ${dt}` : `Depuis ${d.date.slice(0,4)}${d.lastDate&&d.lastDate.slice(0,4)!==d.date.slice(0,4)?` – ${d.lastDate.slice(0,4)}`:''}`; }
@@ -1738,26 +1804,26 @@
           .filter(Boolean).map(x=>`<span>${x}</span>`).join("");
       });
     });
-    hero.onclick=e=>{ if(e.target.closest('button,a')) return; const u=posters[m.t]; if(!u) return;
+    hero.onclick=e=>{ if(e.target.closest('button,a')) return; const u=posterOf(m); if(!u) return;
       $('zoomImg').src=u.replace('/w342','/w780'); openOv('zoom'); };   // affiche en grand
-    const syncFav=()=>{ const on=isFav(m.t);
+    const syncFav=()=>{ const on=isFav(m);
       $('sFav').innerHTML=favLbl(); $('sFav').classList.toggle('on',on);
       const t=$('sFavTop'); t.textContent=on?'♥':'♡'; t.classList.toggle('on',on); t.setAttribute('aria-pressed',on);
-      resultsEl.querySelectorAll(`[data-fav="${cssEsc(m.t)}"]`).forEach(card=>{card.classList.toggle('on',on);card.textContent=on?'♥':'♡';card.setAttribute('aria-pressed',on);});
       if(tab==='list') renderList();
       return on; };
-    $('sFav').onclick=$('sFavTop').onclick=()=>{ toggleFav(m.t); toast(syncFav()?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); };
+    sheetFavSync = k => { if(k===fk(m) && box.dataset.cur===uidOf(m)) syncFav(); };
+    $('sFav').onclick=$('sFavTop').onclick=()=>{ toggleFav(m); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); };
     if(fromSwipe){ $('sdNope').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('nope'),60); };
                    $('sdLike').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('like'),60); }; }
     if($('sAgain')) $('sAgain').onclick=()=>{const base=tab==='discover'&&filtered.length?filtered:homePool(); const pool=base.filter(x=>x!==m); if(pool.length) openSheet(pool[Math.floor(Math.random()*pool.length)]);};
     $('sHide').onclick=async ()=>{
       if(!await confirmHide(m)) return;
-      const wasFav=isFav(m.t), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
-      if(wasFav) toggleFav(m.t);
+      const wasFav=isFav(m), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
+      if(wasFav) toggleFav(m);
       closeOv('sheet');
       if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
-      addHidden(m.t); render();
-      toast(`👎 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav && !isFav(m.t)) toggleFav(m.t); render(); });
+      addHidden(m); render();
+      toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav && !isFav(m)) toggleFav(m); render(); });
     };
     $('sClose').onclick=()=>closeOv('sheet');
     openOv('sheet');
@@ -1834,7 +1900,7 @@
     return DATA.filter(m=>{
       if(blocked(m)) return false;
       if(sw.plats.length && !m.plats.some(p=>sw.plats.includes(p))) return false;
-      if(sw.skipFav && isFav(m.t)) return false;
+      if(sw.skipFav && isFav(m)) return false;
       return true;
     });
   }
@@ -1842,6 +1908,7 @@
   const swFilterCount = () => activeCount(sw) + (sw.skipFav?1:0);
 
   function renderSetup(){
+    topCard=null; dragging=false; clearTimeout(flyT);
     const n = swMatches().length;
     const nf = swFilterCount();
     const prev = $('swipeBox').querySelector('.setup');
@@ -2014,9 +2081,13 @@
   function decide(action, extra){
     const m=sw.deck[sw.idx];
     let addedFav=false, addedHide=false;
-    if(action==='like' && !isFav(m.t)){ toggleFav(m.t); addedFav=true; }
-    if(action==='nope' && !isHidden(m.t)){ addHidden(m.t); addedHide=true; }   // passer = masquer définitivement
-    sw.history.push({action, addedFav, addedHide, removedFav:!!(extra&&extra.removedFav)});
+    if(action==='like' && !isFav(m)){ toggleFav(m); addedFav=true; }
+    let removedFav=!!(extra&&extra.removedFav);
+    if(action==='nope'){
+      if(!isHidden(m)){ addHidden(m); addedHide=true; }   // passer = masquer définitivement
+      if(isFav(m)){ toggleFav(m); removedFav=true; }      // … et retirer de Ma liste (comme « Masquer »)
+    }
+    sw.history.push({action, addedFav, addedHide, removedFav});
     sw.idx++;
   }
   function undo(){
@@ -2024,12 +2095,13 @@
     clearTimeout(flyT); flyT=null;
     const last=sw.history.pop(); sw.idx--;
     const m=sw.deck[sw.idx];
-    if(last.addedFav && isFav(m.t)) toggleFav(m.t);
-    if(last.addedHide && isHidden(m.t)) removeHidden(m.t);
-    if(last.removedFav && !isFav(m.t)) toggleFav(m.t);   // « Masquer » depuis la fiche avait retiré un favori
+    if(last.addedFav && isFav(m)) toggleFav(m);
+    if(last.addedHide && isHidden(m)) removeHidden(m);
+    if(last.removedFav && !isFav(m)) toggleFav(m);   // « Masquer » depuis la fiche avait retiré un favori
     renderDeck();
   }
   function renderEnd(){
+    topCard=null; dragging=false;
     const likes = sw.history.filter(h=>h.action==='like').length;
     const hides = sw.history.filter(h=>h.addedHide).length;
     $('swipeBox').innerHTML = `
@@ -2162,8 +2234,7 @@
   }
   function applyLive(items){
     DATA = mergeCatalog(items); isLive = true;
-    DATA.forEach(m=>{ if(m.poster) posters[m.t]=m.poster; });   // alimente le rendu d'affiches
-    reindex(); buildGenres(); updateFilterBtn(); render();
+    reindex(); upgradeLegacy(); updateFavChip(); buildGenres(); updateFilterBtn(); render();
     setStatus(liveStatus(),'live');
   }
   function useCurated(msg){
@@ -2259,6 +2330,7 @@
     favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
+    upgradeLegacy();
     try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
     try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
     { const e=loadJSON(pkey('excl'),null,isObj);
@@ -2363,6 +2435,7 @@
     Object.entries(VIEW).forEach(([k,id])=>{ $(id).hidden = k!==t; });
     $('tabbar').querySelectorAll('button').forEach(b=>{ if(b.dataset.tab===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
     if(dirty[t]) renderTab(t);
+    else if(t==='home' && heroSynPending){ heroSynPending=false; if(heroItems[heroIdx]) scheduleHeroSyn(heroIdx); }
     window.scrollTo(0, opts.top ? 0 : (tabScroll[t]||0));
     if(!opts.fromHistory){
       if(t!=='home' && !tabArmed){ try{ history.pushState({orqTab:1},''); tabArmed=true; }catch(e){} }
@@ -2410,7 +2483,7 @@
         <div class="hsyn" aria-hidden="true"><p></p></div>
         ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
         <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">👎</button>
-        <button type="button" class="hact fav ${isFav(m.t)?'on':''}" data-hact="fav" aria-label="Ma liste" aria-pressed="${isFav(m.t)}" title="Ma liste">${isFav(m.t)?'♥':'♡'}</button></div>`).join("")}</div>
+        <button type="button" class="hact fav ${isFav(m)?'on':''}" data-hact="fav" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}" title="Ma liste">${isFav(m)?'♥':'♡'}</button></div>`).join("")}</div>
       <button type="button" class="navarrow hprev" id="heroPrev" data-go="-1" aria-label="Affiche précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="navarrow hnext" id="heroNext" data-go="1" aria-label="Affiche suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       <div class="hinfo" id="heroInfo"></div>
@@ -2418,12 +2491,12 @@
     // rangées
     const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m)));
     let html="";
-    const favItems=[...favs].map(byTitle).filter(Boolean);
+    const favItems=[...favs].map(byKey).filter(Boolean);
     if(favItems.length){   // « Pour toi » : les genres de ta liste, sans ce qui y est déjà
       const gc={}; favItems.forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
       const top=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
       const score=m=>catsOf(m).filter(c=>top.includes(c)).length;
-      const fy=pool.filter(m=>!isFav(m.t) && score(m)>0).sort((a,b)=>score(b)-score(a)||SORTERS.pop(a,b));
+      const fy=pool.filter(m=>!isFav(m) && score(m)>0).sort((a,b)=>score(b)-score(a)||SORTERS.pop(a,b));
       html+=rail('foryou','✨ Pour toi',fresh(fy),true);
     }
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
@@ -2436,15 +2509,16 @@
     requestAnimationFrame(bindRailArrows);
     observePosters('home',$('vHome'));
     const hs=$('heroScroll');
-    let keep=prevHero?heroItems.findIndex(m=>m===prevHero):-1;
+    let keep=prevHero?heroItems.findIndex(m=>uidOf(m)===uidOf(prevHero)):-1;
     if(heroKeepIdx!=null){ keep=Math.min(heroKeepIdx, heroItems.length-1); heroKeepIdx=null; }   // après « masquer » : on reste au même rang
-    heroIdx=-1; setHero(keep>0?keep:0);
+    heroIdx=-1; heroTarget=null; setHero(keep>0?keep:0);
     if(keep>0) requestAnimationFrame(()=>{ const c=hs.children[keep]; if(c) hs.scrollLeft=c.offsetLeft-(hs.clientWidth-c.clientWidth)/2; });
     let raf=0;
     hs.addEventListener('scroll',()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0;
       const mid=hs.scrollLeft+hs.clientWidth/2; let best=0, bd=1e9;
       [...hs.children].forEach((c,i)=>{ const d=Math.abs(c.offsetLeft+c.clientWidth/2-mid); if(d<bd){bd=d;best=i;} });
-      setHero(best); }); },{passive:true});
+      setHero(best); if(best===heroTarget) heroTarget=null; }); },{passive:true});
+    ['pointerdown','wheel','touchstart'].forEach(ev=>hs.addEventListener(ev,()=>{ heroTarget=null; },{passive:true}));   // geste manuel : on oublie la cible
   }
   function setHero(i){
     if(i===heroIdx || !heroItems[i]) return; heroIdx=i;
@@ -2458,7 +2532,7 @@
     scheduleHeroSyn(i);
   }
   /* affiche centrale : pleine lumière pendant « heroSynDelay », puis voile sombre 70 % et synopsis (réglable dans Profil) */
-  let heroSynDelay=1500, heroSynT=null;
+  let heroSynDelay=1500, heroSynT=null, heroSynPending=false;
   function scheduleHeroSyn(i){
     clearTimeout(heroSynT);
     const hs=$('heroScroll'); if(!hs) return;
@@ -2467,6 +2541,7 @@
     const m=heroItems[i], card=hs.children[i]; if(!m||!card) return;
     const ready=tmdbKey ? fetchDetail(m).catch(()=>null) : Promise.resolve(null);   // chargé dès maintenant : prêt à la fin du délai
     heroSynT=setTimeout(()=>ready.then(d=>{
+      if(tab!=='home'){ heroSynPending=true; return; }   // Accueil caché : on relancera au retour (sinon mesure fausse → 2 lignes)
       if(heroIdx!==i || !card.isConnected || !d || !d.overview) return;   // pas de résumé : l'affiche reste en pleine lumière
       const box=card.querySelector('.hsyn'), pEl=box.querySelector('p');
       pEl.textContent=d.overview;
@@ -2475,36 +2550,37 @@
       card.classList.add('dim');
     }), heroSynDelay);
   }
-  function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posters[m.t]?`url("${posters[m.t]}")`:'none'); }
+  function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posterOf(m)?`url("${posterOf(m)}")`:'none'); }
   $('homeTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode===homeMode) return;
     homeMode=b.dataset.mode; heroItems=[]; renderHome(); dirty.home=false; });
   $('hero').addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches('.hcard')){ e.preventDefault(); e.target.click(); } });
+  let heroTarget=null;   // affiche visée par un défilement animé en cours
+  const heroBase = () => heroTarget!=null ? heroTarget : heroIdx;
   function heroGo(i){   // centre l'affiche i du carrousel
     const hs=$('heroScroll'), c=hs&&hs.children[i]; if(!c) return;
+    heroTarget=i;
     hs.scrollTo({left:c.offsetLeft-(hs.clientWidth-c.clientWidth)/2,behavior:REDUCED?'auto':'smooth'});
   }
   $('hero').addEventListener('click',e=>{
-    const a=e.target.closest('[data-go]'); if(a){ heroGo(Math.max(0,Math.min(heroItems.length-1, heroIdx+ +a.dataset.go))); return; }
+    const a=e.target.closest('[data-go]'); if(a){ heroGo(Math.max(0,Math.min(heroItems.length-1, heroBase()+ +a.dataset.go))); return; }
     const c=e.target.closest('.hcard'); if(!c) return;
     const i=+c.dataset.i;
     if(i!==heroIdx){ heroGo(i); return; }
     const act=e.target.closest('[data-hact]');
     if(act){ const m=heroItems[i];
-      if(act.dataset.hact==='fav'){ toggleFav(m.t); const on=isFav(m.t);
-        act.classList.toggle('on',on); act.textContent=on?'♥':'♡'; act.setAttribute('aria-pressed',on);
-        toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
+      if(act.dataset.hact==='fav'){ toggleFav(m); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
       (async()=>{ if(!await confirmHide(m)) return;
-      const wasFav=isFav(m.t); if(wasFav) toggleFav(m.t);
-      addHidden(m.t); heroKeepIdx=i; render();
-      toast(`👎 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav&&!isFav(m.t)) toggleFav(m.t); heroKeepIdx=i; render(); });
+      const wasFav=isFav(m); if(wasFav) toggleFav(m);
+      addHidden(m); heroKeepIdx=i; render();
+      toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav&&!isFav(m)) toggleFav(m); heroKeepIdx=i; render(); });
       })(); return; }
     openSheet(heroItems[i]);
   });
   /* ordinateur : flèches ← → du clavier sur le carrousel (Accueil, aucune fenêtre ouverte, pas en train d'écrire) */
   document.addEventListener('keydown',e=>{
     if(tab!=='home' || ovStack.length || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')) return;
-    if(e.key==='ArrowRight'){ e.preventDefault(); heroGo(Math.min(heroItems.length-1,heroIdx+1)); }
-    else if(e.key==='ArrowLeft'){ e.preventDefault(); heroGo(Math.max(0,heroIdx-1)); }
+    if(e.key==='ArrowRight'){ e.preventDefault(); heroGo(Math.min(heroItems.length-1,heroBase()+1)); }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); heroGo(Math.max(0,heroBase()-1)); }
   });
   /* flèches des rangées : masquées en bout de liste */
   function syncRailArrows(w){
@@ -2529,22 +2605,27 @@
     $('q').value=""; syncQClear();
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
-    else if(key==='foryou'){ const gc={}; [...favs].map(byTitle).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
+    else if(key==='foryou'){ const gc={}; [...favs].map(byKey).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
       state.cats=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); }
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];
     updateFilterBtn(); renderDiscover(); showTab('discover',{top:true});
   }
 
   /* ====================== MA LISTE ====================== */
+  /* titres de la liste absents du catalogue actuel (autre plateforme, plus disponibles…) : listés et retirables */
+  const missingHTML = keys => `<section class="lmiss"><h4>Hors du catalogue actuel <small>${keys.length}</small></h4>
+    <p class="hint">Plus disponibles sur tes plateformes, ou hors de la période affichée.</p>
+    ${keys.map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))}</span><button type="button" class="clearfav" data-act="unfav" data-k="${esc(k)}">Retirer</button></div>`).join("")}</section>`;
   function renderList(){
-    const all=[...favs], items=all.map(byTitle).filter(Boolean);
+    const all=[...favs], items=all.map(byKey).filter(Boolean);
+    const missingKeys=all.filter(k=>!byKey(k));
     $('listCount').textContent = items.length ? `${items.length} titre${items.length>1?'s':''}` : '';
     const missing=all.length-items.length;
     if(!items.length){
       $('listBody').innerHTML=`<div class="lempty"><span class="big">❤️</span><h3>Ta liste est vide</h3>
         Garde ici ce que tu veux regarder : touche ♡ sur une fiche, ou glisse à droite en Mode Swipe.
-        ${missing?`<br><small>${missing} titre${missing>1?'s':''} de ta liste ne ${missing>1?'sont':'est'} pas dans le catalogue actuel.</small>`:''}
-        <div class="row"><button type="button" class="pillbtn" data-act="swipe">💘 Mode Swipe</button><button type="button" class="pillbtn ghost" data-act="discover">🧭 Découvrir</button></div></div>`;
+        <div class="row"><button type="button" class="pillbtn" data-act="swipe">💘 Mode Swipe</button><button type="button" class="pillbtn ghost" data-act="discover">🧭 Découvrir</button></div></div>
+        ${missingKeys.length?missingHTML(missingKeys):''}`;
       return;
     }
     const sorted=items.slice().sort(SORTERS.pop);
@@ -2552,20 +2633,22 @@
       <div class="ltools">
         <button type="button" class="clearfav" data-act="clear">🗑️ Vider ma liste</button>
         ${hidden.size?`<button type="button" class="clearfav" data-act="unhide">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>`:''}
-        ${missing?`<span class="hint" style="align-self:center">${missing} hors du catalogue actuel</span>`:''}
       </div>
-      <div class="results grid" id="listGrid">${sorted.map(tileHTML).join("")}</div>`;
+      <div class="results grid" id="listGrid">${sorted.map(tileHTML).join("")}</div>
+      ${missingKeys.length?missingHTML(missingKeys):''}`;
     observePosters('list',$('listBody'));
   }
   $('listBody').addEventListener('click',e=>{
     const a=e.target.closest('[data-act]');
     if(a){ const k=a.dataset.act;
-      if(k==='clear') clearFavs(); else if(k==='unhide') unhideAll();
+      if(k==='unfav'){ favs.delete(a.dataset.k); saveFavs(); updateFavChip(); renderList(); return; }
+      if(k==='clear') clearFavs(); else if(k==='unhide') openHidden();
       else if(k==='discover') showTab('discover',{top:true}); else if(k==='swipe') $('swipeBtn').click();
       return; }
     const fb=e.target.closest('[data-fav]');
-    if(fb){ e.stopPropagation(); const t=fb.dataset.fav; toggleFav(t); renderList();
-      toast(`Retiré de ta liste`,"Annuler",()=>{ if(!isFav(t)) toggleFav(t); renderList(); }); return; }
+    if(fb){ e.stopPropagation(); const m=byUid.get((fb.closest('[data-uid]')||{}).dataset.uid)||byKey(fb.dataset.fav); if(!m) return;
+      toggleFav(m); renderList();
+      toast(`Retiré de ta liste`,"Annuler",()=>{ if(!isFav(m)) toggleFav(m); renderList(); }); return; }
     const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
   });
 
@@ -2574,7 +2657,7 @@
     const p=curProfile();
     const row=(ic,title,sub,right,attrs='')=>`<${attrs?'button type="button"':'div'} class="srowx" ${attrs}><span class="ic">${ic}</span><span class="tx"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${right||''}</${attrs?'button':'div'}>`;
     const seg=(k,opts,cur)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</span>`;
-    const cnt=pl=>DATA.filter(m=>m.plats.includes(pl)).length;
+    const cnt=pl=>DATA.filter(m=>m.plats.includes(pl) && !blocked(m)).length;   // hors masqués et filtres permanents
     $('profileBody').innerHTML=`
       <div class="pcard"><span class="avatar">${p?esc(p.name[0].toUpperCase()):'👤'}</span>
         <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`Né·e en ${p.year} · ${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
@@ -2624,9 +2707,33 @@
     const a=e.target.closest('[data-act]'); if(!a) return;
     const k=a.dataset.act;
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
-    else if(k==='unhide'){ if(hidden.size) unhideAll(); else toast("Aucun titre masqué"); }
+    else if(k==='unhide') openHidden();
     else if(k==='excl') openExcl();
   });
+
+  /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
+  let hidShown=150;
+  function renderHidden(){
+    const keys=[...hidden].reverse();   // les plus récents d'abord
+    const typeOf=k=>k.startsWith('film|')?'Film':k.startsWith('serie|')?'Série':'';
+    $('hidBox').innerHTML=`<span class="grab"></span>
+      <div class="swtop"><h2>👎 Titres masqués <span class="fb">${keys.length}</span></h2><button class="close" id="hClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">${keys.length?keys.slice(0,hidShown).map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))}${typeOf(k)?` <small class="hint">· ${typeOf(k)}</small>`:''}</span>
+          <button type="button" class="clearfav" data-unhide="${esc(k)}">Réafficher</button></div>`).join("")
+          +(keys.length>hidShown?`<button type="button" class="chip morechip" data-more="1" style="margin-top:10px">Afficher ${Math.min(150,keys.length-hidShown)} de plus</button>`:'')
+        :'<p class="hint" style="margin-top:12px">Aucun titre masqué.</p>'}</div>
+      <div class="fbar">${keys.length?`<button class="ghost" id="hAll">Tout réafficher</button>`:''}<button class="primary" id="hDone">OK</button></div>`;
+  }
+  function openHidden(){ hidShown=150; renderHidden(); openOv('hid'); }
+  $('hidBox').addEventListener('click',async e=>{
+    if(e.target.closest('#hClose')||e.target.closest('#hDone')){ closeOv('hid'); return; }
+    if(e.target.closest('#hAll')){ closeOv('hid'); unhideAll(); return; }
+    if(e.target.closest('[data-more]')){ hidShown+=150; renderHidden(); return; }
+    const b=e.target.closest('[data-unhide]'); if(!b) return;
+    const k=b.dataset.unhide; hidden.delete(k); saveHidden(); renderHidden(); render();
+    toast(`👀 « ${esc(keyTitle(k))} » réaffiché`);
+  });
+  dragToClose('hid','.swtop,.grab');
 
   /* ---- tiroir « Filtres permanents » ---- */
   function exclSummary(){
