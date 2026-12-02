@@ -8,6 +8,26 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.2.1 — 2 décembre 2026
+Correctifs d'un audit indépendant de la 3.2.0 (16 points + 1) :
+- **Mémoire pleine** : le cache des fiches est plafonné (250), celui des notes aussi (600). Si la mémoire du navigateur
+  est saturée, les caches sont libérés en priorité pour que Ma liste, les masqués et les réglages soient toujours
+  enregistrés (avant : le favori affichait « Ajouté » mais était perdu au redémarrage). Message si l'écriture échoue quand même.
+- **Homonymes** : liste et masqués utilisent désormais la clé « type|titre » (migration automatique des anciennes clés) ;
+  un film et une série du même nom ne sont plus confondus. Chaque titre affiche sa propre affiche.
+- **Cœurs synchronisés partout** (carrousel, Découvrir, liste, fiche) après un changement dans n'importe quelle vue.
+- **Profil → Titres masqués** : liste des titres masqués, « Réafficher » titre par titre, ou tout réafficher.
+- **Ma liste** : les titres hors du catalogue actuel sont listés et retirables (le badge correspond à la liste).
+- **Découvrir** garde sa position après « Masquer », « Annuler », « Réafficher » ou un rafraîchissement du catalogue ;
+  le carrousel garde son affiche après un rafraîchissement.
+- Synopsis sur l'affiche : plus coupé à 2 lignes quand le délai expirait pendant qu'on était sur un autre onglet.
+- Swipe : ✕ sur un titre de Ma liste le retire aussi de la liste (↩ le remet) ; les flèches du clavier n'agissent plus
+  sur une carte de l'ancien paquet depuis l'écran de réglage.
+- « Ne plus me demander » ne fait plus disparaître le « Annuler » de la notification.
+- Flèches › / → du carrousel : les appuis rapides ne se perdent plus.
+- Bannière d'installation : la fin des pages n'est plus cachée dessous. Fiche du Swipe : plus de bande sous ✕ / ♥.
+- Profil : le nombre de titres par plateforme tient compte des masqués et des filtres permanents.
+
 ## 3.2.0 — 2 décembre 2026
 - Accueil : l'affiche au centre du carrousel reste en pleine lumière pendant 1,5 s, puis se couvre d'un voile sombre
   à 70 % et affiche son synopsis, coupé proprement (« … ») pour tenir dans l'affiche sans rétrécir le texte.
