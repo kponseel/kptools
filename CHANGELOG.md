@@ -8,6 +8,11 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.1.1 — 2 décembre 2026
+- Le bouton et les messages « masquer un titre » utilisent 👎 au lieu de 🙈 (carrousel, fiche, Ma liste, Profil).
+- Confirmation avant de masquer (👎 du carrousel et « Masquer » de la fiche) : « Ne plus voir « … » ? », avec une case
+  « Ne plus me demander ». Réactivable dans Profil → « Confirmer avant de masquer ». Le geste ✕ du Swipe n'est pas concerné.
+
 ## 3.1.0 — 2 décembre 2026
 - Carrousel de l'Accueil : année de sortie en haut à gauche, VO (drapeau + langue originale) en haut à droite,
   🙈 masquer en bas à gauche (avec « Annuler »), ♡ / ♥ Ma liste en bas à droite. Les boutons agissent sur l'affiche

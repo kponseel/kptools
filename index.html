@@ -304,6 +304,9 @@
   .dbox p b{color:var(--txt);}
   .dbox label{display:block;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:4px 0 6px;}
   .dactions{display:flex;gap:9px;margin-top:6px;}
+  .dcheck{display:flex !important;align-items:center;gap:10px;margin:2px 0 14px !important;min-height:40px;cursor:pointer;
+    font-size:14px !important;font-weight:600 !important;letter-spacing:0 !important;text-transform:none !important;color:var(--txt) !important;}
+  .dcheck input{width:22px;height:22px;accent-color:var(--accent2);flex:none;margin:0;}
   .dactions button{flex:1;border:none;cursor:pointer;font-weight:800;font-size:14.5px;padding:13px;border-radius:13px;}
   .dactions .ghost{background:var(--bg3);color:var(--txt);border:1px solid var(--border);}
   .dactions .primary{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;}
@@ -882,9 +885,11 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.1.0", APP_DATE = "2026-12-02";
+  const APP_VERSION = "3.1.1", APP_DATE = "2026-12-02";
   const CHANGELOG = [
-    ["3.1.0","2026-12-02",["Carrousel : année en haut à gauche, VO en haut à droite, 🙈 masquer en bas à gauche, ♡ Ma liste en bas à droite",
+    ["3.1.1","2026-12-02",["Masquer un titre : 👎 au lieu de 🙈 (affiches, fiche, Profil)",
+      "Confirmation « Ne plus voir … ? » avant de masquer, avec « Ne plus me demander » (réactivable dans Profil)"]],
+    ["3.1.0","2026-12-02",["Carrousel : année en haut à gauche, VO en haut à droite, 👎 masquer en bas à gauche, ♡ Ma liste en bas à droite",
       "Profil → Filtres permanents : genres et langues originales à ne jamais afficher (ex. Horreur, russe)",
       "Horreur et Animation ne sont plus exclues pour tout le monde : nouveau profil = tout le catalogue (les profils existants gardent leur réglage)"]],
     ["3.0.4","2026-12-01",["Mode Swipe façon Tinder : ♥ à droite, ⓘ au milieu",
@@ -988,17 +993,20 @@
 
   /* ---- boîte de dialogue maison (Promise) : remplace alert / confirm / prompt ---- */
   let dlgDone=null;
-  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null}){
+  let dlgChecked=false;   // état de la case à cocher du dernier dialogue validé
+  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null, check=""}){
     return new Promise(resolve=>{
       if(dlgDone) dlgDone(undefined);
       const fail = inputs ? null : false;
       $('dlgBox').innerHTML = `${title?`<h3>${title}</h3>`:''}${msg?`<p>${msg}</p>`:''}
         ${(inputs||[]).map((f,i)=>`${f.label?`<label for="dlgIn${i}">${f.label}</label>`:''}<input class="lginput" id="dlgIn${i}" type="text" placeholder="${esc(f.placeholder||'')}" value="${esc(f.value||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`).join("")}
+        ${check?`<label class="dcheck"><input type="checkbox" id="dlgChk"><span>${check}</span></label>`:''}
         <div class="dactions">${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}<button type="button" class="${danger?'danger':'primary'}" id="dlgOk">${ok}</button></div>`;
+      dlgChecked=false;
       dlgDone = v => { dlgDone=null; if(isOpen('dlg')) closeOv('dlg'); resolve(v===undefined?fail:v); };
       if(cancel) $('dlgNo').onclick=()=>dlgDone(fail);
-      $('dlgOk').onclick=()=>dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true);
-      $('dlgBox').querySelectorAll('input').forEach(inp=>inp.addEventListener('keydown',e=>{ if(e.key==='Enter') $('dlgOk').click(); }));
+      $('dlgOk').onclick=()=>{ if(check) dlgChecked=$('dlgChk').checked; dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true); };
+      $('dlgBox').querySelectorAll('input.lginput').forEach(inp=>inp.addEventListener('keydown',e=>{ if(e.key==='Enter') $('dlgOk').click(); }));
       openOv('dlg');
       if(!inputs) setTimeout(()=>{ try{ $('dlgOk').focus({preventScroll:true}); }catch(e){} }, 50);
     });
@@ -1045,13 +1053,24 @@
   let hidden = new Set();
   const isHidden = t => hidden.has(t);
   const blocked = m => hidden.has(m.t) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
+  /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
+  let confirmHidePref=true;
+  function setConfirmHide(on){ confirmHidePref=on; try{ localStorage.setItem(pkey('hideconfirm'), on?'1':'0'); }catch(e){} dirty.profile=true; }
+  async function confirmHide(m){
+    if(!confirmHidePref) return true;
+    const ok=await ask({title:`Ne plus voir « ${esc(m.t)} » ?`,
+      msg:"Il disparaîtra de l'Accueil, de Découvrir et du Swipe. Tu pourras le réafficher dans Profil → Titres masqués.",
+      ok:"👎 Ne plus voir", check:"Ne plus me demander"});
+    if(ok && dlgChecked){ setConfirmHide(false); setTimeout(()=>toast("C'est noté : plus de confirmation (réactivable dans Profil)"),2600); }
+    return ok;
+  }
   const saveHidden = () => { try{localStorage.setItem(pkey('hide'),JSON.stringify([...hidden]));}catch(e){} };
   function addHidden(t){ hidden.add(t); saveHidden(); }
   function removeHidden(t){ hidden.delete(t); saveHidden(); }
   async function unhideAll(){
     if(!hidden.size) return;
     const n=hidden.size, pl=n>1?'s':'';
-    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres masqués (bouton 🙈 ou ✕ en Swipe) réapparaîtront dans le catalogue.`, ok:"Réafficher"})) return;
+    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres masqués (bouton 👎 ou ✕ en Swipe) réapparaîtront dans le catalogue.`, ok:"Réafficher"})) return;
     hidden.clear(); saveHidden(); render();
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
@@ -1372,7 +1391,7 @@
     computeFiltered();
     resultsEl.className = "results "+state.view;
     const clearBtn = "";
-    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">🙈 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";
+    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";
     countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${hideBtn}`;
     renderActive();
     if(!filtered.length){
@@ -1669,7 +1688,7 @@
           <button type="button" class="qa ${isFav(m.t)?'on':''}" id="sFav">${favLbl()}</button>
           <a class="qa" href="${ytUrl(m)}" target="_blank" rel="noopener"><span class="i">🎬</span>Bande-annonce</a>
           <a class="qa" id="sGoogle" href="${ggUrl(m)}" target="_blank" rel="noopener"><span class="i">🔍</span>Google</a>
-          <button type="button" class="qa" id="sHide"><span class="i">🙈</span>Masquer</button>
+          <button type="button" class="qa" id="sHide"><span class="i">👎</span>Masquer</button>
         </div>
         <section class="dsec" id="sCastSec" hidden><h4>Distribution</h4><div class="dcast" id="sCast"></div><p class="dcrew" id="sCrew"></p></section>
         ${fromSwipe?'':'<button type="button" class="againbtn" id="sAgain">🎲 Une autre idée</button>'}
@@ -1723,13 +1742,14 @@
     if(fromSwipe){ $('sdNope').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('nope'),60); };
                    $('sdLike').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('like'),60); }; }
     if($('sAgain')) $('sAgain').onclick=()=>{const base=tab==='discover'&&filtered.length?filtered:homePool(); const pool=base.filter(x=>x!==m); if(pool.length) openSheet(pool[Math.floor(Math.random()*pool.length)]);};
-    $('sHide').onclick=()=>{
+    $('sHide').onclick=async ()=>{
+      if(!await confirmHide(m)) return;
       const wasFav=isFav(m.t), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
       if(wasFav) toggleFav(m.t);
       closeOv('sheet');
-      if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`🙈 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
+      if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
       addHidden(m.t); render();
-      toast(`🙈 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav && !isFav(m.t)) toggleFav(m.t); render(); });
+      toast(`👎 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav && !isFav(m.t)) toggleFav(m.t); render(); });
     };
     $('sClose').onclick=()=>closeOv('sheet');
     openOv('sheet');
@@ -2009,7 +2029,7 @@
       <div class="deck"><div class="swend">
         <div class="big">${likes?'🍿':'🤷'}</div>
         <h3>${likes?`${likes} coup${likes>1?'s':''} de cœur !`:'Aucun coup de cœur'}</h3>
-        <p>${likes?'Ajoutés à votre liste d\'envies ❤️':'Réessaie avec d\'autres filtres.'}${hides?`<br>🙈 ${hides} titre${hides>1?'s':''} masqué${hides>1?'s':''}`:''}</p>
+        <p>${likes?'Ajoutés à votre liste d\'envies ❤️':'Réessaie avec d\'autres filtres.'}${hides?`<br>👎 ${hides} titre${hides>1?'s':''} masqué${hides>1?'s':''}`:''}</p>
         <div>
           ${likes?'<button class="primary" id="swSeeList">Voir ma liste ❤️</button>':''}
           <button class="ghost" id="swRestart">Recommencer</button>
@@ -2231,6 +2251,7 @@
     favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
+    try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
     { const e=loadJSON(pkey('excl'),null,isObj);
       excl = e ? {g:(Array.isArray(e.g)?e.g:[]).filter(x=>typeof x==='string'), l:(Array.isArray(e.l)?e.l:[]).filter(x=>typeof x==='string')}
                : {g:EXCL_DEFAULT.g.slice(), l:EXCL_DEFAULT.l.slice()};
@@ -2255,7 +2276,7 @@
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view','excl'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ ['fav','hide','plats','theme','view','excl','hideconfirm'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2378,7 +2399,7 @@
     $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
       <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<div class="hcard" role="button" tabindex="0" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
         ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
-        <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">🙈</button>
+        <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">👎</button>
         <button type="button" class="hact fav ${isFav(m.t)?'on':''}" data-hact="fav" aria-label="Ma liste" aria-pressed="${isFav(m.t)}" title="Ma liste">${isFav(m.t)?'♥':'♡'}</button></div>`).join("")}</div>
       <button type="button" class="navarrow hprev" id="heroPrev" data-go="-1" aria-label="Affiche précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="navarrow hnext" id="heroNext" data-go="1" aria-label="Affiche suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -2443,10 +2464,11 @@
       if(act.dataset.hact==='fav'){ toggleFav(m.t); const on=isFav(m.t);
         act.classList.toggle('on',on); act.textContent=on?'♥':'♡'; act.setAttribute('aria-pressed',on);
         toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
+      (async()=>{ if(!await confirmHide(m)) return;
       const wasFav=isFav(m.t); if(wasFav) toggleFav(m.t);
       addHidden(m.t); heroKeepIdx=i; render();
-      toast(`🙈 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav&&!isFav(m.t)) toggleFav(m.t); heroKeepIdx=i; render(); });
-      return; }
+      toast(`👎 « ${esc(m.t)} » masqué`, "Annuler", ()=>{ removeHidden(m.t); if(wasFav&&!isFav(m.t)) toggleFav(m.t); heroKeepIdx=i; render(); });
+      })(); return; }
     openSheet(heroItems[i]);
   });
   /* ordinateur : flèches ← → du clavier sur le carrousel (Accueil, aucune fenêtre ouverte, pas en train d'écrire) */
@@ -2500,7 +2522,7 @@
     $('listBody').innerHTML=`<div class="lstats">${statsHTML(items)}</div>
       <div class="ltools">
         <button type="button" class="clearfav" data-act="clear">🗑️ Vider ma liste</button>
-        ${hidden.size?`<button type="button" class="clearfav" data-act="unhide">🙈 ${hidden.size} masqué${hidden.size>1?'s':''}</button>`:''}
+        ${hidden.size?`<button type="button" class="clearfav" data-act="unhide">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>`:''}
         ${missing?`<span class="hint" style="align-self:center">${missing} hors du catalogue actuel</span>`:''}
       </div>
       <div class="results grid" id="listGrid">${sorted.map(tileHTML).join("")}</div>`;
@@ -2541,7 +2563,9 @@
           <button type="button" class="pillbtn ghost" id="profRefresh" style="padding:9px 12px;font-size:12.5px">↻ Mettre à jour</button></div>
         ${row('🔑','Clés API','TMDB (catalogue, affiches) · OMDb (notes)','<span class="chev">›</span>','data-act="keys"')}
         ${row('🚫','Filtres permanents',exclSummary(),'<span class="chev">›</span>','data-act="excl"')}
-        ${row('🙈','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
+        <div class="srowx"><span class="ic">❓</span><span class="tx"><b>Confirmer avant de masquer</b><small>Demander avant de cacher un titre avec 👎</small></span>
+          <button type="button" class="switch" role="switch" data-pref="hideconfirm" aria-checked="${confirmHidePref}" aria-label="Confirmer avant de masquer"></button></div>
+        ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${row('✨','Quoi de neuf ?',`Version ${APP_VERSION} · ${fmtDate(APP_DATE)}`,'<span class="chev">›</span>','data-act="news"')}
@@ -2556,6 +2580,8 @@
     if(sw_){ const k=sw_.dataset.plat;
       if(platSel.has(k)){ if(platSel.size===1){ toast("Garde au moins un catalogue"); return; } platSel.delete(k); } else platSel.add(k);
       savePlatSel(); sw_.setAttribute('aria-checked',platSel.has(k)); render(); return; }
+    const pf=e.target.closest('[data-pref=hideconfirm]');
+    if(pf){ setConfirmHide(!confirmHidePref); pf.setAttribute('aria-checked',confirmHidePref); return; }
     const sg=e.target.closest('[data-seg]');
     if(sg){ const v=sg.dataset.v;
       if(sg.dataset.seg==='view'){ state.view=v; try{ localStorage.setItem(pkey('view'),v); }catch(_){}
