@@ -575,6 +575,12 @@
   .hact:active{transform:scale(.92);}
   .hact.hide{left:10px;} .hact.fav{right:10px;font-size:22px;} .hact.fav.on{color:var(--accent2);}
   body.noir .hact.fav.on{color:#e3c27d;}
+  .hsyn{position:absolute;inset:0;z-index:1;display:flex;align-items:center;padding:50px 16px 66px;pointer-events:none;
+    background:rgba(8,5,20,.7);opacity:0;transition:opacity .6s ease;}
+  .hcard.dim .hsyn{opacity:1;}
+  .hsyn p{margin:0;color:#fff;font-size:14px;line-height:1.45;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.6);
+    display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;}
+  @media (min-width:700px){ .hsyn p{font-size:15px;} }
   .hcard .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:rgba(255,255,255,.16);}
   .hinfo{position:relative;text-align:center;padding:8px 20px 0;min-height:104px;}
   .hinfo .y{font-size:12.5px;color:var(--dim);font-weight:600;}
@@ -885,8 +891,10 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.1.1", APP_DATE = "2026-12-02";
+  const APP_VERSION = "3.2.0", APP_DATE = "2026-12-02";
   const CHANGELOG = [
+    ["3.2.0","2026-12-02",["Accueil : l'affiche centrale reste en pleine lumière 1,5 s, puis s'assombrit et affiche son synopsis",
+      "Profil → « Synopsis sur l'affiche » : Non, 1 s, 1,5 s, 2,5 s ou 4 s"]],
     ["3.1.1","2026-12-02",["Masquer un titre : 👎 au lieu de 🙈 (affiches, fiche, Profil)",
       "Confirmation « Ne plus voir … ? » avant de masquer, avec « Ne plus me demander » (réactivable dans Profil)"]],
     ["3.1.0","2026-12-02",["Carrousel : année en haut à gauche, VO en haut à droite, 👎 masquer en bas à gauche, ♡ Ma liste en bas à droite",
@@ -2252,6 +2260,7 @@
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
     try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
+    try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
     { const e=loadJSON(pkey('excl'),null,isObj);
       excl = e ? {g:(Array.isArray(e.g)?e.g:[]).filter(x=>typeof x==='string'), l:(Array.isArray(e.l)?e.l:[]).filter(x=>typeof x==='string')}
                : {g:EXCL_DEFAULT.g.slice(), l:EXCL_DEFAULT.l.slice()};
@@ -2276,7 +2285,7 @@
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view','excl','hideconfirm'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ ['fav','hide','plats','theme','view','excl','hideconfirm','herosyn'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2398,6 +2407,7 @@
     }
     $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
       <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<div class="hcard" role="button" tabindex="0" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
+        <div class="hsyn" aria-hidden="true"><p></p></div>
         ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
         <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">👎</button>
         <button type="button" class="hact fav ${isFav(m.t)?'on':''}" data-hact="fav" aria-label="Ma liste" aria-pressed="${isFav(m.t)}" title="Ma liste">${isFav(m.t)?'♥':'♡'}</button></div>`).join("")}</div>
@@ -2445,6 +2455,25 @@
     $('heroInfo').innerHTML=`<div class="y">${m.year||''}${m.year?' · ':''}${typeLabel(m)}</div><h3>${esc(m.t)}</h3>
       <div class="hchips">${catShort(m).map(g=>`<span class="hchip">${esc(g)}</span>`).join("")}${m.rating>0?`<span class="hchip gold">★ ${m.rating.toFixed(1)}</span>`:''}${m.plats.map(p=>`<span class="pill plat ${p}">${PLAT[p]}</span>`).join("")}</div>`;
     updateGlow();
+    scheduleHeroSyn(i);
+  }
+  /* affiche centrale : pleine lumière pendant « heroSynDelay », puis voile sombre 70 % et synopsis (réglable dans Profil) */
+  let heroSynDelay=1500, heroSynT=null;
+  function scheduleHeroSyn(i){
+    clearTimeout(heroSynT);
+    const hs=$('heroScroll'); if(!hs) return;
+    [...hs.children].forEach(c=>c.classList.remove('dim'));
+    if(!heroSynDelay) return;
+    const m=heroItems[i], card=hs.children[i]; if(!m||!card) return;
+    const ready=tmdbKey ? fetchDetail(m).catch(()=>null) : Promise.resolve(null);   // chargé dès maintenant : prêt à la fin du délai
+    heroSynT=setTimeout(()=>ready.then(d=>{
+      if(heroIdx!==i || !card.isConnected || !d || !d.overview) return;   // pas de résumé : l'affiche reste en pleine lumière
+      const box=card.querySelector('.hsyn'), pEl=box.querySelector('p');
+      pEl.textContent=d.overview;
+      const lh=parseFloat(getComputedStyle(pEl).lineHeight)||19, avail=box.clientHeight-parseFloat(getComputedStyle(box).paddingTop)-parseFloat(getComputedStyle(box).paddingBottom);
+      pEl.style.webkitLineClamp=String(Math.max(2,Math.floor(avail/lh)));   // coupé proprement (…) sans déborder de l'affiche
+      card.classList.add('dim');
+    }), heroSynDelay);
   }
   function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posters[m.t]?`url("${posters[m.t]}")`:'none'); }
   $('homeTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode===homeMode) return;
@@ -2557,6 +2586,7 @@
       <section class="sgroup"><h4>Affichage</h4><div class="slist">
         ${row('▦','Vue de Découvrir','',seg('view',[['grid','Grille'],['list','Liste']],state.view))}
         ${row('🎨','Thème','',seg('theme',[['','Violet'],['noir','🎩 Noir & or'],['pucinette','🎀 Rose']],theme))}
+        ${row('📝','Synopsis sur l\'affiche','Délai en pleine lumière avant d\'afficher le résumé (Accueil)',seg('herosyn',[['0','Non'],['1000','1 s'],['1500','1,5 s'],['2500','2,5 s'],['4000','4 s']],String(heroSynDelay)))}
       </div></section>
       <section class="sgroup"><h4>Catalogue</h4><div class="slist">
         <div class="srowx"><span class="ic">🛰️</span><span class="tx"><b>${isLive?'Catalogue live (TMDB)':'Sélection curée'}</b><small><span class="stat" id="stat"></span></small></span>
@@ -2587,6 +2617,8 @@
       if(sg.dataset.seg==='view'){ state.view=v; try{ localStorage.setItem(pkey('view'),v); }catch(_){}
         $('viewtg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===v?'true':'false')); renderDiscover(); }
       else if(sg.dataset.seg==='theme') setTheme(v);
+      else if(sg.dataset.seg==='herosyn'){ heroSynDelay=+v; try{ localStorage.setItem(pkey('herosyn'),v); }catch(_){}
+        if(heroItems[heroIdx]) scheduleHeroSyn(heroIdx); }   // appliqué tout de suite à l'affiche en cours
       renderProfile(); return; }
     if(e.target.closest('#profRefresh')){ manualRefresh(); return; }
     const a=e.target.closest('[data-act]'); if(!a) return;

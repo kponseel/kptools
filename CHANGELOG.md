@@ -8,6 +8,12 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.2.0 — 2 décembre 2026
+- Accueil : l'affiche au centre du carrousel reste en pleine lumière pendant 1,5 s, puis se couvre d'un voile sombre
+  à 70 % et affiche son synopsis, coupé proprement (« … ») pour tenir dans l'affiche sans rétrécir le texte.
+  Changer d'affiche relance le cycle. Année, VO, 👎, ♡ et le toucher pour ouvrir la fiche restent disponibles.
+- Profil → « Synopsis sur l'affiche » : Non, 1 s, 1,5 s (par défaut), 2,5 s ou 4 s (réglage par profil).
+
 ## 3.1.1 — 2 décembre 2026
 - Le bouton et les messages « masquer un titre » utilisent 👎 au lieu de 🙈 (carrousel, fiche, Ma liste, Profil).
 - Confirmation avant de masquer (👎 du carrousel et « Masquer » de la fiche) : « Ne plus voir « … » ? », avec une case
