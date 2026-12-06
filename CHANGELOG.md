@@ -8,6 +8,44 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.4.0 — 6 décembre 2026
+Expérience et performance sur mobile. Mesures avec processeur ralenti ×4 (téléphone milieu de gamme), environ 4 200 titres.
+- **Ouverture** : emplacements animés (squelettes) à la forme de l'Accueil pendant le chargement, au lieu de la sélection
+  de secours qui changeait sous le doigt. 1er affichage en 0,3 s (avant 0,7-0,8 s). Animation coupée si « réduire les animations ».
+- **2e lancement** : lecture IndexedDB lancée dès le début, récents et classiques fusionnés en un seul rendu, Découvrir dessiné
+  pendant un temps libre. Accueil complet en ~0,76-0,79 s (avant ~1,26 s).
+- **Recherche** : index normalisé calculé une fois par catalogue. Calcul par frappe 47 → 21 ms (médiane), délai d'attente 140 → 100 ms.
+- **Images** : taille TMDB choisie selon l'endroit et la densité de l'écran (srcset 1x/2x/3x), préconnexion aux serveurs TMDB,
+  1re affiche du carrousel prioritaire, chargement différé ailleurs. Grandes affiches (Swipe, tirage) en haute définition
+  seulement en Wi-Fi ; tout plafonné en mode économie de données. Accueil sur ordinateur : −61 % d'octets.
+  Le reflet de chargement ne tourne plus sur les affiches déjà chargées (fil principal libre au repos).
+- **Vibrations** (Android) : ♥ / ✕ du Swipe, ajout/retrait de Ma liste, masquage. Réglage « Vibrations » dans Profil (par profil, masqué
+  si l'appareil ne vibre pas).
+- **Partager** : bouton sur la fiche (partage du téléphone, sinon copie du lien).
+- **Installer l'app** : ligne dans Profil, toujours disponible (Android via le navigateur, iPhone/iPad avec les 3 étapes) ;
+  masquée si l'app est déjà installée. La bannière n'apparaît plus par-dessus « Surprends-moi » en haut de l'Accueil.
+- **Retour Android après rechargement** : les entrées d'historique laissées par la session précédente sont reprises ;
+  un appui sur Retour n'est plus perdu (24 scénarios testés).
+- L'Accueil garde sa position de défilement quand on y revient.
+- Thème Rose plus contrasté ; bannière d'installation lisible dans tous les thèmes ; zones de toucher d'au moins 44 px
+  (sans changer le look).
+- Robustesse : IndexedDB lent ou muet (bug connu de Safari iOS) → repli sur le stockage local, les classiques se chargent quand même ;
+  squelettes visibles aussi sur les anciens navigateurs (iOS < 16.2).
+
+## 3.3.0 — 6 décembre 2026
+Catalogue à deux étages, pour remonter plus loin dans les années sans ralentir l'app :
+- **Sorties récentes** (2023 → aujourd'hui) : chargées en entier comme avant, au lancement.
+- **Grands classiques 1980 → 2022** : les titres les plus votés sur TMDB (au moins 200 votes, environ 15 pages
+  par plateforme et par type), chargés **en arrière-plan** après les récents, gardés 30 jours puis rafraîchis.
+  Un chargement incomplet n'est pas gardé, il est retenté au lancement suivant.
+- Accueil : nouvelle rangée « 🎞️ Grands classiques » (triée par nombre de votes, « Tout voir » → Découvrir).
+- Filtre Sortie : « Années 90 », « Années 80 », « Avant 1980 » et « 🎞️ Classiques ».
+- Le catalogue est stocké dans **IndexedDB** (plus de place que le stockage local, migration automatique) :
+  la mémoire ne sature plus.
+- Profil : le statut indique « N titres + M classiques » et, si le chargement est incomplet, « nouvel essai au prochain lancement ».
+- Performance : calcul des périodes du filtre mémorisé (il était refait pour chaque titre). Sur un téléphone lent simulé,
+  un appui sur un filtre passe de 450 à 100 ms et l'ouverture du Swipe de 2,5 s à 40 ms.
+
 ## 3.2.1 — 2 décembre 2026
 Correctifs d'un audit indépendant de la 3.2.0 (16 points + 1) :
 - **Mémoire pleine** : le cache des fiches est plafonné (250), celui des notes aussi (600). Si la mémoire du navigateur

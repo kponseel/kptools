@@ -4,8 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#120b26">
+<script>
+/* démarrage rapide : la lecture du catalogue en cache (IndexedDB) part tout de suite, pendant que la page se charge.
+   Mêmes noms que LIVEKEY / CLASSKEY plus bas (vérifiés à l'usage : s'ils diffèrent, cette lecture est ignorée). */
+window.BB_BOOT=(function(){ try{
+  const K={live:"orq_live_v8", classics:"orq_classics_v1"};
+  const p=new Promise(ok=>{ try{ const r=indexedDB.open('bingebuddy',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>{ const db=r.result; try{ const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), a=st.get(K.live), c=st.get(K.classics);
+      t.oncomplete=()=>ok({db, live:a.result, classics:c.result}); t.onerror=t.onabort=()=>ok({db}); }catch(e){ ok({db}); } };
+    r.onerror=r.onblocked=()=>ok(null); }catch(e){ ok(null); } });   // IndexedDB absent ou bloqué : null (repli localStorage)
+  return {K, p};
+}catch(e){ return null; } })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://image.tmdb.org">
+<link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
+<link rel="dns-prefetch" href="https://www.omdbapi.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -28,8 +44,9 @@
   /* ---- Thème Pucinette 🎀💕 (rose bonbon, pour Titia) ---- */
   body.pucinette{
     --bg:#ffd9ee; --bg2:#fff3fb; --bg3:#ffd0ec;
-    --txt:#7a1147; --dim:#c0508f; --border:#ffadd9;
-    --accent:#ff5fb0; --accent2:#ff1f8e; --gold:#e07a00;
+    --txt:#7a1147; --dim:#962a68; --border:#ffadd9;   /* --dim foncé : ≥ 4,5:1 sur tout le dégradé rose */
+    --accent:#ff5fb0; --accent2:#ff1f8e; --gold:#e07a00;   /* --gold vif gardé pour les badges sur fond sombre */
+    --goldtxt:#8a4700;   /* or foncé lisible sur fond clair */
     background:radial-gradient(130% 80% at 50% -8%, #ff9ad2 0%, #ffc1e4 34%, #ffe3f5 100%) fixed;
   }
   body.pucinette .brand h1{background:linear-gradient(90deg,#ff1f8e,#9c1059);-webkit-background-clip:text;background-clip:text;color:transparent;}
@@ -41,6 +58,9 @@
   body.pucinette .swipebtn{background:linear-gradient(100deg,#ff8fc7,var(--accent2));box-shadow:0 8px 22px -10px rgba(255,31,142,.75);}
   body.pucinette .search input,body.pucinette .controls select,body.pucinette .card,body.pucinette .upd{box-shadow:0 2px 10px -6px rgba(255,31,142,.5);}
   body.pucinette .pill:not(.plat){border-color:var(--accent);color:var(--accent2);}
+  body.pucinette .rtags .pill:not(.plat),body.pucinette .rkicker{color:#c2006b;}   /* textes roses sur fond clair (Roulette) : rose profond lisible */
+  /* notes dorées posées sur fond clair : or foncé (lisibilité) */
+  body.pucinette .hchip.gold,body.pucinette .card .rt,body.pucinette .drate .big .st,body.pucinette .swbtn.undo{color:var(--goldtxt);}
   /* ---- Thème « Noir & or » 🎩 : anthracite, accents dorés, texte noir sur l'or (lisibilité) ---- */
   body.noir{
     --bg:#0c0c0e; --bg2:#16161a; --bg3:#212126;
@@ -145,7 +165,7 @@
   .surprise{background:linear-gradient(100deg,var(--accent),var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 24px -12px rgba(124,92,255,.9);}
   .swipebtn{background:linear-gradient(100deg,#ff7a45,var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 24px -12px rgba(255,77,141,.9);}
   .surprise:active,.swipebtn:active{transform:scale(.97);}
-  .surprise:disabled{opacity:.45;cursor:default;transform:none;}
+  .surprise:disabled,.swipebtn:disabled{opacity:.45;cursor:default;transform:none;}
   .surprise .dice{font-size:19px;}
 
   .controls{display:flex;align-items:center;gap:8px;padding:13px 16px 2px;}
@@ -191,10 +211,40 @@
     .card:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));}
   }
   .tile:active{transform:scale(.98);}
-  /* reflet animé tant que l'affiche charge */
-  body.tmdb [data-poster]:not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
+  /* reflet animé tant que l'affiche charge (.ld = chargement lancé : les affiches jamais approchées de l'écran restent immobiles) */
+  body.tmdb [data-poster].ld:not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);background-size:220% 100%;animation:shimmer 1.5s linear infinite;}
+  .swcard:has(>.pimg):not(.haspim):not(.noposter)::after,.rhead:has(>.pimg):not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);background-size:220% 100%;animation:shimmer 1.5s linear infinite;}   /* Swipe, roulette : pendant le chargement de l'image */
   @keyframes shimmer{from{background-position:120% 0;}to{background-position:-120% 0;}}
+  /* squelettes de chargement (1er lancement) : emplacements gris aux formes du carrousel, des rangées et de la grille */
+  .sk{display:block;position:relative;overflow:hidden;border-radius:10px;background:var(--bg3);}   /* repli : navigateurs sans color-mix (iOS < 16.2, WebView < 111) */
+  .sk::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%);
+    background-size:220% 100%;animation:shimmer 1.5s linear infinite;}
+  @supports (color:color-mix(in srgb,red 50%,blue)){   /* (avec var(), une 2e déclaration ne servirait pas de repli : elle serait juste ignorée au calcul) */
+    .sk{background:color-mix(in srgb,var(--txt) 9%,var(--bg2));}
+    .sk::after{background-image:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--txt) 10%,transparent) 50%,transparent 70%);}
+  }
+  .skhero{overflow:hidden;}   /* #hero (.hero) porte déjà les marges */
+  .skrow{display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 0 10px;overflow:hidden;}
+  .skcard{flex:0 0 min(58vw,280px);height:calc(min(58vw,280px) * 1.5);border-radius:24px;transform:scale(.86);opacity:.55;}
+  .skcard.on{transform:none;opacity:1;}
+  .skinfo{padding:8px 20px 0;min-height:104px;display:flex;flex-direction:column;align-items:center;}
+  .skinfo .sk{border-radius:7px;}
+  .skchips{display:flex;gap:8px;justify-content:center;}
+  .skchips .sk{height:28px;border-radius:999px;}
+  .skdots{display:flex;gap:5px;justify-content:center;margin-top:12px;}
+  .skdots i{width:6px;height:6px;border-radius:3px;background:var(--border);}
+  .skdots i:first-child{width:18px;}
+  .skrail{margin-top:22px;display:flow-root;}
+  .skrail .skhd{height:18px;width:150px;margin:5px 16px 21px;border-radius:7px;}
+  .skscroll{display:flex;gap:12px;padding:0 16px 4px;overflow:hidden;}
+  .skrc{flex:0 0 124px;} .skrail.wide .skrc{flex-basis:150px;}
+  .skposter{aspect-ratio:2/3;border-radius:16px;}
+  .skrc .skl{height:11px;width:86%;margin-top:9px;border-radius:5px;} .skrc .skl+.skl{width:52%;margin-top:6px;}
+  .sktile{aspect-ratio:2/3;border-radius:14px;}
+  .skcardl{height:106px;flex:none;border-radius:14px;}
+  .skmsg{grid-column:1/-1;}
   .tile .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     font-size:46px;font-weight:900;color:rgba(255,255,255,.13);letter-spacing:-2px;}
   .tile .scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.82) 0%,rgba(0,0,0,.15) 48%,transparent 70%);}
@@ -265,6 +315,8 @@
   @keyframes popOut{from{transform:translate(-50%,-50%);}to{opacity:0;transform:translate(-50%,-50%) scale(.95);}}
   @keyframes zoomIn{from{opacity:0;transform:scale(.9);}}
   @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important;} }
+  @media (prefers-reduced-motion:reduce){   /* pas de reflet figé : juste le fond uni */
+    .sk::after, body.tmdb [data-poster]:not(.dhero):not(.haspim):not(.noposter)::after, .swcard:has(>.pimg):not(.haspim):not(.noposter)::after, .rhead:has(>.pimg):not(.haspim):not(.noposter)::after{display:none;} }
 
   /* ---- tiroirs du bas (Filtres, Mes goûts) : fermeture par ✕, tap sur le fond, ou glisser vers le bas ---- */
   .ov.bs .back{background:rgba(0,0,0,.5);}
@@ -430,17 +482,20 @@
 
   /* ---- bandeau d'installation PWA ---- */
   .installbar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--sb));z-index:85;
-    background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;
+    background:linear-gradient(120deg,#5b3fd6,#c2357f);color:#fff;   /* plus foncé que les accents : texte blanc lisible (≥ 4,5:1) */
     border-radius:14px;padding:11px 12px;display:none;align-items:center;gap:10px;
     box-shadow:0 12px 30px -10px rgba(0,0,0,.55);animation:ibIn .35s ease-out;}
   .installbar.show{display:flex;}
   @keyframes ibIn { from{transform:translateY(110%);opacity:0;} to{transform:none;opacity:1;} }
   .installbar .ib-emo{font-size:20px;flex:0 0 auto;}
   .installbar .ib-txt{flex:1;font-size:13px;font-weight:700;line-height:1.3;}
-  .installbar .ib-btn{background:#fff;color:var(--accent2);border:none;padding:8px 13px;
+  body.pucinette .installbar{background:linear-gradient(120deg,#c2006b,#8f0f55);}
+  body.noir .installbar{background:linear-gradient(120deg,var(--accent),var(--accent2));}   /* or : texte foncé (règle plus haut) */
+  .installbar .ib-btn{background:#fff;color:#b0106a;border:none;padding:8px 13px;
     border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;flex:0 0 auto;white-space:nowrap;}
   .installbar .ib-x{background:rgba(255,255,255,.22);color:#fff;border:none;width:30px;height:30px;
     border-radius:50%;cursor:pointer;font-size:14px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+  body.pucinette .installbar .ib-btn{color:#8f0f55;}
 
   /* ---- zoom affiche ---- */
   #zoom{z-index:90;}
@@ -588,6 +643,7 @@
   .hchips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
   .hchip{font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--bg3) 85%,transparent);border:1px solid var(--border);color:var(--txt);}
   .hchip.gold{color:var(--gold);}
+  .hchips .pill.plat{display:inline-flex;align-items:center;}   /* texte centré dans la pastille étirée à la hauteur des puces */
   .hdots{display:flex;gap:5px;justify-content:center;margin-top:12px;}
   .hdots i{width:6px;height:6px;border-radius:3px;background:var(--border);transition:width .25s,background .25s;}
   .hdots i.on{width:18px;background:var(--txt);}
@@ -701,6 +757,8 @@
   .dtop button{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;color:#fff;font-size:20px;
     background:rgba(10,6,24,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;}
   .dtop .on{color:var(--accent2);}
+  .dtop .dshare{margin-left:auto;margin-right:10px;}   /* Partager : collé au cœur, à droite */
+  .dtop .dshare svg{width:20px;height:20px;display:block;}
   .dplay{position:absolute;left:50%;bottom:22%;z-index:3;transform:translateX(-50%);width:64px;height:64px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff;font-size:24px;padding-left:4px;
     background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.35);
@@ -763,6 +821,34 @@
     .rail:hover .rwrap .navarrow:not(.off), .rwrap .navarrow:focus-visible{opacity:1;}   /* apparaissent au survol de la rangée */
   }
   .rail{--rw:124px;} .rail.wide{--rw:150px;}
+  /* rangées sous la ligne de flottaison : mise en page et peinture sautées tant qu'elles sont loin de l'écran (lancement plus rapide) */
+  #rails>.rail:nth-child(n+3){content-visibility:auto;contain-intrinsic-size:auto 274px;}
+  #rails>.rail.wide:nth-child(n+3){contain-intrinsic-size:auto 329px;}
+
+  /* zones de toucher ≥ 44 px : pseudo-élément invisible qui déborde du bouton, sans changer son aspect */
+  .tile .fav::after,.rhd button::after,.dmore::after,.viewtg button::after,.switch::before,.seg button::after,
+  .wrapchips .chip::after,.vhead .iconbtn::after,.vhead .avatar::after,.swtop .close::after,.toptabs button::before{content:"";position:absolute;}
+  .rhd button,.dmore,.viewtg button,.seg button,.wrapchips .chip,.vhead .iconbtn,.vhead .avatar,.swtop .close{position:relative;}
+  .tile .fav::after{inset:-4px -8px -8px -4px;}   /* 48×48 jusqu'au coin de la tuile : un toucher à côté du cœur ne rouvre plus la fiche */
+  .rhd button::after{inset:-6px -8px -6px -4px;}
+  .dmore::after{inset:-6px -10px -6px -4px;}
+  .viewtg{overflow:visible;}   /* la zone des boutons peut déborder : arrondis portés par les boutons */
+  .viewtg button:first-child{border-radius:9px 0 0 9px;} .viewtg button:last-child{border-radius:0 9px 9px 0;}
+  .viewtg button::after{inset:-6px 0;} .viewtg button:first-child::after{left:-5px;} .viewtg button:last-child::after{right:-5px;}
+  .switch::before{inset:-6px;}   /* ::after = la pastille */
+  .seg button{min-width:44px;}
+  .seg button::after{inset:-5px 0;}
+  .wrapchips{row-gap:12px;}   /* zone de 44 px de haut par puce, qui touche sans chevaucher celle de la ligne voisine */
+  .wrapchips .chip::after{inset:-7px -5px;}   /* (inset compté depuis l'intérieur de la bordure de 1 px) */
+  .vhead .iconbtn::after,.vhead .avatar::after,.swtop .close::after{inset:-4px;}
+  .toptabs{position:relative;z-index:1;padding-bottom:4px;margin-bottom:-4px;}   /* place pour la zone sous les onglets (le défilement horizontal la couperait) */
+  .toptabs button::before{inset:-4px -11px;}
+  .installbar .ib-x,.installbar .ib-btn,.pcard .pillbtn,#profRefresh,.ltools .clearfav{position:relative;}
+  .installbar .ib-x::after,.installbar .ib-btn::after,.pcard .pillbtn::after,#profRefresh::after,.ltools .clearfav::after{content:"";position:absolute;}
+  .installbar .ib-x::after{inset:-7px;}          /* 30 -> 44 px */
+  .installbar .ib-btn::after{inset:-6px -3px;}   /* 32 -> 44 px de haut, sans empiéter sur le ✕ (écart de 10 px) */
+  .pcard .pillbtn::after,#profRefresh::after{inset:-4px 0;}   /* 38 -> 46 px */
+  .ltools .clearfav::after{inset:-5px 0;}        /* 36 -> 44 px (bordure de 1 px comprise) */
 
   /* corrections de priorité (doivent rester en fin de feuille) */
   .hcard.haspim>.wm,.rposter.haspim>.wm,.dhero.haspim>.wm,.swcard.haspim>.wm,.rhead.haspim>.wm,.tile.haspim>.wm,.mini.haspim>.wm{display:none;}   /* initiales masquées une fois l'affiche chargée */
@@ -903,8 +989,20 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.2.1", APP_DATE = "2026-12-02";
+  const APP_VERSION = "3.4.0", APP_DATE = "2026-12-06";
   const CHANGELOG = [
+    ["3.4.0","2026-12-06",["Plus rapide : l'Accueil s'affiche dès l'ouverture (emplacements animés pendant le chargement), 2e lancement 40 % plus rapide",
+      "Recherche plus fluide pendant la frappe",
+      "Affiches à la bonne taille selon l'écran : plus nettes sur téléphone, plus légères sur ordinateur et en économie de données",
+      "Petite vibration quand tu aimes, passes, ajoutes ou masques un titre (réglable dans Profil, Android)",
+      "Bouton « Partager » sur la fiche d'un titre",
+      "Profil → « Installer l'app » toujours disponible (Android, iPhone, iPad)",
+      "Le bouton retour d'Android marche aussi après un rechargement ; l'Accueil garde sa position quand on y revient",
+      "Thème Rose plus lisible, boutons plus faciles à toucher"]],
+    ["3.3.0","2026-12-06",["Catalogue élargi : en plus des sorties récentes, les grands classiques depuis 1980 (les titres les plus votés)",
+      "Accueil : rangée « 🎞️ Grands classiques » ; filtre Sortie : Années 90, Années 80 et « Classiques »",
+      "Les classiques se chargent en arrière-plan (l'app s'ouvre aussi vite qu'avant) et se rafraîchissent chaque mois",
+      "Catalogue stocké dans IndexedDB : plus de place, la mémoire ne sature plus"]],
     ["3.2.1","2026-12-02",["Audit : la mémoire du téléphone ne sature plus (et Ma liste n'est plus perdue si elle est pleine)",
       "Un film et une série du même nom ne sont plus confondus (liste, masqués, affiches)",
       "Les cœurs ♡/♥ sont à jour partout (carrousel, Découvrir, fiche, Ma liste)",
@@ -961,8 +1059,11 @@
   ];
   const fmtDate = d => new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
   const NOW = new Date(), CUR_Y = NOW.getFullYear(), FROM_Y = CUR_Y-3;
-  let tab='home', tabArmed=false; const dirty={home:true,list:true,profile:true};   // fenêtre glissante : 3 ans + l'année en cours
+  let tab='home', tabArmed=false; const dirty={home:true,list:true,profile:true};
+  let installEvt=null, installedNow=false;   // installation : événement beforeinstallprompt gardé pour la bannière ET la ligne Profil   // fenêtre glissante : 3 ans + l'année en cours
   const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* 1er lancement : squelettes tant que le catalogue live n'est pas là (jamais plus de SKEL_MAX, puis sélection curée) */
+  let booting=false, skelT=0; const SKEL_MAX=8000;
 
   /* ---- overlays : pile (le dernier ouvert est au-dessus), animations, bouton retour Android ----
      Une seule entrée d'historique tant qu'au moins une fenêtre est ouverte : « retour » ferme celle du dessus. */
@@ -971,7 +1072,19 @@
   const isOpen = id => ovStack.includes(id);
   const topOv = () => ovStack[ovStack.length-1]||null;
   const syncBody = () => document.body.classList.toggle('noscroll', ovStack.length>0);
-  function arm(){ if(armed) return; try{ history.pushState({orqOv:1},''); armed=true; }catch(e){} }
+  /* Après un rechargement, le navigateur garde nos anciennes entrées d'historique ({orqTab}/{orqOv}) alors que l'app repart
+     de l'Accueil sans fenêtre : on « rembobine » jusqu'à l'entrée de base, sinon « retour » tomberait dans le vide. */
+  const isOrqSt = s => !!(s && (s.orqOv || s.orqTab));
+  /* Le défilement est géré par l'app (tabScroll, page figée sous les fenêtres) : sans ça, le navigateur remettait
+     l'Accueil tout en haut au history.back() qui suit le retour sur l'onglet. */
+  try{ history.scrollRestoration='manual'; }catch(e){}
+  let rewinding = isOrqSt(history.state), rewindSteps = 0, rewindT = 0;
+  function histResync(){   // remet l'historique en accord avec l'écran (onglet puis fenêtres)
+    if(tab!=='home' && !tabArmed){ try{ history.pushState({orqTab:1},''); tabArmed=true; }catch(e){} }
+    if(ovStack.length) arm();
+  }
+  function endRewind(){ if(!rewinding) return; rewinding=false; clearTimeout(rewindT); histResync(); }
+  function arm(){ if(armed || rewinding) return; try{ history.pushState({orqOv:1},''); armed=true; }catch(e){} }
   function openOv(id){
     const el=$(id);
     clearTimeout(ovTimers[id]); el.classList.remove('leaving');
@@ -997,7 +1110,11 @@
     if(id==='login' && !curProf) return false;   // pas de fermeture tant qu'aucun profil n'est choisi
     closeOv(id, viaHistory); return true;
   }
-  window.addEventListener('popstate',()=>{
+  window.addEventListener('popstate',e=>{
+    if(rewinding){   // rembobinage : on recule tant que l'entrée est à nous (3 pas max), puis on resynchronise
+      if(isOrqSt(e.state) && ++rewindSteps<4){ try{ history.back(); return; }catch(_){} }
+      endRewind(); return;
+    }
     if(ignorePop){ ignorePop=false; if(ovStack.length) arm(); return; }
     armed=false;
     if(!ovStack.length){   // plus de fenêtre : un onglet autre qu'Accueil revient à l'Accueil
@@ -1007,6 +1124,7 @@
     closeTop(true);
     if(ovStack.length) arm();
   });
+  if(rewinding){ try{ history.back(); rewindT=setTimeout(endRewind, 1500); }catch(e){ rewinding=false; } }   // filet : 1,5 s sans popstate
 
   /* ---- toast : retour discret, avec action « Annuler » éventuelle ---- */
   let toastT=null;
@@ -1076,7 +1194,7 @@
   const keyTitle = k => k.replace(/^(film|serie|\?)\|/,'');
   /* favoris (par profil) */
   let favs = new Set();
-  const isFav = m => favs.has(fk(m)) || favs.has(lk(m));
+  const isFav = m => favs.size>0 && (favs.has(fk(m)) || favs.has(lk(m)));
   const saveFavs = () => store(pkey('fav'),JSON.stringify([...favs]));
   function toggleFav(m){ if(isFav(m)){ favs.delete(fk(m)); favs.delete(lk(m)); } else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
   let sheetFavSync=null;   // posé par la fiche ouverte
@@ -1104,12 +1222,17 @@
 
   /* titres masqués (par profil) — exclus partout */
   let hidden = new Set();
-  const isHidden = m => hidden.has(fk(m)) || hidden.has(lk(m));
+  const isHidden = m => hidden.size>0 && (hidden.has(fk(m)) || hidden.has(lk(m)));   // liste vide : pas de clés à fabriquer
   const blocked = m => isHidden(m) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
   /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
   let confirmHidePref=true, hideNoteOnce=false;
   const hiddenToast = m => `👎 « ${esc(m.t)} » masqué` + (hideNoteOnce ? (hideNoteOnce=false, `<br><small>Plus de confirmation : réactivable dans Profil</small>`) : '');
   function setConfirmHide(on){ confirmHidePref=on; try{ localStorage.setItem(pkey('hideconfirm'), on?'1':'0'); }catch(e){} dirty.profile=true; }
+  /* vibrations (retour haptique, par profil) : seulement si l'appareil sait vibrer (écran tactile + API ; absente sur iPhone) */
+  const CAN_VIBRATE = (()=>{ try{ return typeof navigator.vibrate==='function' && !!(window.matchMedia && matchMedia('(any-pointer: coarse)').matches); }catch(e){ return false; } })();
+  let vibePref=true;
+  function buzz(ms){ if(!CAN_VIBRATE || !vibePref || document.hidden) return; try{ navigator.vibrate(ms); }catch(e){} }   // 10-20 ms : discret
+  function setVibe(on){ vibePref=on; store(pkey('vibe'), on?'1':'0'); dirty.profile=true; if(on) buzz(15); }   // petit essai quand on réactive
   async function confirmHide(m){
     if(!confirmHidePref) return true;
     const ok=await ask({title:`Ne plus voir « ${esc(m.t)} » ?`,
@@ -1203,15 +1326,21 @@
   const SORT_OPTS=[["pop","🔥 Populaires"],["rating","★ Mieux notés"],["year","🆕 Plus récents"],["title","A → Z"]];
   const TYPEMAP={film:"🎬 Films", serie:"📺 Séries"};
   /* périodes : les années une par une si le catalogue en couvre peu (live), sinon des tranches (sélection curée) */
+  let poMemo={data:null, cl:-1, out:null};   // recalculé seulement quand le catalogue change (appelé souvent)
   function periodOptions(){
+    if(poMemo.data===DATA && poMemo.cl===liveClassics.length) return poMemo.out;
+    const out=computePeriodOptions(); poMemo={data:DATA, cl:liveClassics.length, out}; return out;
+  }
+  function computePeriodOptions(){
     const ys=[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a);
     if(ys.length<=6) return ys.map(y=>[`${y}-${y}`,String(y)]);
     const out=[], add=(a,b,l)=>{ if(ys.some(y=>y>=a&&y<=b)) out.push([`${a}-${b}`,l]); };
     add(CUR_Y-2,CUR_Y,`${CUR_Y-2} et après`); add(2020,CUR_Y-3,`2020 – ${CUR_Y-3}`);
-    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(0,1999,"Avant 2000");
+    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(1990,1999,"Années 90"); add(1980,1989,"Années 80"); add(0,1979,"Avant 1980");
+    if(liveClassics.length && ys.some(y=>y>=CLASS_FROM && y<=CLASS_TO)) out.push([CLASS_PERIOD,"🎞️ Classiques"]);   // tout le 2e niveau d'un coup
     return out;
   }
-  const periodLabel = p => (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
+  const periodLabel = p => p===CLASS_PERIOD ? "🎞️ Classiques" : (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
   const inPeriod = (y,p) => { if(!p) return true; const [a,b]=p.split('-').map(Number); return y>=a && y<=b; };
   /* ---- fusion : un même titre dispo sur plusieurs plateformes = une seule fiche ---- */
   const PORDER = {netflix:0, prime:1, disney:2};
@@ -1289,19 +1418,46 @@
     if(tmdbIds[m.t]===undefined) await searchTmdb(m);
     return tmdbIds[m.t]!=null ? tmdbIds[m.t] : null;
   }
-  function setPoster(el,url){
+  /* tailles d'affiche TMDB choisies selon la place occupée (largeur CSS × densité d'écran) ; l'URL enregistrée reste en w342 */
+  const TSZ=[92,154,185,342,500,780], TMDB_IMG=/^https:\/\/image\.tmdb\.org\/t\/p\//;
+  const tmdbSz=(url,w)=>url.replace(/\/t\/p\/(?:w\d+|original)\//,`/t/p/w${w}/`);
+  const pickW=(px,cap)=>Math.min(cap, TSZ.find(s=>s>=px*0.9)||780);   // 10 % de tolérance
+  let vwNow=innerWidth, vhNow=innerHeight; addEventListener('resize',()=>{ vwNow=innerWidth; vhNow=innerHeight; },{passive:true});   // taille gardée en mémoire : la relire forcerait une mise en page
+  const liteNet=()=>{ const c=navigator.connection; return !!(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||''))); };   // économie de données ou réseau lent
+  const wifiNet=()=>{ const c=navigator.connection; return !!(c&&!c.saveData&&/^(wifi|ethernet)$/.test(c.type||'')); };   // Wi-Fi confirmé (inconnu = non : Safari iOS, Firefox, 4G)
+  const bigCap=dprMin=>liteNet()?342:(devicePixelRatio>=dprMin&&wifiNet())?780:500;   // w780 seulement en Wi-Fi sur écran dense, sinon w500
+  function posterSpec(el,w){   // [largeur CSS rendue (affiche 2:3 en object-fit:cover), taille max] ; null = URL d'origine. w : largeur déjà mesurée
+    const vw=vwNow, c=el.classList;
+    if(c.contains('mini')) return [56,185];
+    if(c.contains('rposter')) return [el.closest('.wide')?150:124,342];
+    if(c.contains('tile')){ const n=vw>=1180?6:vw>=900?5:vw>=620?4:3, g=n>3?14:11; return [(Math.min(vw,1240)-32-g*(n-1))/n,342]; }   // calqué sur .results.grid
+    if(c.contains('hcard')) return [Math.min(vw*.58,280), bigCap(2.5)];
+    if(c.contains('swcard')||c.contains('rhead'))   // grande carte : largeur passée par l'appelant (mesurée une fois), sinon lue ici
+      return [w||Math.max(el.clientWidth, el.clientHeight/1.5)||360, bigCap(2)];
+    return null;   // fiche : affiche d'attente sous l'image de fond (souvent déjà en cache)
+  }
+  function setPoster(el,url,o){   // o : {w: largeur déjà mesurée, prio: 'high' | 'low'}
     if(!url || el.classList.contains('haspim') || el.querySelector(':scope>.pimg')) return;
-    const img=new Image(); img.className='pimg'; img.alt=''; img.decoding='async';
-    img.onload=()=>{ el.classList.add('haspim'); if(el.classList.contains('hcard')) updateGlow(); };
-    img.onerror=()=>{ img.remove(); el.classList.add('noposter'); };
+    const img=new Image(); img.className='pimg'; img.alt=''; img.decoding='async'; o=o||{};
+    const c=el.classList, heroTop=c.contains('hcard') && +el.dataset.i===heroIdx;
+    c.add('ld');   // reflet animé seulement pendant ce chargement
+    if(heroTop) img.fetchPriority='high';   // 1re affiche visible du carrousel
+    else if(o.prio) img.fetchPriority=o.prio;   // Swipe : carte du dessus d'abord
+    else if(!c.contains('swcard') && !c.contains('rhead') && !c.contains('dhero')) img.loading='lazy';
+    const sp=TMDB_IMG.test(url) && posterSpec(el,o.w);
+    if(sp){ const [w,cap]=sp, set=[];   // 1x / 2x / 3x : le navigateur prend celle de l'écran
+      [1,2,3].forEach(x=>{ const u=tmdbSz(url,pickW(w*x,cap)); if(!set.some(z=>z[0]===u)) set.push([u,x]); });
+      img.srcset=set.map(([u,x])=>`${u} ${x}x`).join(', '); url=set[0][0]; }
+    img.onload=()=>{ el.classList.add('haspim'); if(c.contains('hcard')) updateGlow(); };
+    img.onerror=()=>{ img.remove(); el.classList.add('noposter'); if(c.contains('hcard')) updateGlow(); };
     img.src=url; el.insertBefore(img, el.firstChild);
   }
   const posterOf = m => m.poster || posters[m.t] || "";   // l'affiche propre au titre (catalogue live) avant le cache par nom
-  function loadHeadPoster(el,m){
+  function loadHeadPoster(el,m,o){
     if(!el||!m) return;
     const own=posterOf(m);
-    if(own) setPoster(el,own);
-    else if(tmdbKey) ensurePoster(m).then(u=>{ if(u) setPoster(el,u); else el.classList.add('noposter'); });
+    if(own) setPoster(el,own,o);
+    else if(tmdbKey){ el.classList.add('ld'); ensurePoster(m).then(u=>{ if(u) setPoster(el,u,o); else el.classList.add('noposter'); }); }
     else el.classList.add('noposter');
   }
   const ios={};   // un observateur par zone : redessiner une zone ne coupe pas le chargement des autres
@@ -1323,8 +1479,12 @@
     root.querySelectorAll('[data-poster]:not([data-obs])').forEach(el=>{ el.dataset.obs="1"; io.observe(el); });
   }
   const moreIO=new IntersectionObserver(ents=>{ if(ents.some(e=>e.isIntersecting)) showMore(); },{rootMargin:"1200px"});
-  function setupPosters(append){
-    const ms=$('moreSent'); moreIO.disconnect(); if(ms) moreIO.observe(ms);
+  /* pendant la frappe : la suite n'arrive que si on s'approche du bas, ou une fois la frappe finie (pas de gros rendu entre deux lettres) */
+  const nearIO=new IntersectionObserver(ents=>{ if(ents.some(e=>e.isIntersecting)) showMore(); },{rootMargin:"0px 0px 400px 0px"});
+  let moreT=0;
+  function setupPosters(append, later){
+    const ms=$('moreSent'); moreIO.disconnect(); nearIO.disconnect(); clearTimeout(moreT);
+    if(ms){ if(later){ nearIO.observe(ms); moreT=setTimeout(()=>{ if(ms.isConnected) moreIO.observe(ms); },350); } else moreIO.observe(ms); }
     observePosters('discover', resultsEl, append);
   }
 
@@ -1353,14 +1513,27 @@
     if(skip!=='rating' && f.minRating && (!m.rating || m.rating < f.minRating)) return false;
     return true;
   }
-  /* titres avant filtres du panneau : masqués, plateformes, recherche, « Ma liste » */
+  /* index de recherche : titres et genres déjà normalisés (même norm() que la requête), alignés sur DATA.
+     Reconstruit seul quand DATA est réaffecté (live, classiques, hors ligne). Si un jour DATA ou m.t/m.genre
+     sont modifiés sur place, remettre sIdx.data à null. */
+  let sIdx={data:null, t:[], g:[]};
+  function searchIdx(){
+    if(sIdx.data!==DATA){
+      const gc=new Map();   // quelques centaines de combinaisons de genres seulement
+      sIdx={data:DATA, t:DATA.map(m=>norm(m.t)), g:DATA.map(m=>{ let v=gc.get(m.genre); if(v===undefined) gc.set(m.genre, v=norm(m.genre)); return v; })};
+    }
+    return sIdx;
+  }
+  /* préparé dès que la barre de recherche prend le focus, quand le navigateur est libre */
+  const warmSearch=()=>{ if(sIdx.data!==DATA) (window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>searchIdx(),{timeout:300}); };
+  /* titres avant filtres du panneau : recherche (test le moins cher, en premier), masqués, plateformes, « Ma liste » */
   function basePool(){
-    const q=norm(state.q.trim());
-    return DATA.filter(m=>{
+    const q=norm(state.q.trim()), IX=q?searchIdx():null;
+    return DATA.filter((m,i)=>{
+      if(IX && !(IX.t[i].includes(q)||IX.g[i].includes(q))) return false;
       if(blocked(m)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
       if(state.favOnly && !isFav(m)) return false;
-      if(q && !(norm(m.t).includes(q)||norm(m.genre).includes(q))) return false;
       return true;
     });
   }
@@ -1379,7 +1552,8 @@
     const cnt=(skip,fn)=>{ const c={}; pool.forEach(m=>{ if(matchF(m,f,skip)) fn(m,c); }); return c; };
     const tc=cnt('type',(m,c)=>{ c[m.type]=(c[m.type]||0)+1; c.all=(c.all||0)+1; });
     const cc=cnt('cats',(m,c)=>catsOf(m).forEach(k=>c[k]=(c[k]||0)+1));
-    const pc=cnt('period',(m,c)=>periodOptions().forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
+    const periodsAll=periodOptions();
+    const pc=cnt('period',(m,c)=>periodsAll.forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
     const lc=cnt('lang',(m,c)=>{ if(m.lang) c[m.lang]=(c[m.lang]||0)+1; });
     const chip=(k,v,label,on,n)=>`<button type="button" class="chip fchip" data-f="${k}" data-v="${esc(String(v))}" aria-pressed="${on}" ${!on&&n===0?'disabled':''}>${label}${n!=null?` <span class="n">${n}</span>`:''}</button>`;
     const sec=(title,hint,body,clearKey)=>`<section class="fsec"><div class="fhead"><span class="lbl">${title}</span>${hint?`<span class="hint">${hint}</span>`:''}${clearKey?`<button type="button" class="fclear" data-f="${clearKey}" data-v="clear">Effacer</button>`:''}</div><div class="chips wrapchips">${body}</div></section>`;
@@ -1448,6 +1622,9 @@
 
   const filtersActive = () => state.q || activeCount(state) || state.favOnly;
   /* render() : la grille de Découvrir, puis la vue affichée ; les autres vues seront redessinées à leur ouverture */
+  let discoverPending=false;   // grille de Découvrir à redessiner (différée au lancement)
+  const idle = f => window.requestIdleCallback ? requestIdleCallback(f,{timeout:1500}) : setTimeout(f,200);   // Safari : pas de requestIdleCallback
+  function ensureDiscover(){ if(discoverPending) renderDiscover(); }
   function render(){
     renderDiscover();
     dirty.home=dirty.list=dirty.profile=true;
@@ -1455,10 +1632,17 @@
   }
   let lastSig="";
   function renderDiscover(){
+    discoverPending=false;
     const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly]);
     const keep = sig===lastSig, prevShown=shownN, y=window.scrollY; lastSig=sig;
-    computeFiltered();
     resultsEl.className = "results "+state.view;
+    if(booting){   // catalogue en route : emplacements gris, sans filtrer la sélection curée
+      lastSig=""; moreIO.disconnect(); nearIO.disconnect(); clearTimeout(moreT); resultsEl.setAttribute('aria-busy','true');
+      countEl.textContent='Chargement du catalogue…'; renderActive();
+      resultsEl.innerHTML = state.view==="grid" ? SK_TILES : SK_CARDS; return;
+    }
+    resultsEl.removeAttribute('aria-busy');
+    computeFiltered();
     const clearBtn = "";
     const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";   // ouvre la liste des masqués
     countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${hideBtn}`;
@@ -1469,13 +1653,27 @@
                                              : ["🎬","Aucun titre ne correspond."];
       resultsEl.innerHTML=`<div class="empty"><span class="big">${msg[0]}</span>${msg[1]}${fa?'<br><button type="button" id="emptyReset">Réinitialiser les filtres</button>':''}</div>`; return;
     }
-    shownN = Math.min(keep ? Math.max(PAGE,prevShown) : PAGE, filtered.length);
+    /* pendant une recherche : un 1er lot court (≈ 2 écrans) pour répondre vite, la suite arrive juste après (showMore) */
+    const first = !keep && !!state.q.trim();
+    shownN = Math.min(keep ? Math.max(PAGE,prevShown) : (first ? SEARCH_FIRST : PAGE), filtered.length);
     resultsEl.innerHTML = filtered.slice(0,shownN).map(itemHTML).join("") + moreHTML();
-    setupPosters();
+    setupPosters(false, first);
     if(keep && tab==='discover' && !ovStack.some(id=>id!=='sheet'&&id!=='dlg')) window.scrollTo(0,y);   // même filtres : on reste au même endroit
   }
+  /* squelettes (HTML fixe, masqué aux lecteurs d'écran : le conteneur porte aria-busy) */
+  const skN=(n,h)=>Array(n).fill(h).join("");
+  const SK_TILES=skN(12,'<span class="sk sktile" aria-hidden="true"></span>'), SK_CARDS=skN(6,'<span class="sk skcardl" aria-hidden="true"></span>');
+  const skRail=wide=>`<div class="skrail${wide?' wide':''}" aria-hidden="true"><span class="sk skhd"></span><div class="skscroll">${skN(6,'<div class="skrc"><span class="sk skposter"></span><span class="sk skl"></span><span class="sk skl"></span></div>')}</div></div>`;
+  const SK_HERO=`<div class="skhero" aria-hidden="true"><div class="skrow"><span class="sk skcard"></span><span class="sk skcard on"></span><span class="sk skcard"></span></div>
+    <div class="skinfo"><span class="sk" style="width:96px;height:12px;margin-top:3px"></span><span class="sk" style="width:min(62%,240px);height:22px;margin:7px 0 13px"></span>
+      <div class="skchips"><span class="sk" style="width:62px"></span><span class="sk" style="width:52px"></span><span class="sk" style="width:74px"></span></div></div>
+    <div class="skdots">${skN(5,'<i></i>')}</div></div>`;
+  const SK_RAILS=skRail(false)+skRail(true)+skRail(false);
+  function bootOver(){ booting=false; clearTimeout(skelT);   // fin du chargement : boutons de l'Accueil réactivés tout de suite (même si l'Accueil n'est pas affiché)
+    const sb=document.getElementById('swipeBtn'); if(sb) sb.disabled=false; const vh=document.getElementById('vHome'); if(vh) vh.removeAttribute('aria-busy'); }
+  function endBoot(rerender){ if(!booting) return; bootOver(); if(rerender) render(); }
   /* rendu par paquets : on n'injecte que ce qui est proche de l'écran (catalogue live = plusieurs milliers de titres) */
-  const PAGE=90; let shownN=0;
+  const PAGE=90, SEARCH_FIRST=24; let shownN=0;
   const itemHTML = m => state.view==="grid" ? tileHTML(m) : cardHTML(m);
   const moreHTML = () => shownN<filtered.length ? `<div class="moresent" id="moreSent" aria-hidden="true"></div>` : "";
   function showMore(){
@@ -1540,7 +1738,7 @@
     if(e.target.closest('#emptyReset')){ resetFilters(); return; }
     const favBtn = e.target.closest('[data-fav]');
     if(favBtn){ e.stopPropagation(); const m=byUid.get((favBtn.closest('[data-uid]')||{}).dataset.uid)||byKey(favBtn.dataset.fav); if(!m) return;
-      toggleFav(m); const on=isFav(m);
+      toggleFav(m); const on=isFav(m); buzz(on?15:10);
       toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`);
       if(state.favOnly && !on) render(); return; }
     const item = e.target.closest('[data-uid]');
@@ -1552,9 +1750,12 @@
   const byTitle = t => DATA.find(m=>m.t===t);
 
   function syncQClear(){ $('qClear').hidden=!$('q').value; }
-  const searchNow=debounce(()=>{ state.q=$('q').value; render(); scrollToResults(); },140);
+  /* recherche : rien à refaire si le texte n'a pas changé (ex. Entrée puis fin du délai) */
+  function runSearch(){ if(state.q===$('q').value) return; state.q=$('q').value; render(); scrollToResults(); }
+  const searchNow=debounce(runSearch,100);
   $('q').addEventListener('input',()=>{ syncQClear(); searchNow(); });
-  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter') $('q').blur(); });   // ferme le clavier mobile
+  $('q').addEventListener('focus',warmSearch);
+  $('q').addEventListener('keydown',e=>{ if(e.key==='Enter'){ runSearch(); $('q').blur(); } });   // tout de suite + ferme le clavier mobile
   $('qClear').addEventListener('click',()=>{ $('q').value=''; state.q=''; syncQClear(); render(); $('q').focus(); });
   new IntersectionObserver(([en])=>$('stickybar').classList.toggle('stuck', !en.isIntersecting)).observe($('stuckSentinel'));
 
@@ -1583,7 +1784,7 @@
     if(applyFilterClick(e,state)) filtersChanged();
   });
   function openFilters(){
-    ui.moreLang=false;
+    ensureDiscover(); ui.moreLang=false;
     $('filtersBox').innerHTML=''; renderFilters(); openOv('filters');
   }
   $('openFilters').addEventListener('click',openFilters);
@@ -1608,7 +1809,7 @@
     document.body.classList.toggle('tmdb', !!tmdbKey);
     if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); omdbPauseUntil=0; }
     if(tmdbKey!==old){   // clé changée -> on recharge, et on dit si la clé marche
-      try{ localStorage.removeItem(LIVEKEY); }catch(e){} detailCache={}; saveDetail();
+      cacheDel(LIVEKEY); cacheDel(CLASSKEY); liveClassics=[]; detailCache={}; saveDetail();
       const ok=await goLive(true);
       toast(ok ? "✅ Clé TMDB enregistrée, catalogue rechargé" : "⚠️ TMDB refuse cette clé (ou est injoignable). Vérifie-la dans ⚙️.");
     }
@@ -1632,6 +1833,33 @@
   /* ---- bande-annonce (recherche YouTube FR, sans clé) ---- */
   const ytUrl = m => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${m.t} ${m.year||''} bande annonce VF`)}`;
   const ggUrl = (m,director) => `https://www.google.com/search?q=${encodeURIComponent([m.t, m.type==="film"?"film":"série", director||"", m.year||""].filter(Boolean).join(" "))}`;
+
+  /* ---- partager un titre : feuille de partage du téléphone, sinon lien copié ---- */
+  const shareUrl = m => m.id!=null ? `https://www.themoviedb.org/${m.type==='film'?'movie':'tv'}/${m.id}?language=fr-FR` : ggUrl(m);
+  const shareText = m => { const pl=(m.plats||[]).map(p=>PLAT[p]).filter(Boolean);
+    return `🎬 ${m.t}${m.year?` (${m.year})`:''} · ${typeLabel(m)}${pl.length?' sur '+pl.join(', '):''}${m.rating>0?' · ★ '+m.rating.toFixed(1):''}`; };
+  function copyText(txt){   // presse-papiers moderne, sinon ancienne méthode (contexte non sécurisé)
+    if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).catch(()=>legacyCopy(txt));
+    return legacyCopy(txt);
+  }
+  function legacyCopy(txt){
+    return new Promise((res,rej)=>{ const ta=document.createElement('textarea'); ta.value=txt; ta.setAttribute('readonly','');
+      ta.style.cssText='position:fixed;top:0;left:0;opacity:0;pointer-events:none;'; document.body.appendChild(ta); ta.select();
+      let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); ok?res():rej(new Error('copy')); });
+  }
+  let sharing=false;   // évite d'empiler deux feuilles de partage (double appui)
+  async function shareTitle(m){
+    if(sharing) return; sharing=true;
+    const text=shareText(m), url=shareUrl(m);
+    try{
+      if(navigator.share){
+        try{ await navigator.share({title:m.t, text, url}); return; }
+        catch(e){ if(e && e.name==='AbortError') return; }   // annulé par l'utilisateur : rien à dire ; autre échec → on copie
+      }
+      try{ await copyText(text+' '+url); toast("🔗 Lien copié"); }
+      catch(e){ toast("Impossible de partager ce titre"); }
+    } finally { sharing=false; }
+  }
   const trailerBtn = m => `<a class="watchbtn yt" href="${ytUrl(m)}" target="_blank" rel="noopener">🎬 Bande-annonce (YouTube)</a>`;
   const fmtRuntime = min => { if(!min) return ''; const h=Math.floor(min/60), r=min%60; return h ? `${h}h${r?String(r).padStart(2,'0'):''}` : `${r}min`; };
 
@@ -1742,6 +1970,7 @@
         <span class="wm">${initials(m.t)}</span>
         <div class="dtop">
           <button type="button" id="sClose" aria-label="Retour">‹</button>
+          <button type="button" id="sShare" class="dshare" aria-label="Partager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 10H6.5A2.5 2.5 0 0 0 4 12.5v6A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-6a2.5 2.5 0 0 0-2.5-2.5H16"/></svg></button>
           <button type="button" id="sFavTop" class="${isFav(m)?'on':''}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
         </div>
         <a class="dplay" href="${ytUrl(m)}" target="_blank" rel="noopener" aria-label="Voir la bande-annonce">▶</a>
@@ -1773,7 +2002,7 @@
     const hero=$('sHero');
     loadHeadPoster(hero, m);
     const setBackdrop = path => { if(!path || hero.querySelector('.bimg')) return;   // image de fond (paysage) par-dessus l'affiche
-      const im=new Image(); im.className='bimg'; im.alt=''; im.onload=()=>im.classList.add('on'); im.onerror=()=>im.remove();
+      const im=new Image(); im.className='bimg'; im.alt=''; im.decoding='async'; im.onload=()=>im.classList.add('on'); im.onerror=()=>im.remove();
       im.src=IMG('w780',path); hero.insertBefore(im, hero.querySelector('.dtop')); };
     if(m.bd) setBackdrop(m.bd);
     if(tmdbKey) fetchDetail(m).then(d=>{
@@ -1793,7 +2022,7 @@
         more.onclick=()=>{ const open=syn.classList.toggle('open'); more.textContent=open?'Réduire':'Lire la suite'; }; } });
       // distribution avec photos
       if(d.people && d.people.length){
-        $('sCast').innerHTML=d.people.map(p=>`<div class="dperson"><div class="ph">${p.ph?`<img src="${IMG('w185',p.ph)}" alt="" loading="lazy" onerror="this.remove()">`:esc(initials(p.n||'?'))}</div><b>${esc(p.n)}</b>${p.r?`<small>${esc(p.r)}</small>`:''}</div>`).join("");
+        $('sCast').innerHTML=d.people.map(p=>`<div class="dperson"><div class="ph">${p.ph?`<img src="${IMG('w185',p.ph)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:esc(initials(p.n||'?'))}</div><b>${esc(p.n)}</b>${p.r?`<small>${esc(p.r)}</small>`:''}</div>`).join("");
         $('sCastSec').hidden=false;
       }
       if(d.director){ $('sCrew').innerHTML=`${m.type==="film"?"Réalisation":"Création"} : <b>${esc(d.director)}</b>`; $('sCastSec').hidden=false; }
@@ -1805,14 +2034,14 @@
       });
     });
     hero.onclick=e=>{ if(e.target.closest('button,a')) return; const u=posterOf(m); if(!u) return;
-      $('zoomImg').src=u.replace('/w342','/w780'); openOv('zoom'); };   // affiche en grand
+      $('zoomImg').src=TMDB_IMG.test(u)?tmdbSz(u,780):u; openOv('zoom'); };   // affiche en grand
     const syncFav=()=>{ const on=isFav(m);
       $('sFav').innerHTML=favLbl(); $('sFav').classList.toggle('on',on);
       const t=$('sFavTop'); t.textContent=on?'♥':'♡'; t.classList.toggle('on',on); t.setAttribute('aria-pressed',on);
       if(tab==='list') renderList();
       return on; };
     sheetFavSync = k => { if(k===fk(m) && box.dataset.cur===uidOf(m)) syncFav(); };
-    $('sFav').onclick=$('sFavTop').onclick=()=>{ toggleFav(m); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); };
+    $('sFav').onclick=$('sFavTop').onclick=()=>{ toggleFav(m); buzz(isFav(m)?15:10); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); };
     if(fromSwipe){ $('sdNope').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('nope'),60); };
                    $('sdLike').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('like'),60); }; }
     if($('sAgain')) $('sAgain').onclick=()=>{const base=tab==='discover'&&filtered.length?filtered:homePool(); const pool=base.filter(x=>x!==m); if(pool.length) openSheet(pool[Math.floor(Math.random()*pool.length)]);};
@@ -1822,9 +2051,10 @@
       if(wasFav) toggleFav(m);
       closeOv('sheet');
       if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
-      addHidden(m); render();
+      addHidden(m); buzz(12); render();
       toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav && !isFav(m)) toggleFav(m); render(); });
     };
+    $('sShare').onclick=()=>shareTitle(m);
     $('sClose').onclick=()=>closeOv('sheet');
     openOv('sheet');
   }
@@ -1986,6 +2216,7 @@
     }).catch(()=>{});
   }
 
+  let swCardW=['',0];
   function renderDeck(){
     const remaining = sw.deck.length - sw.idx;
     if(remaining<=0){ renderEnd(); return; }
@@ -2014,9 +2245,12 @@
       if(Date.now()-wheelT>400) wheelAcc=0; wheelT=Date.now(); wheelAcc+=e.deltaY;
       if(wheelAcc>60){ wheelAcc=0; openSheet(sw.deck[sw.idx]); }
     },{passive:false});
-    $('deck').querySelectorAll('.swslot').forEach(slot=>{
+    const slots=[...$('deck').querySelectorAll('.swslot')].reverse();   // carte du dessus (dernière du paquet) en premier
+    const key=vwNow+'x'+vhNow;   // une seule mesure, avant d'insérer la moindre image (gardée tant que la fenêtre ne change pas)
+    if(swCardW[0]!==key){ const c0=slots[0]&&slots[0].querySelector('.swcard'), w=c0?Math.max(c0.clientWidth, c0.clientHeight/1.5):0; swCardW=w?[key,w]:['',0]; }   // 0 = fenêtre encore masquée : pas gardé
+    slots.forEach((slot,i)=>{
       const m=sw.deck[+slot.dataset.k];
-      loadHeadPoster(slot.querySelector('.swcard'), m);
+      loadHeadPoster(slot.querySelector('.swcard'), m, {w:swCardW[1]||360, prio:i?'low':'high'});
       loadCardRT(slot.querySelector('.swcard'), m);
     });
     attachDrag();
@@ -2069,6 +2303,7 @@
   let flyT=null;
   function fly(action, extra){
     if(!topCard)return;
+    buzz(action==='like'?15:12);                 // seul point de vibration du Swipe (boutons, geste, flèches, fiche)
     const dir = action==='like'?1:-1;
     topCard.style.transition='transform .32s ease-out, opacity .32s';
     topCard.style.transform=`translate(${dir*(window.innerWidth+200)}px,${dy}px) rotate(${dir*22}deg)`;
@@ -2122,13 +2357,15 @@
     };
   }
   /* première ouverture : on reprend les filtres de la page principale ; ensuite le Swipe garde les siens */
-  $('swipeBtn').addEventListener('click',()=>{
+  function openSwipeMode(){
+    if(booting) return;   // 1er lancement : catalogue pas encore là
     if(!sw.seeded){
       Object.assign(sw,{plats:[...platSel], type:state.type, cats:state.cats.slice(), period:state.period,
                         lang:state.lang.slice(), minRating:state.minRating, seeded:true});
     } else if(!sw.plats.length) sw.plats=[...platSel];
     ui.moreLang=false; renderSetup(); openOv('swipe');
-  });
+  }
+  $('swipeBtn').addEventListener('click',openSwipeMode);
 
   /* ====================== CATALOGUE LIVE TMDB (région FR) ====================== */
   const PROV = { netflix:"8", prime:"9|119", disney:"337" };   // id fournisseur FR (| = OU ; Prime a 2 ids)
@@ -2137,7 +2374,41 @@
   const LIVEKEY = "orq_live_v8";   // v8 : fenêtre glissante (le cache note son année de départ)
   const LIVE_TTL = 7*24*3600*1000; // au-delà d'une semaine, le catalogue se recharge tout seul en arrière-plan
   try{ localStorage.removeItem("orq_live_v7"); }catch(e){}   // libère l'ancien cache 2023-2026
+  /* 2e niveau : les CLASSIQUES (1980 → l'année avant la fenêtre récente), seulement les titres les plus votés.
+     Chargés en arrière-plan après le récent, rafraîchis une fois par mois. */
+  const CLASSKEY = "orq_classics_v1", CLASS_FROM = 1980, CLASS_TO = FROM_Y-1;
+  const CLASS_PAGES = 15, CLASS_MINVOTES = 200, CLASS_TTL = 30*24*3600*1000;   // top 300 par plateforme et par type
+  const CLASS_PERIOD = `${CLASS_FROM}-${CLASS_TO}`;
   let liveTs = 0, liveBusy = false, isLive = false;
+  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false;
+
+  /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
+     Repli sur localStorage si IndexedDB est indisponible ; l'ancien cache localStorage est migré puis effacé. */
+  const idb=(()=>{ let dbp=null;
+    const own=()=>new Promise((ok,ko)=>{ try{ const r=indexedDB.open('bingebuddy',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } });
+    const boot=window.BB_BOOT&&BB_BOOT.p;   // connexion déjà ouverte par le <head> ; sinon on ouvre la nôtre
+    const conn=()=>dbp||(dbp=(boot ? boot.then(b=>b&&b.db||own(), own) : own()));
+    /* IndexedDB muet (bug connu de Safari iOS : aucun événement) : chaque accès abandonne au bout de 3 s
+       (get -> undefined, set -> false : repli localStorage) ; si la base répond plus tard, les accès suivants la reprennent */
+    const open=()=>Promise.race([conn(), new Promise((_,ko)=>setTimeout(()=>ko(new Error('IndexedDB muet')),3000))]);
+    const tx=(mode,fn)=>open().then(db=>new Promise((ok,ko)=>{ const t=db.transaction('kv',mode), req=fn(t.objectStore('kv'));
+      t.oncomplete=()=>ok(req&&req.result); t.onerror=t.onabort=()=>ko(t.error); }));
+    return { get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),
+             set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true).catch(()=>false),
+             del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{}) };
+  })();
+  async function cacheGet(k, v){   // v : valeur déjà lue (lecture du démarrage), sinon lue ici
+    if(v===undefined) v=await idb.get(k);
+    if(v===undefined){ try{ const s=localStorage.getItem(k); if(s){ v=JSON.parse(s);
+      idb.set(k,v).then(ok=>{ if(ok) try{ localStorage.removeItem(k); }catch(e){} }); } }catch(e){} }   // migration depuis localStorage
+    return v;
+  }
+  async function cacheSet(k,v){
+    if(await idb.set(k,v)){ try{ localStorage.removeItem(k); }catch(e){} return true; }
+    try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; }
+  }
+  const cacheDel = k => { idb.del(k); try{ localStorage.removeItem(k); }catch(e){} };
   function ago(ts){
     if(!ts) return "";
     const s=Math.floor((Date.now()-ts)/1000);
@@ -2171,12 +2442,16 @@
     const [mv,tv] = await Promise.all([tmdbQ('/genre/movie/list?language=fr-FR'), tmdbQ('/genre/tv/list?language=fr-FR')]);
     const map={}; [...(mv.genres||[]),...(tv.genres||[])].forEach(g=>map[g.id]=g.name); return map;
   }
-  async function fetchKind(prov, kind){ // kind: 'movie' | 'tv' — pagination auto sur la fenêtre glissante
+  /* deux jeux : le récent complet (populaires d'abord) et les classiques (les plus votés, seuil de votes) */
+  const RECENT_OPTS = () => ({from:DATE_FROM, to:DATE_TO, sort:'popularity.desc', minVotes:0, pages:MAXPAGES});
+  const CLASSIC_OPTS = () => ({from:`${CLASS_FROM}-01-01`, to:`${CLASS_TO}-12-31`, sort:'vote_count.desc', minVotes:CLASS_MINVOTES, pages:CLASS_PAGES});
+  async function fetchKind(prov, kind, o, ctx, onP1){ // kind: 'movie' | 'tv' ; onP1(résultats de la page 1)
     const df = kind==='movie' ? 'primary_release_date' : 'first_air_date';
-    const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=popularity.desc&${df}.gte=${DATE_FROM}&${df}.lte=${DATE_TO}`;
-    const fail=()=>{ liveFailed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
+    const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=${o.sort}&${df}.gte=${o.from}&${df}.lte=${o.to}${o.minVotes?`&vote_count.gte=${o.minVotes}`:''}`;
+    const fail=()=>{ ctx.failed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
     const first = await tmdbQ(base+'&page=1').catch(fail);
-    const total = Math.min(first.total_pages||1, MAXPAGES);
+    if(onP1) onP1(first.results||[]);
+    const total = Math.min(first.total_pages||1, o.pages);
     const reqs=[];
     for(let p=2;p<=total;p++) reqs.push(tmdbQ(base+'&page='+p).catch(fail));
     const rest = await Promise.all(reqs);
@@ -2196,12 +2471,16 @@
       bd: r.backdrop_path||"",
       poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "" };
   }
-  let liveFailed=0;
-  async function fetchLiveCatalog(){
-    liveFailed=0;
-    const gmap = await fetchGenres();
+  let gmapCache=null;
+  async function fetchCatalog(o, onFirst){   // -> {items, failed} ; onFirst(titres des 1res pages), une fois les 6 reçues
+    const ctx={failed:0};
+    const gmap = gmapCache || (gmapCache = await fetchGenres().catch(e=>{ gmapCache=null; throw e; }));
+    const firsts=[]; let nFirst=0; const nJobs=Object.keys(PROV).length*2;
+    const p1 = (plat,kind) => onFirst ? arr=>{   // les plus populaires : de quoi remplir l'Accueil sans attendre la suite
+      const seen=new Set(); arr.forEach(r=>{ if(seen.has(r.id)) return; seen.add(r.id); const n=normalize(r,kind,plat,gmap); if(n) firsts.push(n); });
+      if(++nFirst===nJobs) onFirst(firsts); } : null;
     const jobs = Object.entries(PROV).map(([plat,id])=>(async()=>{
-      const [mv,tv] = await Promise.all([fetchKind(id,'movie'), fetchKind(id,'tv')]);
+      const [mv,tv] = await Promise.all([fetchKind(id,'movie',o,ctx,p1(plat,'movie')), fetchKind(id,'tv',o,ctx,p1(plat,'tv'))]);
       const acc=[];
       [['movie',mv],['tv',tv]].forEach(([kind,arr])=>{
         const seen=new Set();
@@ -2210,19 +2489,51 @@
       });
       return acc;
     })());
-    return (await Promise.all(jobs)).flat();
+    return {items:(await Promise.all(jobs)).flat(), failed:ctx.failed};
   }
-  function readCache(){
-    try{ const c=JSON.parse(localStorage.getItem(LIVEKEY));
+  const cleanItems = items => items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
+    .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
+  const checkLive = c => { try{
       if(c && Array.isArray(c.items) && c.from===FROM_Y){   // nouvelle année = nouvelle fenêtre -> on recharge
-        c.items=c.items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
-                       .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
-        if(c.items.length) return c;
-      }
-    }catch(e){}
-    return null;
+        c.items=cleanItems(c.items); if(c.items.length) return c; }
+    }catch(e){} return null; };
+  const checkClassics = c => { try{
+      if(c && Array.isArray(c.items) && c.from===CLASS_FROM && c.to===CLASS_TO && c.min===CLASS_MINVOTES){   // nouvelle année : la fenêtre change
+        c.items=cleanItems(c.items); if(c.items.length) return c; }
+    }catch(e){} return null; };
+  const readClassics = async () => { try{ return checkClassics(await cacheGet(CLASSKEY)); }catch(e){ return null; } };
+  /* lancement : récents + classiques lus ensemble, en reprenant la lecture partie du <head> (une seule fois).
+     IndexedDB muet plus de 3 s : on fait comme s'il n'y avait pas de cache (le réseau prend le relais). */
+  const bootOk = !!(window.BB_BOOT && BB_BOOT.K.live===LIVEKEY && BB_BOOT.K.classics===CLASSKEY);
+  const freeBoot = b => { if(b && typeof b==='object'){ delete b.live; delete b.classics; } };   // ne garder que la connexion (db) : pas de 2e copie du catalogue en mémoire
+  if(window.BB_BOOT && !bootOk) BB_BOOT.p.then(freeBoot);   // noms différents : lecture inutile
+  let bootPre = bootOk ? Promise.race([BB_BOOT.p.catch(()=>null), sleep(3000).then(()=>'lent')]) : null;
+  let bootLate = null;   // lecture du <head> encore en cours après 3 s : gardée pour s'en servir dès qu'elle arrive
+  const lsGet = k => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):undefined; }catch(e){ return undefined; } };
+  async function readPair(b){   // b : résultat de la lecture du <head> (ou null)
+    try{
+      const [l,c] = await Promise.all([cacheGet(LIVEKEY, b?b.live:undefined), cacheGet(CLASSKEY, b?b.classics:undefined)]);
+      return [checkLive(l), checkClassics(c)];
+    }catch(e){ return [null,null]; }
+    finally{ freeBoot(b); }
   }
-  function writeCache(items){ liveTs=Date.now(); try{localStorage.setItem(LIVEKEY,JSON.stringify({ts:liveTs,from:FROM_Y,items}));}catch(e){} }
+  async function readBoth(){
+    const pre = bootPre ? await bootPre : null; bootPre=null;
+    if(pre==='lent'){   // IndexedDB lent : copie localStorage s'il y en a une (IndexedDB déjà en échec), sinon la lecture tardive servira
+      const r=[checkLive(lsGet(LIVEKEY)), checkClassics(lsGet(CLASSKEY))];
+      if(r[0]) BB_BOOT.p.then(freeBoot); else bootLate = BB_BOOT.p.catch(()=>null);
+      return r;
+    }
+    return readPair(pre);
+  }
+  function lateCache(){   // lecture tardive d'IndexedDB (au plus 10 s de plus) ; [null,null] si rien
+    const p=bootLate; bootLate=null; if(!p) return Promise.resolve([null,null]);
+    return Promise.race([p, sleep(10000).then(()=>'lent')]).then(b=>{
+      if(b==='lent'){ p.then(freeBoot); return [null,null]; }
+      return readPair(b);
+    });
+  }
+  function writeCache(items){ liveTs=Date.now(); cacheSet(LIVEKEY,{ts:liveTs,from:FROM_Y,items}); }
   let statusTxt="", statusCls="";
   function setStatus(t,cls){ statusTxt=t; statusCls=cls||""; syncStatus(); }
   function syncStatus(){   // affiché dans l'onglet Profil (section Catalogue)
@@ -2230,14 +2541,41 @@
     const b=$('profRefresh'); if(b){ b.disabled=liveBusy; b.hidden=!tmdbKey; }
   }
   function liveStatus(){
-    return `${FROM_Y}-${CUR_Y} · ${DATA.length} titres · à jour ${ago(liveTs)}`;
+    const old=liveClassics.length ? DATA.filter(m=>m.year && m.year<FROM_Y).length : 0;
+    return `${FROM_Y}-${CUR_Y} · ${DATA.length-old} titres`
+      + (old?` + ${old} classiques (${CLASS_FROM}-${CLASS_TO})`:(classicsBusy?' · chargement des classiques…':''))
+      + ` · à jour ${ago(liveTs)}`
+      + (recentPartial ? ' · incomplet, nouvel essai au prochain lancement' : '');
   }
-  function applyLive(items){
-    DATA = mergeCatalog(items); isLive = true;
-    reindex(); upgradeLegacy(); updateFavChip(); buildGenres(); updateFilterBtn(); render();
+  /* catalogue affiché = récent + classiques, fusionnés (un titre présent dans les deux n'apparaît qu'une fois) */
+  /* homeFirst (lancement depuis le cache) : on dessine d'abord la vue affichée, Découvrir suit dès que le navigateur est libre */
+  function applyCatalog(homeFirst){
+    bootOver();
+    DATA = mergeCatalog([...liveRecent, ...liveClassics]); isLive = true;
+    reindex(); upgradeLegacy(); updateFavChip(); buildGenres(); updateFilterBtn();
+    if(homeFirst && tab!=='discover'){ dirty.home=dirty.list=dirty.profile=true; renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    else render();
     setStatus(liveStatus(),'live');
   }
+  function applyLive(items){ liveRecent=items; applyCatalog(); }
+  /* classiques : cache (affichage immédiat) puis téléchargement discret s'il manque ou a plus d'un mois */
+  async function loadClassics(force, cacheRead){   // cacheRead : cache déjà lu (lancement), on télécharge directement
+    if(!tmdbKey || classicsBusy || !liveRecent.length) return;
+    const c = force||cacheRead ? null : await readClassics();
+    if(c){ classicsTs=c.ts||0; liveClassics=c.items; applyCatalog(); if(Date.now()-classicsTs < CLASS_TTL) return; }
+    classicsBusy=true; if(!liveClassics.length) setStatus(liveStatus(),'busy');
+    try{
+      const {items, failed} = await fetchCatalog(CLASSIC_OPTS());
+      if(items.length && (!failed || !liveClassics.length)){   // incomplet : affiché si on n'a rien d'autre, mais pas gardé
+        if(!failed){ classicsTs=Date.now(); cacheSet(CLASSKEY,{ts:classicsTs,from:CLASS_FROM,to:CLASS_TO,min:CLASS_MINVOTES,items}); }
+        liveClassics=items;
+      }
+    }catch(e){}
+    finally{ classicsBusy=false; if(liveRecent.length) applyCatalog(); }
+  }
   function useCurated(msg){
+    bootOver();
+    liveRecent=[]; liveClassics=[];
     DATA=CURATED.slice(); isLive=false; reindex(); buildGenres(); updateFilterBtn(); render();
     setStatus(msg);
   }
@@ -2245,37 +2583,54 @@
   async function refreshLive(silent){
     if(!tmdbKey || liveBusy) return false;
     liveBusy=true; syncStatus();
-    setStatus(silent ? 'Mise à jour du catalogue…' : '⏳ Chargement du catalogue FR (Netflix · Prime · Disney+)…', 'busy');
+    const LOADING='⏳ Chargement du catalogue FR (Netflix · Prime · Disney+)…';
+    setStatus(silent ? 'Mise à jour du catalogue…' : LOADING, 'busy');
+    let provisional=false;   // 1er lancement : on affiche les 1res pages (les plus populaires) dès qu'elles arrivent, sans les garder en cache
+    const onFirst = !silent && booting ? items=>{ if(!booting || !items.length) return;
+      liveTs=Date.now(); liveRecent=items; provisional=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
     try{
-      const items = await fetchLiveCatalog();
+      const {items, failed} = await fetchCatalog(RECENT_OPTS(), onFirst);
       if(!items.length) throw new Error("catalogue vide");
-      if(liveFailed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
+      if(failed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
         if(silent && isLive) throw new Error("incomplet");   // on garde plutôt le catalogue complet déjà affiché
-        liveTs=Date.now(); applyLive(items); setStatus(liveStatus()+' · incomplet, nouvel essai au prochain lancement','busy');
+        liveTs=Date.now(); recentPartial=true; applyLive(items);
         return true;
       }
-      writeCache(items); applyLive(items);
+      recentPartial=false; writeCache(items); applyLive(items);
       return true;
     }catch(e){
-      if(silent && isLive) setStatus(liveStatus(),'live');
+      if(isLive && !provisional) setStatus(liveStatus(),'live');   // catalogue déjà affiché (rafraîchissement discret, ou cache arrivé pendant le téléchargement) : gardé
+      else if(provisional && isLive){ recentPartial=true; setStatus(liveStatus(),'live'); return true; }   // on garde l'affichage provisoire
       else useCurated(`⚠️ Catalogue live indisponible — sélection curée (${CURATED.length} titres).`);
       return false;
     }finally{ liveBusy=false; syncStatus(); }
   }
+  function showCached(c, cl, force){
+    liveTs=c.ts||0; liveRecent=c.items;
+    if(cl){ classicsTs=cl.ts||0; liveClassics=cl.items; }
+    applyCatalog(true);                                       // affichage immédiat depuis le cache (récents + classiques en une fois)…
+    if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
+    if(!cl || Date.now()-classicsTs >= CLASS_TTL) loadClassics(force, true);   // classiques absents ou de plus d'un mois
+  }
   async function goLive(force){
     if(!tmdbKey) return false;
-    const c = force ? null : readCache();
-    if(c){
-      liveTs=c.ts||0; applyLive(c.items);                       // affichage immédiat depuis le cache…
-      if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
-      return true;
+    const [c, cl] = force ? [null,null] : await readBoth();
+    if(c){ showCached(c, cl, force); return true; }
+    const late = !force && bootLate ? lateCache() : null;   // IndexedDB lent (> 3 s) : son cache reste utilisable
+    if(late){
+      if(navigator.onLine===false){ const [c2,cl2]=await late; if(c2){ showCached(c2, cl2, force); return true; } }   // hors ligne : on attend le cache plutôt que d'échouer
+      else late.then(([c2,cl2])=>{ if(c2 && booting) showCached(c2, cl2, force); });   // arrivé avant le réseau : affiché tout de suite
     }
-    return refreshLive(isLive);
+    const ok = await refreshLive(isLive);
+    if(ok){ loadClassics(force); return true; }   // 2e temps, en arrière-plan : les classiques
+    if(isLive) return true;   // échec du réseau, mais le cache arrivé entre-temps reste affiché
+    if(late){ const [c2,cl2]=await late; if(c2){ showCached(c2, cl2, force); return true; } }
+    return false;
   }
   async function manualRefresh(){
     const ok = await refreshLive(isLive);
-    if(ok){ detailCache={}; saveDetail(); toast("✨ Catalogue à jour"); }   // on rafraîchit aussi les fiches
-    else if(isLive) toast("⚠️ Mise à jour impossible pour l'instant. Réessaie plus tard.");
+    if(ok){ detailCache={}; saveDetail(); toast("✨ Catalogue à jour"); loadClassics(true); }   // on rafraîchit aussi les fiches et les classiques
+    else toast(isLive ? "⚠️ Mise à jour impossible pour l'instant. Réessaie plus tard." : "⚠️ Catalogue live toujours indisponible. Réessaie plus tard.");
   }
 
   /* ---- stats / mes goûts (basées sur les favoris) ---- */
@@ -2332,6 +2687,7 @@
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
     upgradeLegacy();
     try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
+    try{ vibePref = localStorage.getItem(pkey('vibe'))!=='0'; }catch(e){ vibePref=true; }
     try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
     { const e=loadJSON(pkey('excl'),null,isObj);
       excl = e ? {g:(Array.isArray(e.g)?e.g:[]).filter(x=>typeof x==='string'), l:(Array.isArray(e.l)?e.l:[]).filter(x=>typeof x==='string')}
@@ -2357,7 +2713,7 @@
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view','excl','hideconfirm','herosyn'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ ['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2434,11 +2790,12 @@
     tab=t;
     Object.entries(VIEW).forEach(([k,id])=>{ $(id).hidden = k!==t; });
     $('tabbar').querySelectorAll('button').forEach(b=>{ if(b.dataset.tab===t) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
+    if(t==='discover') ensureDiscover();
     if(dirty[t]) renderTab(t);
     else if(t==='home' && heroSynPending){ heroSynPending=false; if(heroItems[heroIdx]) scheduleHeroSyn(heroIdx); }
     window.scrollTo(0, opts.top ? 0 : (tabScroll[t]||0));
     if(!opts.fromHistory){
-      if(t!=='home' && !tabArmed){ try{ history.pushState({orqTab:1},''); tabArmed=true; }catch(e){} }
+      if(t!=='home' && !tabArmed && !rewinding){ try{ history.pushState({orqTab:1},''); tabArmed=true; }catch(e){} }
       else if(t==='home' && tabArmed){ tabArmed=false; ignorePop=true; history.back(); }
     }
   }
@@ -2471,6 +2828,12 @@
     $('homeTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode===homeMode?'true':'false'));
     const pool=homePool();
     const sorted=k=>pool.slice().sort(SORTERS[k]);
+    if(booting && platSel.size){   // 1er lancement : squelette du carrousel et des rangées
+      heroItems=[]; heroIdx=0; clearTimeout(heroSynT);
+      $('hero').innerHTML=SK_HERO; $('rails').innerHTML=SK_RAILS; $('vHome').setAttribute('aria-busy','true');
+      $('surprise').disabled=$('swipeBtn').disabled=true; return;
+    }
+    $('vHome').removeAttribute('aria-busy'); $('swipeBtn').disabled=false;
     const prevHero=heroItems[heroIdx];
     heroItems=(homeMode==='new'?sorted('year'):sorted('pop')).slice(0,10);
     $('surprise').disabled = !pool.length;
@@ -2501,6 +2864,9 @@
     }
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
     if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
+    { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
+        .sort((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0));
+      html+=rail('classics','🎞️ Grands classiques',fresh(cl),true); }
     const cc={}; pool.forEach(m=>catsOf(m).forEach(c=>cc[c]=(cc[c]||0)+1));
     Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([c])=>{
       html+=rail('cat:'+c, CATLABEL[c], pool.filter(m=>catsOf(m).includes(c)).sort(SORTERS.pop));
@@ -2512,6 +2878,7 @@
     let keep=prevHero?heroItems.findIndex(m=>uidOf(m)===uidOf(prevHero)):-1;
     if(heroKeepIdx!=null){ keep=Math.min(heroKeepIdx, heroItems.length-1); heroKeepIdx=null; }   // après « masquer » : on reste au même rang
     heroIdx=-1; heroTarget=null; setHero(keep>0?keep:0);
+    { const ac=hs.children[heroIdx], m=heroItems[heroIdx]; if(tmdbKey && ac && posterOf(m)) setPoster(ac, posterOf(m)); }   // affiche active : priorité haute, sans attendre l'observateur
     if(keep>0) requestAnimationFrame(()=>{ const c=hs.children[keep]; if(c) hs.scrollLeft=c.offsetLeft-(hs.clientWidth-c.clientWidth)/2; });
     let raf=0;
     hs.addEventListener('scroll',()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0;
@@ -2550,7 +2917,11 @@
       card.classList.add('dim');
     }), heroSynDelay);
   }
-  function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(g&&m) g.style.setProperty('--hbg', posterOf(m)?`url("${posterOf(m)}")`:'none'); }
+  function updateGlow(){ const g=$('heroGlow'), m=heroItems[heroIdx]; if(!g||!m) return;   // halo = l'affiche déjà chargée de la carte active (aucune requête en plus)
+    const card=$('heroScroll').children[heroIdx], im=card&&card.querySelector(':scope>.pimg');
+    if(im&&im.complete&&im.naturalWidth) g.style.setProperty('--hbg',`url("${im.currentSrc||im.src}")`);
+    else g.style.setProperty('--hbg','none');   // pas d'affiche, ou encore en chargement (son onload rappelle updateGlow) : jamais celle d'un autre titre
+  }
   $('homeTabs').addEventListener('click',e=>{ const b=e.target.closest('[data-mode]'); if(!b||b.dataset.mode===homeMode) return;
     homeMode=b.dataset.mode; heroItems=[]; renderHome(); dirty.home=false; });
   $('hero').addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches('.hcard')){ e.preventDefault(); e.target.click(); } });
@@ -2568,10 +2939,10 @@
     if(i!==heroIdx){ heroGo(i); return; }
     const act=e.target.closest('[data-hact]');
     if(act){ const m=heroItems[i];
-      if(act.dataset.hact==='fav'){ toggleFav(m); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
+      if(act.dataset.hact==='fav'){ toggleFav(m); buzz(isFav(m)?15:10); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
       (async()=>{ if(!await confirmHide(m)) return;
       const wasFav=isFav(m); if(wasFav) toggleFav(m);
-      addHidden(m); heroKeepIdx=i; render();
+      addHidden(m); buzz(12); heroKeepIdx=i; render();
       toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav&&!isFav(m)) toggleFav(m); heroKeepIdx=i; render(); });
       })(); return; }
     openSheet(heroItems[i]);
@@ -2588,11 +2959,14 @@
     w.querySelector('.prev').classList.toggle('off', sc.scrollLeft<=4);
     w.querySelector('.next').classList.toggle('off', sc.scrollLeft>=max-4);
   }
-  function bindRailArrows(){
-    $('rails').querySelectorAll('.rwrap').forEach(w=>{ const sc=w.querySelector('.rscroll');
+  const arrowMQ=matchMedia('(hover:hover) and (pointer:fine)');   // flèches affichées seulement à la souris (même requête que le CSS)
+  function bindRailArrows(){   // téléphone : flèches masquées, on ne lit pas la largeur des 9 rangées (mise en page forcée au lancement)
+    if(!arrowMQ.matches) return;
+    $('rails').querySelectorAll('.rwrap:not([data-arr])').forEach(w=>{ const sc=w.querySelector('.rscroll'); w.dataset.arr='1';
       sc.addEventListener('scroll',()=>syncRailArrows(w),{passive:true}); syncRailArrows(w); });
   }
-  window.addEventListener('resize',debounce(()=>{ if(tab==='home') $('rails').querySelectorAll('.rwrap').forEach(syncRailArrows); },150));
+  try{ arrowMQ.addEventListener('change',()=>{ if(arrowMQ.matches) bindRailArrows(); }); }catch(e){}   // souris branchée plus tard
+  window.addEventListener('resize',debounce(()=>{ if(tab==='home' && arrowMQ.matches) $('rails').querySelectorAll('.rwrap').forEach(syncRailArrows); },150));
   $('rails').addEventListener('click',e=>{
     const more=e.target.closest('[data-more]'); if(more){ seeAll(more.dataset.more); return; }
     const ar=e.target.closest('[data-scroll]');
@@ -2605,6 +2979,7 @@
     $('q').value=""; syncQClear();
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
+    else if(key==='classics'){ state.period=CLASS_PERIOD; state.sort="rating"; }
     else if(key==='foryou'){ const gc={}; [...favs].map(byKey).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
       state.cats=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); }
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];
@@ -2641,13 +3016,13 @@
   $('listBody').addEventListener('click',e=>{
     const a=e.target.closest('[data-act]');
     if(a){ const k=a.dataset.act;
-      if(k==='unfav'){ favs.delete(a.dataset.k); saveFavs(); updateFavChip(); renderList(); return; }
+      if(k==='unfav'){ favs.delete(a.dataset.k); buzz(10); saveFavs(); updateFavChip(); renderList(); return; }
       if(k==='clear') clearFavs(); else if(k==='unhide') openHidden();
-      else if(k==='discover') showTab('discover',{top:true}); else if(k==='swipe') $('swipeBtn').click();
+      else if(k==='discover') showTab('discover',{top:true}); else if(k==='swipe') openSwipeMode();
       return; }
     const fb=e.target.closest('[data-fav]');
     if(fb){ e.stopPropagation(); const m=byUid.get((fb.closest('[data-uid]')||{}).dataset.uid)||byKey(fb.dataset.fav); if(!m) return;
-      toggleFav(m); renderList();
+      toggleFav(m); buzz(isFav(m)?15:10); renderList();
       toast(`Retiré de ta liste`,"Annuler",()=>{ if(!isFav(m)) toggleFav(m); renderList(); }); return; }
     const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
   });
@@ -2678,9 +3053,12 @@
         ${row('🚫','Filtres permanents',exclSummary(),'<span class="chev">›</span>','data-act="excl"')}
         <div class="srowx"><span class="ic">❓</span><span class="tx"><b>Confirmer avant de masquer</b><small>Demander avant de cacher un titre avec 👎</small></span>
           <button type="button" class="switch" role="switch" data-pref="hideconfirm" aria-checked="${confirmHidePref}" aria-label="Confirmer avant de masquer"></button></div>
+        ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou masques un titre</small></span>
+          <button type="button" class="switch" role="switch" data-pref="vibe" aria-checked="${vibePref}" aria-label="Vibrations"></button></div>`:''}
         ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
+        ${(!isStandalone() && !installedNow) ? row('📲','Installer l\'app', installEvt ? 'Ajoute BingeBuddy à ton écran d\'accueil, comme une vraie app' : isIOSDevice() ? 'Sur ton écran d\'accueil, en 3 étapes' : 'Depuis le menu de ton navigateur','<span class="chev">›</span>','data-act="install"') : ''}
         ${row('✨','Quoi de neuf ?',`Version ${APP_VERSION} · ${fmtDate(APP_DATE)}`,'<span class="chev">›</span>','data-act="news"')}
         ${row('🔄','Forcer la mise à jour','Recharge la dernière version (ta liste et tes réglages sont conservés)','<span class="chev">›</span>','data-act="update"')}
       </div></section>
@@ -2695,6 +3073,8 @@
       savePlatSel(); sw_.setAttribute('aria-checked',platSel.has(k)); render(); return; }
     const pf=e.target.closest('[data-pref=hideconfirm]');
     if(pf){ setConfirmHide(!confirmHidePref); pf.setAttribute('aria-checked',confirmHidePref); return; }
+    const pv=e.target.closest('[data-pref=vibe]');
+    if(pv){ setVibe(!vibePref); pv.setAttribute('aria-checked',vibePref); return; }
     const sg=e.target.closest('[data-seg]');
     if(sg){ const v=sg.dataset.v;
       if(sg.dataset.seg==='view'){ state.view=v; try{ localStorage.setItem(pkey('view'),v); }catch(_){}
@@ -2709,6 +3089,7 @@
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
     else if(k==='unhide') openHidden();
     else if(k==='excl') openExcl();
+    else if(k==='install') installApp();
   });
 
   /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
@@ -2783,12 +3164,16 @@
   reindex();
   buildGenres();
   updateFilterBtn();
+  booting = !!tmdbKey && navigator.onLine!==false;   // hors ligne : sélection curée tout de suite, sans squelette
+  if(booting) skelT=setTimeout(()=>endBoot(true), SKEL_MAX);   // réseau très lent : sélection curée en attendant
   if(curProf){ loadUserData(); }       // reconnexion automatique
   else { applyTheme(''); updateFavChip(); pressPlats(); updateProfBtn(); }
+  render();   // Découvrir + Accueil (squelettes si le catalogue live arrive) ; showTab ne redessine pas l'Accueil une 2e fois
   showTab('home',{force:true,fromHistory:true});
-  render();
   if(!curProf){ renderLogin(); openOv('login'); }
-  if(tmdbKey){ goLive(false); }
+  if(tmdbKey) goLive(false).then(ok=>{   // 1er lancement raté : on le dit (avant, seul l'onglet Profil l'indiquait)
+      if(!ok && !isLive) toast("⚠️ Catalogue live indisponible — sélection curée", "Réessayer", manualRefresh, 7000);
+    }).catch(()=>{}).finally(()=>endBoot(true));   // filet : aucun squelette ne reste affiché
   else setStatus(`${DATA.length} titres (sélection curée) · ajoute une clé TMDB pour le catalogue live`);
 
   /* ---- version affichée + « Quoi de neuf » ---- */
@@ -2797,8 +3182,10 @@
       msg:`<div class="changelog">${CHANGELOG.map(([v,d,items])=>`<h4>v${v} <small>· ${fmtDate(d)}</small></h4><ul>${items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>`});
   }
   { const VKEY="orq_seen_version"; let seen=null; try{ seen=localStorage.getItem(VKEY); localStorage.setItem(VKEY,APP_VERSION); }catch(e){}
-    if((seen && seen!==APP_VERSION) || (!seen && profiles.length))   // déjà utilisée avant (même sans version mémorisée)
-      setTimeout(()=>toast(`✨ Mise à jour ${APP_VERSION} installée`, "Nouveautés", showChangelog, 7000), 900); }
+    if((seen && seen!==APP_VERSION) || (!seen && profiles.length)){   // déjà utilisée avant (même sans version mémorisée)
+      const upd=()=>{ if($('toast').classList.contains('show')) return setTimeout(upd,7500);   // un message d'échec est affiché : on passe après
+        toast(`✨ Mise à jour ${APP_VERSION} installée`, "Nouveautés", showChangelog, 7000); };
+      setTimeout(upd, 900); } }
 
   /* ---- « Forcer la mise à jour » : demande la dernière version et recharge (les données locales ne sont pas touchées) ---- */
   async function forceUpdate(){
@@ -2849,34 +3236,52 @@
     });
   }
 
-  /* ---- invitation à installer la PWA ---- */
+  /* ---- installation de la PWA : bannière (fermable) + ligne « Installer l'app » dans Profil (toujours là) ---- */
+  function isStandalone(){ try{ return matchMedia('(display-mode: standalone)').matches || navigator.standalone===true; }catch(e){ return false; } }
+  function isIOSDevice(){ const ua=navigator.userAgent||'';   // les iPad récents se présentent comme un Mac tactile
+    return (/iPad|iPhone|iPod/.test(ua) && !window.MSStream) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+  function refreshProfileInstall(){ dirty.profile=true; if(tab==='profile') renderProfile(); }
+  function hideInstallBar(){ $('installBar').classList.remove('show'); document.body.classList.remove('ib'); }
+  async function installApp(){
+    if(installEvt){   // Android / Chrome : vraie fenêtre d'installation (prompt() tout de suite, pendant le geste)
+      const e=installEvt; installEvt=null;
+      try{ e.prompt(); }catch(_){}
+      hideInstallBar();
+      try{ const c=await e.userChoice; if(c && c.outcome==='accepted') toast("📲 Installation en cours…"); }catch(_){}
+      refreshProfileInstall(); return;
+    }
+    if(isIOSDevice()){
+      await ask({title:"📲 Installer sur iPhone / iPad", msg:"1. Touche <b>Partager</b> ⬆️ (en bas dans Safari)<br>2. Choisis <b>« Sur l'écran d'accueil »</b><br>3. Touche <b>Ajouter</b>", ok:"Compris", cancel:""});
+      return;
+    }
+    await ask({title:"📲 Installer l'app", msg:"Ouvre le menu du navigateur (<b>⋮</b>) puis choisis <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.<br>Pas d'option ? Ouvre BingeBuddy dans Chrome (Android, ordinateur) ou Safari (iPhone).", ok:"Compris", cancel:""});
+  }
   (function(){
     const INSTKEY="orq_install_dismiss";
-    const isStandalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-    if(isStandalone) return;   // déjà installé : rien à proposer
-    let dismissed=false;
+    if(isStandalone()) return;   // déjà installé : rien à proposer
+    let dismissed=false;   // bannière fermée il y a moins de 7 jours : on capte quand même l'événement pour la ligne Profil
     try{ const t=+localStorage.getItem(INSTKEY)||0; dismissed = Date.now()-t < 7*24*3600*1000; }catch(e){}
-    if(dismissed) return;
-    let deferred=null;
-    const show = (text, withBtn) => { $('installTxt').textContent=text; $('installBtn').hidden=!withBtn; $('installBar').classList.add('show'); document.body.classList.add('ib'); };
-    const hide = () => { $('installBar').classList.remove('show'); document.body.classList.remove('ib'); };
+    let waitFn=null;   // Accueil en haut de page : la bannière attend le 1er défilement ou changement d'onglet (elle cacherait « Surprends-moi » et « Mode Swipe »)
+    const show = (text, withBtn) => { $('installTxt').textContent=text; $('installBtn').hidden=!withBtn;
+      if(waitFn){ removeEventListener('scroll',waitFn); waitFn=null; }
+      if(tab==='home' && scrollY<80){
+        waitFn=()=>{ if(tab==='home' && scrollY<80) return; removeEventListener('scroll',waitFn); waitFn=null;
+          if(!dismissed && !installedNow && (!withBtn || installEvt)) show(text, withBtn); };
+        addEventListener('scroll',waitFn,{passive:true}); return; }
+      $('installBar').classList.add('show'); document.body.classList.add('ib'); };
+    $('tabbar').addEventListener('click',()=>setTimeout(()=>{ if(waitFn) waitFn(); },0));
     window.addEventListener('beforeinstallprompt', e=>{
-      e.preventDefault(); deferred=e;
-      show("Installe l'app sur ton écran d'accueil", true);
+      e.preventDefault(); installEvt=e; refreshProfileInstall();
+      if(!dismissed) show("Installe l'app sur ton écran d'accueil", true);
     });
-    window.addEventListener('appinstalled', ()=>{ deferred=null; hide(); try{localStorage.removeItem(INSTKEY);}catch(e){} });
-    $('installBtn').addEventListener('click', async ()=>{
-      if(!deferred) return;
-      deferred.prompt();
-      try{ await deferred.userChoice; }catch(e){}
-      deferred=null; hide();
-    });
+    window.addEventListener('appinstalled', ()=>{ installEvt=null; installedNow=true; hideInstallBar(); try{localStorage.removeItem(INSTKEY);}catch(e){} refreshProfileInstall(); });
+    $('installBtn').addEventListener('click', ()=>{ if(installEvt) installApp(); else hideInstallBar(); });
     $('installX').addEventListener('click', ()=>{
       try{ localStorage.setItem(INSTKEY, Date.now()); }catch(e){}
-      hide();
+      dismissed=true; hideInstallBar();
     });
-    if(isIOS){   // iOS Safari/Chrome : pas de beforeinstallprompt -> instructions natives
+    try{ const mq=matchMedia('(display-mode: standalone)'); mq.addEventListener && mq.addEventListener('change', refreshProfileInstall); }catch(e){}
+    if(isIOSDevice() && !dismissed){   // iOS Safari/Chrome : pas de beforeinstallprompt -> instructions natives
       setTimeout(()=>show("Pour installer : Partager → Sur l'écran d'accueil", false), 1500);
     }
   })();
