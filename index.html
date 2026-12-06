@@ -903,8 +903,12 @@
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.2.1", APP_DATE = "2026-12-02";
+  const APP_VERSION = "3.3.0", APP_DATE = "2026-12-06";
   const CHANGELOG = [
+    ["3.3.0","2026-12-06",["Catalogue élargi : en plus des sorties récentes, les grands classiques depuis 1980 (les titres les plus votés)",
+      "Accueil : rangée « 🎞️ Grands classiques » ; filtre Sortie : Années 90, Années 80 et « Classiques »",
+      "Les classiques se chargent en arrière-plan (l'app s'ouvre aussi vite qu'avant) et se rafraîchissent chaque mois",
+      "Catalogue stocké dans IndexedDB : plus de place, la mémoire ne sature plus"]],
     ["3.2.1","2026-12-02",["Audit : la mémoire du téléphone ne sature plus (et Ma liste n'est plus perdue si elle est pleine)",
       "Un film et une série du même nom ne sont plus confondus (liste, masqués, affiches)",
       "Les cœurs ♡/♥ sont à jour partout (carrousel, Découvrir, fiche, Ma liste)",
@@ -1203,15 +1207,21 @@
   const SORT_OPTS=[["pop","🔥 Populaires"],["rating","★ Mieux notés"],["year","🆕 Plus récents"],["title","A → Z"]];
   const TYPEMAP={film:"🎬 Films", serie:"📺 Séries"};
   /* périodes : les années une par une si le catalogue en couvre peu (live), sinon des tranches (sélection curée) */
+  let poMemo={data:null, cl:-1, out:null};   // recalculé seulement quand le catalogue change (appelé souvent)
   function periodOptions(){
+    if(poMemo.data===DATA && poMemo.cl===liveClassics.length) return poMemo.out;
+    const out=computePeriodOptions(); poMemo={data:DATA, cl:liveClassics.length, out}; return out;
+  }
+  function computePeriodOptions(){
     const ys=[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a);
     if(ys.length<=6) return ys.map(y=>[`${y}-${y}`,String(y)]);
     const out=[], add=(a,b,l)=>{ if(ys.some(y=>y>=a&&y<=b)) out.push([`${a}-${b}`,l]); };
     add(CUR_Y-2,CUR_Y,`${CUR_Y-2} et après`); add(2020,CUR_Y-3,`2020 – ${CUR_Y-3}`);
-    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(0,1999,"Avant 2000");
+    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(1990,1999,"Années 90"); add(1980,1989,"Années 80"); add(0,1979,"Avant 1980");
+    if(liveClassics.length && ys.some(y=>y>=CLASS_FROM && y<=CLASS_TO)) out.push([CLASS_PERIOD,"🎞️ Classiques"]);   // tout le 2e niveau d'un coup
     return out;
   }
-  const periodLabel = p => (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
+  const periodLabel = p => p===CLASS_PERIOD ? "🎞️ Classiques" : (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
   const inPeriod = (y,p) => { if(!p) return true; const [a,b]=p.split('-').map(Number); return y>=a && y<=b; };
   /* ---- fusion : un même titre dispo sur plusieurs plateformes = une seule fiche ---- */
   const PORDER = {netflix:0, prime:1, disney:2};
@@ -1379,7 +1389,8 @@
     const cnt=(skip,fn)=>{ const c={}; pool.forEach(m=>{ if(matchF(m,f,skip)) fn(m,c); }); return c; };
     const tc=cnt('type',(m,c)=>{ c[m.type]=(c[m.type]||0)+1; c.all=(c.all||0)+1; });
     const cc=cnt('cats',(m,c)=>catsOf(m).forEach(k=>c[k]=(c[k]||0)+1));
-    const pc=cnt('period',(m,c)=>periodOptions().forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
+    const periodsAll=periodOptions();
+    const pc=cnt('period',(m,c)=>periodsAll.forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
     const lc=cnt('lang',(m,c)=>{ if(m.lang) c[m.lang]=(c[m.lang]||0)+1; });
     const chip=(k,v,label,on,n)=>`<button type="button" class="chip fchip" data-f="${k}" data-v="${esc(String(v))}" aria-pressed="${on}" ${!on&&n===0?'disabled':''}>${label}${n!=null?` <span class="n">${n}</span>`:''}</button>`;
     const sec=(title,hint,body,clearKey)=>`<section class="fsec"><div class="fhead"><span class="lbl">${title}</span>${hint?`<span class="hint">${hint}</span>`:''}${clearKey?`<button type="button" class="fclear" data-f="${clearKey}" data-v="clear">Effacer</button>`:''}</div><div class="chips wrapchips">${body}</div></section>`;
@@ -1608,7 +1619,7 @@
     document.body.classList.toggle('tmdb', !!tmdbKey);
     if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); omdbPauseUntil=0; }
     if(tmdbKey!==old){   // clé changée -> on recharge, et on dit si la clé marche
-      try{ localStorage.removeItem(LIVEKEY); }catch(e){} detailCache={}; saveDetail();
+      cacheDel(LIVEKEY); cacheDel(CLASSKEY); liveClassics=[]; detailCache={}; saveDetail();
       const ok=await goLive(true);
       toast(ok ? "✅ Clé TMDB enregistrée, catalogue rechargé" : "⚠️ TMDB refuse cette clé (ou est injoignable). Vérifie-la dans ⚙️.");
     }
@@ -2137,7 +2148,36 @@
   const LIVEKEY = "orq_live_v8";   // v8 : fenêtre glissante (le cache note son année de départ)
   const LIVE_TTL = 7*24*3600*1000; // au-delà d'une semaine, le catalogue se recharge tout seul en arrière-plan
   try{ localStorage.removeItem("orq_live_v7"); }catch(e){}   // libère l'ancien cache 2023-2026
+  /* 2e niveau : les CLASSIQUES (1980 → l'année avant la fenêtre récente), seulement les titres les plus votés.
+     Chargés en arrière-plan après le récent, rafraîchis une fois par mois. */
+  const CLASSKEY = "orq_classics_v1", CLASS_FROM = 1980, CLASS_TO = FROM_Y-1;
+  const CLASS_PAGES = 15, CLASS_MINVOTES = 200, CLASS_TTL = 30*24*3600*1000;   // top 300 par plateforme et par type
+  const CLASS_PERIOD = `${CLASS_FROM}-${CLASS_TO}`;
   let liveTs = 0, liveBusy = false, isLive = false;
+  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false;
+
+  /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
+     Repli sur localStorage si IndexedDB est indisponible ; l'ancien cache localStorage est migré puis effacé. */
+  const idb=(()=>{ let dbp=null;
+    const open=()=>dbp||(dbp=new Promise((ok,ko)=>{ try{ const r=indexedDB.open('bingebuddy',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } }));
+    const tx=(mode,fn)=>open().then(db=>new Promise((ok,ko)=>{ const t=db.transaction('kv',mode), req=fn(t.objectStore('kv'));
+      t.oncomplete=()=>ok(req&&req.result); t.onerror=t.onabort=()=>ko(t.error); }));
+    return { get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),
+             set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true).catch(()=>false),
+             del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{}) };
+  })();
+  async function cacheGet(k){
+    let v=await idb.get(k);
+    if(v===undefined){ try{ const s=localStorage.getItem(k); if(s){ v=JSON.parse(s);
+      idb.set(k,v).then(ok=>{ if(ok) try{ localStorage.removeItem(k); }catch(e){} }); } }catch(e){} }   // migration depuis localStorage
+    return v;
+  }
+  async function cacheSet(k,v){
+    if(await idb.set(k,v)){ try{ localStorage.removeItem(k); }catch(e){} return true; }
+    try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; }
+  }
+  const cacheDel = k => { idb.del(k); try{ localStorage.removeItem(k); }catch(e){} };
   function ago(ts){
     if(!ts) return "";
     const s=Math.floor((Date.now()-ts)/1000);
@@ -2171,12 +2211,15 @@
     const [mv,tv] = await Promise.all([tmdbQ('/genre/movie/list?language=fr-FR'), tmdbQ('/genre/tv/list?language=fr-FR')]);
     const map={}; [...(mv.genres||[]),...(tv.genres||[])].forEach(g=>map[g.id]=g.name); return map;
   }
-  async function fetchKind(prov, kind){ // kind: 'movie' | 'tv' — pagination auto sur la fenêtre glissante
+  /* deux jeux : le récent complet (populaires d'abord) et les classiques (les plus votés, seuil de votes) */
+  const RECENT_OPTS = () => ({from:DATE_FROM, to:DATE_TO, sort:'popularity.desc', minVotes:0, pages:MAXPAGES});
+  const CLASSIC_OPTS = () => ({from:`${CLASS_FROM}-01-01`, to:`${CLASS_TO}-12-31`, sort:'vote_count.desc', minVotes:CLASS_MINVOTES, pages:CLASS_PAGES});
+  async function fetchKind(prov, kind, o, ctx){ // kind: 'movie' | 'tv'
     const df = kind==='movie' ? 'primary_release_date' : 'first_air_date';
-    const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=popularity.desc&${df}.gte=${DATE_FROM}&${df}.lte=${DATE_TO}`;
-    const fail=()=>{ liveFailed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
+    const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=${o.sort}&${df}.gte=${o.from}&${df}.lte=${o.to}${o.minVotes?`&vote_count.gte=${o.minVotes}`:''}`;
+    const fail=()=>{ ctx.failed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
     const first = await tmdbQ(base+'&page=1').catch(fail);
-    const total = Math.min(first.total_pages||1, MAXPAGES);
+    const total = Math.min(first.total_pages||1, o.pages);
     const reqs=[];
     for(let p=2;p<=total;p++) reqs.push(tmdbQ(base+'&page='+p).catch(fail));
     const rest = await Promise.all(reqs);
@@ -2196,12 +2239,12 @@
       bd: r.backdrop_path||"",
       poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "" };
   }
-  let liveFailed=0;
-  async function fetchLiveCatalog(){
-    liveFailed=0;
-    const gmap = await fetchGenres();
+  let gmapCache=null;
+  async function fetchCatalog(o){   // -> {items, failed}
+    const ctx={failed:0};
+    const gmap = gmapCache || (gmapCache = await fetchGenres().catch(e=>{ gmapCache=null; throw e; }));
     const jobs = Object.entries(PROV).map(([plat,id])=>(async()=>{
-      const [mv,tv] = await Promise.all([fetchKind(id,'movie'), fetchKind(id,'tv')]);
+      const [mv,tv] = await Promise.all([fetchKind(id,'movie',o,ctx), fetchKind(id,'tv',o,ctx)]);
       const acc=[];
       [['movie',mv],['tv',tv]].forEach(([kind,arr])=>{
         const seen=new Set();
@@ -2210,19 +2253,25 @@
       });
       return acc;
     })());
-    return (await Promise.all(jobs)).flat();
+    return {items:(await Promise.all(jobs)).flat(), failed:ctx.failed};
   }
-  function readCache(){
-    try{ const c=JSON.parse(localStorage.getItem(LIVEKEY));
+  const cleanItems = items => items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
+    .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
+  async function readCache(){
+    try{ const c=await cacheGet(LIVEKEY);
       if(c && Array.isArray(c.items) && c.from===FROM_Y){   // nouvelle année = nouvelle fenêtre -> on recharge
-        c.items=c.items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
-                       .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
-        if(c.items.length) return c;
-      }
+        c.items=cleanItems(c.items); if(c.items.length) return c; }
     }catch(e){}
     return null;
   }
-  function writeCache(items){ liveTs=Date.now(); try{localStorage.setItem(LIVEKEY,JSON.stringify({ts:liveTs,from:FROM_Y,items}));}catch(e){} }
+  async function readClassics(){
+    try{ const c=await cacheGet(CLASSKEY);
+      if(c && Array.isArray(c.items) && c.from===CLASS_FROM && c.to===CLASS_TO && c.min===CLASS_MINVOTES){   // nouvelle année : la fenêtre change
+        c.items=cleanItems(c.items); if(c.items.length) return c; }
+    }catch(e){}
+    return null;
+  }
+  function writeCache(items){ liveTs=Date.now(); cacheSet(LIVEKEY,{ts:liveTs,from:FROM_Y,items}); }
   let statusTxt="", statusCls="";
   function setStatus(t,cls){ statusTxt=t; statusCls=cls||""; syncStatus(); }
   function syncStatus(){   // affiché dans l'onglet Profil (section Catalogue)
@@ -2230,14 +2279,36 @@
     const b=$('profRefresh'); if(b){ b.disabled=liveBusy; b.hidden=!tmdbKey; }
   }
   function liveStatus(){
-    return `${FROM_Y}-${CUR_Y} · ${DATA.length} titres · à jour ${ago(liveTs)}`;
+    const old=liveClassics.length ? DATA.filter(m=>m.year && m.year<FROM_Y).length : 0;
+    return `${FROM_Y}-${CUR_Y} · ${DATA.length-old} titres`
+      + (old?` + ${old} classiques (${CLASS_FROM}-${CLASS_TO})`:(classicsBusy?' · chargement des classiques…':''))
+      + ` · à jour ${ago(liveTs)}`
+      + (recentPartial ? ' · incomplet, nouvel essai au prochain lancement' : '');
   }
-  function applyLive(items){
-    DATA = mergeCatalog(items); isLive = true;
+  /* catalogue affiché = récent + classiques, fusionnés (un titre présent dans les deux n'apparaît qu'une fois) */
+  function applyCatalog(){
+    DATA = mergeCatalog([...liveRecent, ...liveClassics]); isLive = true;
     reindex(); upgradeLegacy(); updateFavChip(); buildGenres(); updateFilterBtn(); render();
     setStatus(liveStatus(),'live');
   }
+  function applyLive(items){ liveRecent=items; applyCatalog(); }
+  /* classiques : cache (affichage immédiat) puis téléchargement discret s'il manque ou a plus d'un mois */
+  async function loadClassics(force){
+    if(!tmdbKey || classicsBusy || !liveRecent.length) return;
+    const c = force ? null : await readClassics();
+    if(c){ classicsTs=c.ts||0; liveClassics=c.items; applyCatalog(); if(Date.now()-classicsTs < CLASS_TTL) return; }
+    classicsBusy=true; if(!liveClassics.length) setStatus(liveStatus(),'busy');
+    try{
+      const {items, failed} = await fetchCatalog(CLASSIC_OPTS());
+      if(items.length && (!failed || !liveClassics.length)){   // incomplet : affiché si on n'a rien d'autre, mais pas gardé
+        if(!failed){ classicsTs=Date.now(); cacheSet(CLASSKEY,{ts:classicsTs,from:CLASS_FROM,to:CLASS_TO,min:CLASS_MINVOTES,items}); }
+        liveClassics=items;
+      }
+    }catch(e){}
+    finally{ classicsBusy=false; if(liveRecent.length) applyCatalog(); }
+  }
   function useCurated(msg){
+    liveRecent=[]; liveClassics=[];
     DATA=CURATED.slice(); isLive=false; reindex(); buildGenres(); updateFilterBtn(); render();
     setStatus(msg);
   }
@@ -2247,14 +2318,14 @@
     liveBusy=true; syncStatus();
     setStatus(silent ? 'Mise à jour du catalogue…' : '⏳ Chargement du catalogue FR (Netflix · Prime · Disney+)…', 'busy');
     try{
-      const items = await fetchLiveCatalog();
+      const {items, failed} = await fetchCatalog(RECENT_OPTS());
       if(!items.length) throw new Error("catalogue vide");
-      if(liveFailed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
+      if(failed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
         if(silent && isLive) throw new Error("incomplet");   // on garde plutôt le catalogue complet déjà affiché
-        liveTs=Date.now(); applyLive(items); setStatus(liveStatus()+' · incomplet, nouvel essai au prochain lancement','busy');
+        liveTs=Date.now(); recentPartial=true; applyLive(items);
         return true;
       }
-      writeCache(items); applyLive(items);
+      recentPartial=false; writeCache(items); applyLive(items);
       return true;
     }catch(e){
       if(silent && isLive) setStatus(liveStatus(),'live');
@@ -2264,17 +2335,19 @@
   }
   async function goLive(force){
     if(!tmdbKey) return false;
-    const c = force ? null : readCache();
+    const c = force ? null : await readCache();
+    let ok;
     if(c){
       liveTs=c.ts||0; applyLive(c.items);                       // affichage immédiat depuis le cache…
       if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
-      return true;
-    }
-    return refreshLive(isLive);
+      ok=true;
+    } else ok = await refreshLive(isLive);
+    if(ok) loadClassics(force);   // 2e temps, en arrière-plan : les classiques
+    return ok;
   }
   async function manualRefresh(){
     const ok = await refreshLive(isLive);
-    if(ok){ detailCache={}; saveDetail(); toast("✨ Catalogue à jour"); }   // on rafraîchit aussi les fiches
+    if(ok){ detailCache={}; saveDetail(); toast("✨ Catalogue à jour"); loadClassics(true); }   // on rafraîchit aussi les fiches et les classiques
     else if(isLive) toast("⚠️ Mise à jour impossible pour l'instant. Réessaie plus tard.");
   }
 
@@ -2501,6 +2574,9 @@
     }
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
     if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
+    { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
+        .sort((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0));
+      html+=rail('classics','🎞️ Grands classiques',fresh(cl),true); }
     const cc={}; pool.forEach(m=>catsOf(m).forEach(c=>cc[c]=(cc[c]||0)+1));
     Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([c])=>{
       html+=rail('cat:'+c, CATLABEL[c], pool.filter(m=>catsOf(m).includes(c)).sort(SORTERS.pop));
@@ -2605,6 +2681,7 @@
     $('q').value=""; syncQClear();
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
+    else if(key==='classics'){ state.period=CLASS_PERIOD; state.sort="rating"; }
     else if(key==='foryou'){ const gc={}; [...favs].map(byKey).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
       state.cats=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); }
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];

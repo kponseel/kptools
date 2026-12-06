@@ -8,6 +8,20 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.3.0 — 6 décembre 2026
+Catalogue à deux étages, pour remonter plus loin dans les années sans ralentir l'app :
+- **Sorties récentes** (2023 → aujourd'hui) : chargées en entier comme avant, au lancement.
+- **Grands classiques 1980 → 2022** : les titres les plus votés sur TMDB (au moins 200 votes, environ 15 pages
+  par plateforme et par type), chargés **en arrière-plan** après les récents, gardés 30 jours puis rafraîchis.
+  Un chargement incomplet n'est pas gardé, il est retenté au lancement suivant.
+- Accueil : nouvelle rangée « 🎞️ Grands classiques » (triée par nombre de votes, « Tout voir » → Découvrir).
+- Filtre Sortie : « Années 90 », « Années 80 », « Avant 1980 » et « 🎞️ Classiques ».
+- Le catalogue est stocké dans **IndexedDB** (plus de place que le stockage local, migration automatique) :
+  la mémoire ne sature plus.
+- Profil : le statut indique « N titres + M classiques » et, si le chargement est incomplet, « nouvel essai au prochain lancement ».
+- Performance : calcul des périodes du filtre mémorisé (il était refait pour chaque titre). Sur un téléphone lent simulé,
+  un appui sur un filtre passe de 450 à 100 ms et l'ouverture du Swipe de 2,5 s à 40 ms.
+
 ## 3.2.1 — 2 décembre 2026
 Correctifs d'un audit indépendant de la 3.2.0 (16 points + 1) :
 - **Mémoire pleine** : le cache des fiches est plafonné (250), celui des notes aussi (600). Si la mémoire du navigateur
