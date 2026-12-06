@@ -4,13 +4,18 @@
    - Page et données (index.html, data.js) : réseau d'abord, toujours revalidé auprès du serveur
      (cache:"no-cache"), copie hors ligne si pas de réseau (ou après 4 s).
      Icônes / manifeste : cache d'abord, rafraîchi en arrière-plan.
+   - Affiches TMDB (image.tmdb.org/t/p/…) : cache d'abord, dans un cache à part (orq-img-v1) gardé d'une version
+     à l'autre et plafonné (les plus anciennes partent). Hors ligne, une autre taille de la même image fait l'affaire.
    - Ne touche jamais à l'app Vocaux (/vocal/, caches « vocaux-… ») qui partage le même site.
-   - Les appels TMDB / OMDb et les images (autres origines) ne sont pas interceptés. */
+   - Les appels TMDB / OMDb (autres origines) ne sont pas interceptés. */
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const PREFIX = "orq-shell-";
 const CACHE = PREFIX + VERSION;
+const IMG_CACHE = "orq-img-v1";   // ne commence pas par PREFIX : survit aux mises à jour de l'app
+const IMG_MAX = 500;              // ~500 affiches (≈ 20-40 Mo) ; au-delà, les plus anciennes sont supprimées
 const ASSETS = ["./", "index.html", "data.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const FRESH = /(\/|\.html|data\.js)$/;   // ce qui doit être à jour en priorité
+const TMDB_IMG = /^https:\/\/image\.tmdb\.org\/t\/p\/([^/]+)(\/.+)$/;   // [1] taille (w342…), [2] fichier
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)
@@ -21,8 +26,9 @@ self.addEventListener("install", e => {
 self.addEventListener("activate", e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => (k.startsWith(PREFIX) || k === "orq-shell-v1" || k === "orq-shell-v2") && k !== CACHE)
-                                    .map(k => caches.delete(k))))   // uniquement nos anciens caches
+      .then(keys => Promise.all(keys.filter(k => ((k.startsWith(PREFIX) || k === "orq-shell-v1" || k === "orq-shell-v2") && k !== CACHE)
+                                              || (k.startsWith("orq-img-") && k !== IMG_CACHE))
+                                    .map(k => caches.delete(k))))   // uniquement nos anciens caches (le cache d'affiches actuel est gardé)
       .then(() => self.clients.claim())
   );
 });
@@ -51,11 +57,84 @@ function cacheFirst(req) {
   });
 }
 
+/* ---- Affiches TMDB ----
+   Les <img> les demandent sans CORS : une réponse « opaque » compterait ~7 Mo chacune dans le quota de Chrome
+   (risque de saturer le stockage et de perdre le catalogue IndexedDB). On redemande donc l'image en CORS
+   (image.tmdb.org répond Access-Control-Allow-Origin: *) et on ne garde que les réponses lisibles.
+   Si la copie du cache HTTP du navigateur date d'avant (sans en-tête CORS, gardée 1 an) la demande CORS échoue :
+   on sert alors l'image sans CORS (affichage immédiat, rien en cache) et on la recharge en CORS en arrière-plan. */
+const imgKey = url => url.split(/[?#]/)[0];
+const sizeNum = s => s === "original" ? 1e4 : +(s.match(/\d+/) || [0])[0];
+let trimming = null, retrim = false;
+
+function trimImgs() {   // plafond : on supprime les plus anciennes (keys() suit l'ordre d'ajout)
+  if (trimming) { retrim = true; return trimming; }   // ajouts pendant le tri : on repasse ensuite
+  return trimming = (async () => {
+    do {
+      retrim = false;
+      const c = await caches.open(IMG_CACHE), keys = await c.keys();
+      let max = IMG_MAX;
+      try {   // stockage presque plein (catalogue, autre app…) : on fait de la place en priorité dans les affiches
+        const q = await navigator.storage.estimate();
+        if (q.quota && q.usage > q.quota * 0.8) max = Math.min(max, keys.length >> 1);
+      } catch (e) {}
+      if (keys.length > max) await Promise.all(keys.slice(0, keys.length - max).map(k => c.delete(k)));
+    } while (retrim);
+  })().catch(() => {}).then(() => { trimming = null; });
+}
+
+async function storeImg(key, res) {   // jamais d'erreur : le cache n'est qu'un bonus
+  if (!res || !res.ok || res.type === "opaque" || res.status !== 200) return;
+  try { const c = await caches.open(IMG_CACHE); await c.put(key, res); }
+  catch (e) {   // quota dépassé : on vide la moitié la plus ancienne
+    try { const c = await caches.open(IMG_CACHE), keys = await c.keys(); await Promise.all(keys.slice(0, Math.ceil(keys.length / 2)).map(k => c.delete(k))); } catch (e2) {}
+    return;
+  }
+  await trimImgs();
+}
+
+async function otherSize(key) {   // même fichier, autre /wNNN/ : la plus petite taille au-dessus, sinon la plus grande en dessous
+  const m = key.match(TMDB_IMG); if (!m) return;
+  const want = sizeNum(m[1]), c = await caches.open(IMG_CACHE);
+  const alts = (await c.keys()).map(r => r.url.match(TMDB_IMG)).filter(a => a && a[2] === m[2] && a[1] !== m[1]);
+  if (!alts.length) return;
+  alts.sort((a, b) => { const x = sizeNum(a[1]), y = sizeNum(b[1]); return (x >= want) !== (y >= want) ? (x >= want ? -1 : 1) : x >= want ? x - y : y - x; });
+  return c.match(alts[0][0]);
+}
+
+let corsKO = 0;   // le serveur d'images a refusé le CORS : on n'insiste pas pendant 10 min (une seule requête par image)
+
+async function serveImg(req, keep) {   // keep(promesse) : travail d'arrière-plan à laisser finir (waitUntil)
+  const key = imgKey(req.url), upgrade = req.mode === "no-cors";
+  let bg;
+  try {
+    try { const hit = await (await caches.open(IMG_CACHE)).match(key); if (hit) return hit; } catch (e) {}
+    if (!upgrade || Date.now() - corsKO > 6e5) try {
+      const res = await fetch(upgrade ? new Request(key, { mode: "cors", credentials: "omit" }) : req);
+      if (res.ok) bg = storeImg(key, res.clone());
+      return res;
+    } catch (e) {}
+    if (upgrade) try {   // CORS refusé (ancienne copie du cache HTTP) ou hors ligne : demande d'origine
+      const res = await fetch(req);
+      if (Date.now() - corsKO > 6e5)   // en ligne : on remplace la copie sans CORS du cache HTTP, puis on la garde
+        bg = fetch(new Request(key, { mode: "cors", credentials: "omit", cache: "reload" })).then(r => storeImg(key, r)).catch(() => { corsKO = Date.now(); });
+      return res;
+    } catch (e) {}
+    try { const alt = await otherSize(key); if (alt) return alt; } catch (e) {}   // hors ligne : autre taille déjà vue
+    return Response.error();   // l'app affiche son repli (dégradé + initiales)
+  } finally { keep(bg); }
+}
+
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
+  if (TMDB_IMG.test(req.url)) {   // affiches : cache dédié
+    let keep; e.waitUntil(new Promise(r => { keep = r; }));
+    e.respondWith(serveImg(req, keep));
+    return;
+  }
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;                       // TMDB / OMDb / affiches : réseau direct
+  if (url.origin !== location.origin) return;                       // TMDB / OMDb : réseau direct
   const scope = new URL(self.registration.scope);
   if (url.pathname.startsWith(scope.pathname + "vocal/")) return;   // l'app Vocaux a son propre service worker
   e.respondWith(req.mode === "navigate" || FRESH.test(url.pathname) ? networkFirst(req) : cacheFirst(req));
