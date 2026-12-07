@@ -668,6 +668,15 @@ window.BB_BOOT=(function(){ try{
   .rail.wide .rcard{flex-basis:150px;}
   .rsub{margin:-8px 0 10px;padding:0 16px;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .rsub b{color:var(--txt);font-weight:700;}
+  /* badge « Nouveau » (arrivés cette semaine) : pastille sombre comme la note, posée sur l'affiche (lisible dans les 3 thèmes) */
+  .nbadge{position:absolute;display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);
+    color:#fff;font-size:10.5px;font-weight:800;line-height:1.25;padding:3px 6px;border-radius:8px;pointer-events:none;}
+  .nbadge::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent2);}
+  .tile .nbadge{top:44px;left:6px;right:auto;font-size:10px;padding:2px 5px 2px 4px;gap:3px;} .tile .nbadge::before{width:5px;height:5px;}   /* tuiles : sous le cœur (la note reste en haut à droite, même sur les tuiles étroites) */
+  .rposter .nbadge{bottom:6px;left:6px;}   /* rangées : en bas à gauche (le titre est sous l'affiche), loin de la note */
+  .card .tl .nbadge{position:static;flex:none;margin-top:1px;}
+  .dchips .dnew{display:inline-flex;align-items:center;gap:6px;border-color:var(--accent2);}
+  .dchips .dnew::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent2);}
   /* invitation « Pour toi » (moins de 3 titres aimés) : discrète, ouvre le Swipe */
   .fyinv{margin-top:22px;}
   .fyinvite{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px;min-height:56px;padding:12px 14px;text-align:left;cursor:pointer;
@@ -1295,7 +1304,7 @@ window.BB_BOOT=(function(){ try{
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
 
-  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false};
+  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false,arr:false};   // arr : seulement « Arrivés cette semaine » (Voir tout)
 
   /* plateformes sélectionnées (multi, min 1, par profil) — défaut : Netflix + Prime */
   let platSel=new Set(["netflix","prime"]);
@@ -1394,6 +1403,7 @@ window.BB_BOOT=(function(){ try{
         if(!ex.lang && m.lang) ex.lang=m.lang;
         if(!ex.bd && m.bd) ex.bd=m.bd;
         if((m.votes||0)>(ex.votes||0)) ex.votes=m.votes;
+        if(!ex.rd && m.rd) ex.rd=m.rd;
       } else { map.set(key, {...m, plats:[m.plat]}); }
     }
     const out=[...map.values()];
@@ -1563,9 +1573,10 @@ window.BB_BOOT=(function(){ try{
   const warmSearch=()=>{ if(sIdx.data!==DATA) (window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>searchIdx(),{timeout:300}); };
   /* titres avant filtres du panneau : recherche (test le moins cher, en premier), masqués, plateformes, « Ma liste » */
   function basePool(){
-    const q=norm(state.q.trim()), IX=q?searchIdx():null;
+    const q=norm(state.q.trim()), IX=q?searchIdx():null, AM=state.arr?arrSource().map:null;
     return DATA.filter((m,i)=>{
       if(IX && !(IX.t[i].includes(q)||IX.g[i].includes(q))) return false;
+      if(AM && !AM.has(fk(m))) return false;
       if(blocked(m)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
       if(state.favOnly && !isFav(m)) return false;
@@ -1629,13 +1640,14 @@ window.BB_BOOT=(function(){ try{
   }
 
   function computeFiltered(){
-    filtered = basePool().filter(m=>matchF(m,state)).sort(SORTERS[state.sort]||SORTERS.pop);
+    const S=SORTERS[state.sort]||SORTERS.pop, AM=state.arr?arrSource().map:null;
+    filtered = basePool().filter(m=>matchF(m,state)).sort(AM ? (a,b)=>(AM.get(fk(b))||0)-(AM.get(fk(a))||0) || S(a,b) : S);   // nouveautés : les plus récentes d'abord
   }
 
   function tileHTML(m){
     return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
-      ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}
+      ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}
       <button class="fav ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
       <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${m.plats.map(p=>`<span class="pdot ${p}" title="${PLAT[p]}"></span>`).join("")}${metaLine(m)}</span></span>
     </article>`;
@@ -1644,7 +1656,7 @@ window.BB_BOOT=(function(){ try{
     return `<article class="card" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" tabindex="0" role="button" style="--g:${grad(m.t)}">
       <div class="mini" data-t="${esc(m.t)}" data-poster><span class="wm">${initials(m.t)}</span></div>
       <div class="info">
-        <div class="tl"><h2>${esc(m.t)}</h2>${m.rating>0?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:''}</div>
+        <div class="tl"><h2>${esc(m.t)}</h2>${m.rating>0?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</div>
         <div class="meta">${[metaLine(m), (m.genre&&m.genre!=="—")?esc(m.genre):null].filter(Boolean).join(" · ")}</div>
         <div class="msyn" data-syn></div>
         <div class="tags">
@@ -1655,7 +1667,7 @@ window.BB_BOOT=(function(){ try{
     </article>`;
   }
 
-  const filtersActive = () => state.q || activeCount(state) || state.favOnly;
+  const filtersActive = () => state.q || activeCount(state) || state.favOnly || state.arr;
   /* render() : la grille de Découvrir, puis la vue affichée ; les autres vues seront redessinées à leur ouverture */
   let discoverPending=false;   // grille de Découvrir à redessiner (différée au lancement)
   const idle = f => window.requestIdleCallback ? requestIdleCallback(f,{timeout:1500}) : setTimeout(f,200);   // Safari : pas de requestIdleCallback
@@ -1668,7 +1680,7 @@ window.BB_BOOT=(function(){ try{
   let lastSig="";
   function renderDiscover(){
     discoverPending=false;
-    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly]);
+    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly,state.arr&&arrVer]);
     const keep = sig===lastSig, prevShown=shownN, y=window.scrollY; lastSig=sig;
     resultsEl.className = "results "+state.view;
     if(booting){   // catalogue en route : emplacements gris, sans filtrer la sélection curée
@@ -1728,7 +1740,7 @@ window.BB_BOOT=(function(){ try{
     toast("🗑️ Liste vidée", "Annuler", ()=>{ favs=new Set(backup); try{localStorage.setItem(pkey('fav'),JSON.stringify(backup));}catch(e){} updateFavChip(); render(); });
   }
   function resetFilters(){
-    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false});
+    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false,arr:false});
     $('q').value=""; syncQClear();
     updateFilterBtn(); render(); scrollToResults();
   }
@@ -1741,6 +1753,7 @@ window.BB_BOOT=(function(){ try{
   function renderActive(){
     const a=[];
     if(state.q.trim()) a.push(['q',`🔍 « ${esc(state.q.trim())} »`]);
+    if(state.arr) a.push(['arr','🆕 Arrivés cette semaine']);
     if(state.type!=="all") a.push(['type',TYPEMAP[state.type]]);
     state.cats.forEach(c=>a.push(['cat:'+c, CATLABEL[c]]));
     state.lang.forEach(l=>a.push(['lang:'+l, langLabel(l)]));
@@ -1755,6 +1768,7 @@ window.BB_BOOT=(function(){ try{
     if(k==='all'){ resetFilters(); return; }
     if(k==='q'){ state.q=""; $('q').value=""; syncQClear(); }
     else if(k==='type') state.type="all";
+    else if(k==='arr') state.arr=false;
     else if(k==='period') state.period="";
     else if(k.startsWith('cat:')) state.cats=state.cats.filter(x=>x!==k.slice(4));
     else if(k==='rating') state.minRating=0;
@@ -2013,7 +2027,7 @@ window.BB_BOOT=(function(){ try{
       <div class="dbody">
         <div class="ddate" id="sDate">${m.year||''}</div>
         <h1>${esc(m.t)}</h1>
-        <div class="dchips" id="sChips">${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
+        <div class="dchips" id="sChips">${isNew(m)?'<span class="dnew">Arrivé cette semaine</span>':''}${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
         <div class="drate">
           ${m.rating>0?`<span class="big"><span class="st">★</span> ${m.rating.toFixed(1)}<small>/10</small></span>`:'<span class="big" style="font-size:15px;color:var(--dim)">Pas encore noté</span>'}
           <small id="sVotes">${m.votes?`${kfmt(m.votes)} votes`:''}</small>
@@ -2050,7 +2064,7 @@ window.BB_BOOT=(function(){ try{
       if(d.date){ const dt=fmtDate(d.date);
         $('sDate').textContent = m.type==="film" ? `Sortie le ${dt}` : `Depuis ${d.date.slice(0,4)}${d.lastDate&&d.lastDate.slice(0,4)!==d.date.slice(0,4)?` – ${d.lastDate.slice(0,4)}`:''}`; }
       const extra=[]; if(d.runtime) extra.push(fmtRuntime(d.runtime)); if(d.seasons) extra.push(`${d.seasons} saison${d.seasons>1?'s':''}`); if(d.cert) extra.push(fmtCert(d.cert));
-      if(extra.length) $('sChips').insertAdjacentHTML('afterbegin', extra.map(c=>`<span>${esc(c)}</span>`).join(""));
+      if(extra.length){ const nw=$('sChips').querySelector('.dnew'); (nw||$('sChips')).insertAdjacentHTML(nw?'afterend':'afterbegin', extra.map(c=>`<span>${esc(c)}</span>`).join("")); }   // après « Arrivé cette semaine »
       if(d.votes) $('sVotes').textContent=`${kfmt(d.votes)} votes`;
       syn.textContent=d.overview||"Pas de résumé disponible en français."; syn.classList.toggle('empty',!d.overview);
       requestAnimationFrame(()=>{ const more=$('sMore'); if(more && syn.scrollHeight>syn.clientHeight+2){ more.hidden=false;   // texte coupé : « Lire la suite »
@@ -2415,7 +2429,7 @@ window.BB_BOOT=(function(){ try{
   const CLASS_PAGES = 15, CLASS_MINVOTES = 200, CLASS_TTL = 30*24*3600*1000;   // top 300 par plateforme et par type
   const CLASS_PERIOD = `${CLASS_FROM}-${CLASS_TO}`;
   let liveTs = 0, liveBusy = false, isLive = false;
-  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false;
+  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false, recentProv = false;   // recentProv : 1res pages seulement (1er lancement)
 
   /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
      Repli sur localStorage si IndexedDB est indisponible ; l'ancien cache localStorage est migré puis effacé. */
@@ -2504,8 +2518,10 @@ window.BB_BOOT=(function(){ try{
       genre, id: r.id,
       lang: (r.original_language||"").toLowerCase(), votes: r.vote_count||0,
       bd: r.backdrop_path||"",
-      poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "" };
+      poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "",
+      ...(date && date>=RD_FROM ? {rd:date} : {}) };   // date exacte : seulement les sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
   }
+  const RD_FROM = new Date(NOW-45*864e5).toISOString().slice(0,10);
   let gmapCache=null;
   async function fetchCatalog(o, onFirst){   // -> {items, failed} ; onFirst(titres des 1res pages), une fois les 6 reçues
     const ctx={failed:0};
@@ -2591,8 +2607,9 @@ window.BB_BOOT=(function(){ try{
     if(homeFirst && tab!=='discover'){ dirty.home=dirty.list=dirty.profile=true; renderTab(tab); discoverPending=true; idle(ensureDiscover); }
     else render();
     setStatus(liveStatus(),'live');
+    scheduleArr();   // « Arrivés cette semaine » : relevé en temps libre
   }
-  function applyLive(items){ liveRecent=items; applyCatalog(); }
+  function applyLive(items){ liveRecent=items; recentProv=false; applyCatalog(); }
   /* classiques : cache (affichage immédiat) puis téléchargement discret s'il manque ou a plus d'un mois */
   async function loadClassics(force, cacheRead){   // cacheRead : cache déjà lu (lancement), on télécharge directement
     if(!tmdbKey || classicsBusy || !liveRecent.length) return;
@@ -2622,7 +2639,7 @@ window.BB_BOOT=(function(){ try{
     setStatus(silent ? 'Mise à jour du catalogue…' : LOADING, 'busy');
     let provisional=false;   // 1er lancement : on affiche les 1res pages (les plus populaires) dès qu'elles arrivent, sans les garder en cache
     const onFirst = !silent && booting ? items=>{ if(!booting || !items.length) return;
-      liveTs=Date.now(); liveRecent=items; provisional=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
+      liveTs=Date.now(); liveRecent=items; provisional=recentProv=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
     try{
       const {items, failed} = await fetchCatalog(RECENT_OPTS(), onFirst);
       if(!items.length) throw new Error("catalogue vide");
@@ -2641,7 +2658,7 @@ window.BB_BOOT=(function(){ try{
     }finally{ liveBusy=false; syncStatus(); }
   }
   function showCached(c, cl, force){
-    liveTs=c.ts||0; liveRecent=c.items;
+    liveTs=c.ts||0; liveRecent=c.items; recentProv=false;
     if(cl){ classicsTs=cl.ts||0; liveClassics=cl.items; }
     applyCatalog(true);                                       // affichage immédiat depuis le cache (récents + classiques en une fois)…
     if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
@@ -2840,15 +2857,14 @@ window.BB_BOOT=(function(){ try{
   /* ====================== ACCUEIL : carrousel + rangées ====================== */
   let homeMode='trend';
   const inPlats = m => m.plats.some(p=>platSel.has(p));
-  function homePool(){
-    return DATA.filter(m=>!blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true));
-  }
+  const inHome = m => !blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true);
+  function homePool(){ return DATA.filter(inHome); }
   /* « Mieux notés » : on écarte les notes TMDB peu fiables (trop peu de votes) */
   const reliable = pool => { const hv=pool.some(m=>m.votes!=null); return hv ? pool.filter(m=>(m.votes||0)>=80) : pool; };
   const catShort = m => catsOf(m).slice(0,2).map(c=>CATS.find(x=>x[0]===c)[2]);
   function railCard(m){
     return `<button type="button" class="rcard" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}">
-      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}</span>
+      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</span>
       <span class="rt2">${esc(m.t)}</span><span class="rm">${metaLine(m)}</span></button>`;
   }
   function rail(key,title,items,wide,x){   // x : {id, sub} (facultatif : identifiant de la section, ligne sous le titre)
@@ -2969,6 +2985,141 @@ window.BB_BOOT=(function(){ try{
     const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x;
     bindRailArrows(); observePosters('home', nb, true);
   }
+  /* ---- « 🆕 Arrivés cette semaine » : titres vus pour la 1re fois dans le catalogue récent ----
+     Mémoire globale à l'appareil (comme le catalogue), IndexedDB via cacheGet/cacheSet : {v, t0 : 1er relevé, u : dernier relevé, ts : catalogue relevé,
+     lv / pv : jour du lancement en cours / du précédent, s:{fk: jour de 1re vue, 0 = déjà là au 1er relevé}, g:{fk:[1re vue, dernière vue]} (sortis du catalogue)}.
+     Jours entiers depuis 1970 (date locale). Règles :
+     - seul l'étage récent compte, et seulement complet (pas les 1res pages du 1er lancement, pas un catalogue à pages perdues) : les classiques
+       (2e étage, arrivés en arrière-plan) ne sont jamais « nouveaux » ;
+     - 1er relevé = référence : rien n'est nouveau ; en attendant (7 premiers jours), repli sur les dates de sortie des 14 derniers jours ;
+     - un titre sorti du catalogue puis revenu (moins de 30 jours) garde sa 1re vue ; au-delà de 30 jours d'absence, il est oublié ;
+     - afflux anormal d'un coup (> 10 % du catalogue, au moins 50 : l'étage s'agrandit) ou fin d'une liste plafonnée à MAXPAGES
+       (le tri par popularité y fait entrer et sortir des titres) : enregistrés comme déjà là.
+     Nouveau = 1re vue il y a 7 jours au plus. Un petit résumé (les nouveautés seules) est gardé en localStorage : rangée et badges dès la 1re image,
+     le relevé complet se fait en temps libre (scheduleArr, après chaque changement de catalogue). */
+  const ARRKEY="orq_arr_v1", ARRSUM="orq_arr_new", ARR_DAYS=7, ARR_KEEP=30, ARR_FB=14, ARR_GMAX=4000;
+  const dayOf = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/864e5);
+  const today = () => dayOf(new Date());
+  const isoDay = s => Math.floor(Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10))/864e5);
+  var arrRec=null, arrRead=false, arrBusy=false, arrAgain=false, arrSum, arrNew=new Map(), arrVer=0, arrSrc={key:null}, arrFbList={data:null};   // var : utilisés par les cartes, peut-être avant cette ligne
+  function arrLoad(){   // résumé localStorage -> arrNew (fk -> jour de 1re vue, nouveaux seulement)
+    arrSum=null; try{ const o=JSON.parse(localStorage.getItem(ARRSUM)||'null'); if(o && o.n && typeof o.n==='object' && o.t0>0) arrSum=o; }catch(e){}
+    arrSetNew(arrSum ? arrSum.n : null);
+  }
+  function arrSetNew(n){ const D=today(), m=new Map(); if(n) for(const k in n){ const d=n[k]; if(d>0 && d<=D && D-d<=ARR_DAYS) m.set(k,d); } arrNew=m; }
+  function isNew(m){ return !!arrNew && arrNew.size>0 && arrNew.has(fk(m)); }   // O(1) : badges des grandes grilles
+  const NBADGE='<span class="nbadge">Nouveau</span>';
+  arrLoad();
+  /* clés de l'étage récent ; true = seulement en fin de liste plafonnée (≥ 90 % de MAXPAGES pages, 15 % les moins populaires) */
+  function arrKeys(list){
+    const cnt={}, pos={}, cap=MAXPAGES*20*0.9, out=new Map();
+    for(const m of list){ const g=m.plat+m.type; cnt[g]=(cnt[g]||0)+1; }
+    for(const m of list){ const g=m.plat+m.type, i=pos[g]=(pos[g]||0)+1, n=cnt[g], tail=n>=cap && i>n*0.85, k=fk(m), was=out.get(k);
+      if(was===undefined || (was && !tail)) out.set(k, tail); }
+    return out;
+  }
+  function arrDiff(rec, keys, D){
+    const s=rec.s, g=rec.g, add=[]; let n0=0;
+    for(const k in s) n0++;
+    for(const [k,tail] of keys){ if(k in s) continue;
+      if(k in g){ s[k]=g[k][0]; delete g[k]; }   // retour après une absence : 1re vue d'origine
+      else add.push([k,tail]); }
+    const flood = add.length > Math.max(50, n0*0.1);
+    for(const [k,tail] of add) s[k] = flood||tail ? 0 : D;
+    for(const k in s) if(!keys.has(k)){ g[k]=[s[k], rec.u]; delete s[k]; }   // sorti du catalogue : gardé 30 jours
+    const gk=Object.keys(g);
+    if(gk.length>ARR_GMAX) gk.sort((a,b)=>g[a][1]-g[b][1]).slice(0, gk.length-ARR_GMAX).forEach(k=>delete g[k]);   // taille bornée : les plus anciens d'abord
+    rec.u=D; rec.ts=liveTs;
+  }
+  function scheduleArr(){
+    if(arrBusy){ arrAgain=true; return; } arrBusy=true;
+    requestAnimationFrame(()=>idle(()=>arrUpdate().catch(()=>{}).finally(()=>{ arrBusy=false; if(arrAgain){ arrAgain=false; scheduleArr(); } })));   // après la 1re image
+  }
+  async function arrUpdate(){
+    if(!arrRead){ const r=await cacheGet(ARRKEY); arrRead=true;
+      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0) arrRec=r; }
+    const t0=performance.now(), D=today(), full=liveRecent.length>0 && !recentProv && !recentPartial;
+    let rec=arrRec, ch=false;
+    if(!rec){
+      if(!full) return;
+      rec=arrRec={v:1, t0:D, u:D, ts:liveTs, lv:D, pv:0, s:{}, g:{}};
+      for(const k of arrKeys(liveRecent).keys()) rec.s[k]=0;   // 1er relevé : la référence
+      ch=true;
+    } else {
+      if(rec.lv<D){ rec.pv=rec.lv; rec.lv=D; ch=true; }
+      if(full && rec.ts!==liveTs){ arrDiff(rec, arrKeys(liveRecent), D); ch=true; }
+      for(const k in rec.g) if(D-rec.g[k][1]>ARR_KEEP){ delete rec.g[k]; ch=true; }   // absent depuis plus de 30 jours : oublié
+    }
+    if(ch) cacheSet(ARRKEY, rec);
+    const n={}; for(const k in rec.s){ const d=rec.s[k]; if(d>0 && D-d<=ARR_DAYS) n[k]=d; }
+    const sum={t0:rec.t0, lv:rec.lv, pv:rec.pv, n}, js=JSON.stringify(sum), old=arrSum?JSON.stringify(arrSum):'';
+    try{ performance.measure('bb-arrivees',{start:t0}); }catch(e){}
+    if(js===old && !ch) return;
+    try{ localStorage.setItem(ARRSUM, js); }catch(e){}
+    arrSum=sum; arrSetNew(n);
+    if(js!==old) arrRefresh();
+  }
+  /* source de la rangée et du filtre de Découvrir : vrais arrivages (au moins 3), sinon repli (dates de sortie) pendant les 7 premiers jours */
+  function arrSource(){
+    const D=today(), fbOk=!arrSum || D-arrSum.t0<ARR_DAYS, key=[arrVer, D, DATA, fbOk, arrNew];
+    if(arrSrc.key && key.every((v,i)=>v===arrSrc.key[i])) return arrSrc;
+    let map=arrNew, fb=false;
+    if(arrNew.size<3 && fbOk){
+      if(arrFbList.data!==DATA) arrFbList={data:DATA, items:DATA.filter(m=>m.rd)};   // quelques titres seulement portent leur date exacte
+      const fm=new Map(); for(const m of arrFbList.items){ const d=isoDay(m.rd); if(d<=D && D-d<=ARR_FB) fm.set(fk(m), d); }
+      if(fm.size){ map=fm; fb=true; }
+    }
+    return arrSrc={key, map, fb};
+  }
+  function arrItems(){   // titres de la rangée : mêmes règles que les autres rangées, plus récents d'abord puis meilleure note
+    const src=arrSource(), out=[];
+    for(const [k,d] of src.map){ const m=byK.get(k); if(m && inHome(m)) out.push({m,d}); }
+    out.sort((a,b)=>b.d-a.d || wr(b.m)-wr(a.m) || (b.m.pop||0)-(a.m.pop||0));
+    return {src, list:out};
+  }
+  function arrHTML(){
+    const {src, list}=arrItems();
+    if(list.length<3) return '';   // (pas d'emplacement vide : il décalerait le rendu différé des rangées, #rails>.rail:nth-child(n+3))
+    let sub='';
+    if(src.fb) sub=`Sorties des ${ARR_FB} derniers jours`;
+    else if(arrSum){ const D=today(), pv=arrSum.lv<D ? arrSum.lv : arrSum.pv, n=pv>0 ? list.filter(x=>x.d>pv).length : 0;   // dernière visite = jour du lancement précédent
+      if(n) sub=`${n} nouveau${n>1?'x':''} depuis ta dernière visite`; }
+    return rail('arrivals','🆕 Arrivés cette semaine', list.map(x=>x.m), false, {id:'arrBox', sub});
+  }
+  /* badges « Nouveau » des cartes déjà affichées (rangées, grille, liste) : seulement ce qui est dans le DOM */
+  function paintNew(root){
+    if(!root) return;
+    root.querySelectorAll('.rcard[data-uid],.tile[data-uid],.card[data-uid]').forEach(el=>{
+      const m=byUid.get(el.dataset.uid), on=!!m && isNew(m), b=el.querySelector('.nbadge');
+      if(on && !b){ const host=el.querySelector('.rposter')||el.querySelector('.tl')||el, r=host.querySelector(':scope>.badge-rate');
+        if(r) r.insertAdjacentHTML('afterend', NBADGE); else host.insertAdjacentHTML('beforeend', NBADGE); }
+      else if(!on && b) b.remove();
+    });
+  }
+  /* données d'arrivée changées (relevé, rafraîchissement du catalogue) : rangée remplacée sur place, sans saut de défilement */
+  function arrRefresh(){
+    arrVer++;
+    if(booting) return;
+    const rails=$('rails'), box=document.getElementById('arrBox');
+    if(tab==='home' && !isOpen('swipe') && heroItems.length && rails.firstElementChild){
+      const html=arrHTML();
+      if(box || html){
+        const fy=document.getElementById('fyBox'), nx=box ? box.nextElementSibling : fy ? fy.nextElementSibling : rails.firstElementChild;   // place : juste après « Pour toi »
+        const top=box ? box.getBoundingClientRect().top : nx ? nx.getBoundingClientRect().top : 0, a0=nx ? nx.getBoundingClientRect().top : 0;
+        const sc=box && box.querySelector('.rscroll'), x=sc?sc.scrollLeft:0;
+        const t=document.createElement('div'); t.innerHTML=html; const nb=t.firstElementChild;
+        const de=document.documentElement; de.style.overflowAnchor='none';   // compensation faite ici (Safari n'a pas l'ancrage du défilement)
+        if(box){ if(nb) box.replaceWith(nb); else box.remove(); } else rails.insertBefore(nb, nx);
+        if(top<0 && nx){ const d=nx.getBoundingClientRect().top-a0; if(d) window.scrollBy(0, d); }   // rangée au-dessus de l'écran : ce qui est affiché ne bouge pas
+        requestAnimationFrame(()=>{ de.style.overflowAnchor=''; });
+        if(nb){ const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x; bindRailArrows(); observePosters('home', nb, true); }
+      }
+      paintNew(rails);
+    } else dirty.home=true;
+    paintNew($('vList'));
+    if(state.arr){ if(tab==='discover') renderDiscover(); else discoverPending=true; }
+    else paintNew(resultsEl);
+  }
   let heroItems=[], heroIdx=0, heroKeepIdx=null;
   function renderHome(){
     $('homeTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode===homeMode?'true':'false'));
@@ -3001,6 +3152,7 @@ window.BB_BOOT=(function(){ try{
     const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m)));
     let html="";
     html+=forYouHTML(pool, used, fyBoot); fyBoot=false;   // « ✨ Pour toi » (ou l'invitation), en haut des rangées
+    html+=arrHTML();   // « 🆕 Arrivés cette semaine » (rien si moins de 3 titres)
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
     if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
     { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
@@ -3115,10 +3267,11 @@ window.BB_BOOT=(function(){ try{
   });
   /* « Voir tout » : ouvre Découvrir avec les filtres de la rangée */
   function seeAll(key){
-    Object.assign(state,{q:"",type:(homeMode==='film'||homeMode==='serie')?homeMode:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop"});
+    Object.assign(state,{q:"",type:(homeMode==='film'||homeMode==='serie')?homeMode:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",arr:false});
     $('q').value=""; syncQClear();
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
+    else if(key==='arrivals'){ state.arr=true; state.sort="rating"; }   // comme la rangée : plus récents d'abord, puis meilleure note
     else if(key==='classics'){ state.period=CLASS_PERIOD; state.sort="rating"; }
     else if(key==='foryou'){ state.cats=(fyShown&&fyShown.top)||[]; }   // tes genres préférés (profil de goût)
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];
