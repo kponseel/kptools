@@ -20,6 +20,7 @@ window.BB_BOOT=(function(){ try{
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://image.tmdb.org">
+<link rel="preconnect" href="https://image.tmdb.org" crossorigin><!-- le service worker recharge les affiches en CORS (cache hors ligne) -->
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 <link rel="dns-prefetch" href="https://www.omdbapi.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -241,6 +242,7 @@ window.BB_BOOT=(function(){ try{
   .skscroll{display:flex;gap:12px;padding:0 16px 4px;overflow:hidden;}
   .skrc{flex:0 0 124px;} .skrail.wide .skrc{flex-basis:150px;}
   .skposter{aspect-ratio:2/3;border-radius:16px;}
+  .skrail .sksub{display:block;height:12px;width:200px;margin:-6px 16px 16.7px;border-radius:5px;}   /* « Pour toi » : ligne « Parce que… » */
   .skrc .skl{height:11px;width:86%;margin-top:9px;border-radius:5px;} .skrc .skl+.skl{width:52%;margin-top:6px;}
   .sktile{aspect-ratio:2/3;border-radius:14px;}
   .skcardl{height:106px;flex:none;border-radius:14px;}
@@ -363,6 +365,8 @@ window.BB_BOOT=(function(){ try{
   .dactions .ghost{background:var(--bg3);color:var(--txt);border:1px solid var(--border);}
   .dactions .primary{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;}
   .dactions .danger{background:#e5354f;color:#fff;}
+  .dactions.dstack{flex-direction:column;}   /* choix multiples (import) : un bouton par ligne */
+  .dactions.dstack button{flex:none;min-height:48px;line-height:1.3;overflow-wrap:anywhere;}
 
   /* toast (retour discret + Annuler) */
   .toast{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(18px + var(--sb));z-index:120;transform:translateY(140%);opacity:0;
@@ -385,6 +389,8 @@ window.BB_BOOT=(function(){ try{
   .rclose{position:absolute;top:10px;left:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
     background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#fff;font-size:14px;}
   .rwatch{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+  .rbody .rhold{visibility:hidden;}   /* pendant le tirage : puces et boutons du titre gagnant, invisibles, gardent leur place (rien ne bouge au résultat) */
+  .rbody h3.rclamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* titres qui défilent : une seule ligne (pas de saut) */
   .rhead .wm{font-size:62px;font-weight:900;color:rgba(255,255,255,.18);}
   .rhead .rrate{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);color:var(--gold);font-weight:800;font-size:14px;padding:4px 9px;border-radius:9px;}
   .rbody{padding:15px 16px 16px;}
@@ -662,6 +668,27 @@ window.BB_BOOT=(function(){ try{
   .rcard .rt2{display:block;margin-top:7px;font-size:12.5px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .rcard .rm{display:block;margin-top:2px;font-size:11px;color:var(--dim);}
   .rail.wide .rcard{flex-basis:150px;}
+  .rsub{margin:-8px 0 10px;padding:0 16px;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rsub b{color:var(--txt);font-weight:700;}
+  /* badge « Nouveau » (arrivés cette semaine) : pastille sombre comme la note, posée sur l'affiche (lisible dans les 3 thèmes) */
+  .nbadge{position:absolute;display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);
+    color:#fff;font-size:10.5px;font-weight:800;line-height:1.25;padding:3px 6px;border-radius:8px;pointer-events:none;}
+  .nbadge::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent2);}
+  .tile .nbadge{top:44px;left:6px;right:auto;font-size:10px;padding:2px 5px 2px 4px;gap:3px;} .tile .nbadge::before{width:5px;height:5px;}   /* tuiles : sous le cœur (la note reste en haut à droite, même sur les tuiles étroites) */
+  .rposter .nbadge{bottom:6px;left:6px;}   /* rangées : en bas à gauche (le titre est sous l'affiche), loin de la note */
+  .card .tl .nbadge{position:static;flex:none;margin-top:1px;}
+  .dchips .dnew{display:inline-flex;align-items:center;gap:6px;border-color:var(--accent2);}
+  .dchips .dnew::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent2);}
+  /* invitation « Pour toi » (moins de 3 titres aimés) : discrète, ouvre le Swipe */
+  .fyinv{margin-top:22px;}
+  .fyinvite{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px;min-height:56px;padding:12px 14px;text-align:left;cursor:pointer;
+    font:inherit;color:var(--txt);background:var(--bg2);background:color-mix(in srgb,var(--accent) 8%,var(--bg2));border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:16px;}
+  .fyinvite .fyico{flex:0 0 auto;font-size:22px;}
+  .fyinvite .fytxt{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--dim);}
+  .fyinvite .fytxt b{display:block;font-size:14px;font-weight:800;color:var(--txt);margin-bottom:1px;}
+  .fyinvite .fygo{flex:0 0 auto;font-size:13px;font-weight:800;color:var(--txt);white-space:nowrap;}
+  .fyinvite:active{transform:scale(.99);}
+  @media (hover:hover){ .fyinvite:hover{border-style:solid;} }
 
   /* barre d'onglets du bas */
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;
@@ -714,7 +741,8 @@ window.BB_BOOT=(function(){ try{
   .pcard{display:flex;align-items:center;gap:14px;margin:6px 16px 0;padding:16px;border-radius:20px;border:1px solid var(--border);
     background:linear-gradient(135deg,color-mix(in srgb,var(--accent2) 18%,var(--bg2)),var(--bg2));}
   .pcard .avatar{width:56px;height:56px;font-size:22px;}
-  .pcard .pn{font-size:18px;font-weight:800;}
+  .pcard .pn{font-size:18px;font-weight:800;overflow-wrap:anywhere;}
+  .pcard>div{min-width:0;}   /* prénom long (30 caractères, import) : passe à la ligne au lieu d'élargir la page */
   .pcard .py{font-size:12.5px;color:var(--dim);}
   .pcard .pillbtn{margin-left:auto;padding:10px 14px;font-size:13px;}
   .sgroup{margin:22px 16px 0;}
@@ -737,6 +765,16 @@ window.BB_BOOT=(function(){ try{
   .seg{display:flex;background:var(--bg3);border-radius:12px;padding:3px;flex:none;}
   .seg button{border:none;background:none;color:var(--dim);font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:36px;}
   .seg button[aria-pressed="true"]{background:var(--bg2);color:var(--txt);box-shadow:0 2px 8px -3px rgba(0,0,0,.6);}
+  /* tiroir « Transférer mes données » */
+  #xfer .sgroup{margin:16px 0 0;}
+  .xfnote{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--dim);}
+  .xfnote b{color:var(--txt);}
+  .xfpaste{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px;}
+  .xfpaste[hidden]{display:none;}
+  .xfpaste textarea{resize:vertical;min-height:84px;margin:0;font:inherit;font-size:16px;line-height:1.35;word-break:break-all;background:var(--bg);}
+  .xfpaste .pillbtn{min-height:48px;}
+  #xfErr{margin:12px 2px 0;}
+  body.pucinette #xfErr{color:#c8102e;}   /* rouge foncé lisible sur le fond clair */
   .pfoot{text-align:center;color:var(--dim);font-size:11.5px;line-height:1.6;padding:22px 24px 8px;}
   .stat{font-size:12px;color:var(--dim);display:inline-flex;align-items:center;gap:7px;}
 
@@ -948,6 +986,11 @@ window.BB_BOOT=(function(){ try{
     <div class="back" data-close></div>
     <div class="box" id="exclBox"></div>
   </div>
+  <!-- Transférer mes données -->
+  <div class="ov bs" id="xfer" role="dialog" aria-modal="true" aria-label="Transférer mes données">
+    <div class="back" data-close></div>
+    <div class="box" id="xferBox"></div>
+  </div>
   <!-- Filtres -->
   <div class="ov bs" id="filters" role="dialog" aria-modal="true" aria-label="Filtres">
     <div class="back" data-close></div>
@@ -989,8 +1032,14 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.4.0", APP_DATE = "2026-12-06";
+  const APP_VERSION = "3.5.0", APP_DATE = "2026-12-07";
   const CHANGELOG = [
+    ["3.5.0","2026-12-07",["✨ Rangée « Pour toi » : des suggestions d'après ta liste et les titres que tu as masqués",
+      "🆕 « Arrivés cette semaine » : les titres arrivés depuis peu, avec un badge « Nouveau »",
+      "📦 Transférer mes données (Profil) : ta liste et tes réglages vers un autre téléphone, par lien, code ou fichier, sans serveur",
+      "🖼️ Affiches gardées hors ligne : les affiches déjà vues s'affichent même sans réseau",
+      "Roulette : plus rien ne bouge au moment du résultat",
+      "L'ancienne rangée « Nouveautés » prend l'emoji 📅"]],
     ["3.4.0","2026-12-06",["Plus rapide : l'Accueil s'affiche dès l'ouverture (emplacements animés pendant le chargement), 2e lancement 40 % plus rapide",
       "Recherche plus fluide pendant la frappe",
       "Affiches à la bonne taille selon l'écran : plus nettes sur téléphone, plus légères sur ordinateur et en économie de données",
@@ -1139,21 +1188,23 @@ window.BB_BOOT=(function(){ try{
   /* ---- boîte de dialogue maison (Promise) : remplace alert / confirm / prompt ---- */
   let dlgDone=null;
   let dlgChecked=false;   // état de la case à cocher du dernier dialogue validé
-  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null, check=""}){
+  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null, check="", choices=null}){   // choices : [{v, label, main}] -> résout v (Annuler : false)
     return new Promise(resolve=>{
       if(dlgDone) dlgDone(undefined);
       const fail = inputs ? null : false;
       $('dlgBox').innerHTML = `${title?`<h3>${title}</h3>`:''}${msg?`<p>${msg}</p>`:''}
         ${(inputs||[]).map((f,i)=>`${f.label?`<label for="dlgIn${i}">${f.label}</label>`:''}<input class="lginput" id="dlgIn${i}" type="text" placeholder="${esc(f.placeholder||'')}" value="${esc(f.value||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`).join("")}
         ${check?`<label class="dcheck"><input type="checkbox" id="dlgChk"><span>${check}</span></label>`:''}
-        <div class="dactions">${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}<button type="button" class="${danger?'danger':'primary'}" id="dlgOk">${ok}</button></div>`;
+        ${choices?`<div class="dactions dstack">${choices.map((c,i)=>`<button type="button" class="${c.main?'primary':'ghost'}" data-choice="${i}">${c.label}</button>`).join("")}${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}</div>`
+        :`<div class="dactions">${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}<button type="button" class="${danger?'danger':'primary'}" id="dlgOk">${ok}</button></div>`}`;
       dlgChecked=false;
       dlgDone = v => { dlgDone=null; if(isOpen('dlg')) closeOv('dlg'); resolve(v===undefined?fail:v); };
       if(cancel) $('dlgNo').onclick=()=>dlgDone(fail);
-      $('dlgOk').onclick=()=>{ if(check) dlgChecked=$('dlgChk').checked; dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true); };
+      if(choices) $('dlgBox').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>dlgDone(choices[+b.dataset.choice].v));
+      else $('dlgOk').onclick=()=>{ if(check) dlgChecked=$('dlgChk').checked; dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true); };
       $('dlgBox').querySelectorAll('input.lginput').forEach(inp=>inp.addEventListener('keydown',e=>{ if(e.key==='Enter') $('dlgOk').click(); }));
       openOv('dlg');
-      if(!inputs) setTimeout(()=>{ try{ $('dlgOk').focus({preventScroll:true}); }catch(e){} }, 50);
+      if(!inputs) setTimeout(()=>{ try{ ($('dlgOk')||$('dlgBox').querySelector('[data-choice]')).focus({preventScroll:true}); }catch(e){} }, 50);
     });
   }
   ON_CLOSE.dlg = () => { if(dlgDone) dlgDone(undefined); };
@@ -1186,6 +1237,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
+  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
   /* clés « type|titre » : un film et une série du même nom ne sont plus confondus.
@@ -1193,9 +1245,9 @@ window.BB_BOOT=(function(){ try{
   const fk = m => `${m.type}|${m.t}`, lk = m => `?|${m.t}`;
   const keyTitle = k => k.replace(/^(film|serie|\?)\|/,'');
   /* favoris (par profil) */
-  let favs = new Set();
+  let favs = new Set(), tasteVer=0, hidVer=0;   // tasteVer : change à chaque modif. de Ma liste / des masqués (rangée « Pour toi »)
   const isFav = m => favs.size>0 && (favs.has(fk(m)) || favs.has(lk(m)));
-  const saveFavs = () => store(pkey('fav'),JSON.stringify([...favs]));
+  const saveFavs = () => { tasteVer++; return store(pkey('fav'),JSON.stringify([...favs])); };
   function toggleFav(m){ if(isFav(m)){ favs.delete(fk(m)); favs.delete(lk(m)); } else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
   let sheetFavSync=null;   // posé par la fiche ouverte
   /* met à jour TOUS les cœurs de ce titre (grille, liste, carrousel, fiche), quelle que soit la vue d'où vient le changement */
@@ -1204,7 +1256,7 @@ window.BB_BOOT=(function(){ try{
     document.querySelectorAll(`[data-fav="${sel}"]`).forEach(b=>{ b.classList.toggle('on',on); b.textContent=on?'♥':'♡'; b.setAttribute('aria-pressed',on); });
     if(sheetFavSync) sheetFavSync(k);
   }
-  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; }
+  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; tasteVer++; scheduleFY(); }
 
   /* ---- FILTRES PERMANENTS (par profil) : genres et langues originales à ne jamais afficher ----
      Nouveau profil : aucun filtre. Profils existant avant la 3.1.0 : Horreur + Animation, qu'ils excluaient déjà. */
@@ -1241,7 +1293,7 @@ window.BB_BOOT=(function(){ try{
     if(ok && dlgChecked){ setConfirmHide(false); hideNoteOnce=true; }   // signalé DANS la notification « masqué / Annuler » (qui reste 5 s)
     return ok;
   }
-  const saveHidden = () => store(pkey('hide'),JSON.stringify([...hidden]));
+  const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])); };
   function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
   function removeHidden(m){ hidden.delete(fk(m)); hidden.delete(lk(m)); saveHidden(); }
   /* migration : anciennes clés (titre seul) -> « ?|titre », puis « type|titre » quand le titre est dans le catalogue */
@@ -1260,7 +1312,7 @@ window.BB_BOOT=(function(){ try{
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
 
-  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false};
+  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false,arr:false};   // arr : seulement « Arrivés cette semaine » (Voir tout)
 
   /* plateformes sélectionnées (multi, min 1, par profil) — défaut : Netflix + Prime */
   let platSel=new Set(["netflix","prime"]);
@@ -1359,6 +1411,7 @@ window.BB_BOOT=(function(){ try{
         if(!ex.lang && m.lang) ex.lang=m.lang;
         if(!ex.bd && m.bd) ex.bd=m.bd;
         if((m.votes||0)>(ex.votes||0)) ex.votes=m.votes;
+        if(!ex.rd && m.rd) ex.rd=m.rd;
       } else { map.set(key, {...m, plats:[m.plat]}); }
     }
     const out=[...map.values()];
@@ -1528,9 +1581,10 @@ window.BB_BOOT=(function(){ try{
   const warmSearch=()=>{ if(sIdx.data!==DATA) (window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>searchIdx(),{timeout:300}); };
   /* titres avant filtres du panneau : recherche (test le moins cher, en premier), masqués, plateformes, « Ma liste » */
   function basePool(){
-    const q=norm(state.q.trim()), IX=q?searchIdx():null;
+    const q=norm(state.q.trim()), IX=q?searchIdx():null, AM=state.arr?arrSource().map:null;
     return DATA.filter((m,i)=>{
       if(IX && !(IX.t[i].includes(q)||IX.g[i].includes(q))) return false;
+      if(AM && !AM.has(fk(m))) return false;
       if(blocked(m)) return false;
       if(!m.plats.some(p=>platSel.has(p))) return false;
       if(state.favOnly && !isFav(m)) return false;
@@ -1594,13 +1648,14 @@ window.BB_BOOT=(function(){ try{
   }
 
   function computeFiltered(){
-    filtered = basePool().filter(m=>matchF(m,state)).sort(SORTERS[state.sort]||SORTERS.pop);
+    const S=SORTERS[state.sort]||SORTERS.pop, AM=state.arr?arrSource().map:null;
+    filtered = basePool().filter(m=>matchF(m,state)).sort(AM ? (a,b)=>(AM.get(fk(b))||0)-(AM.get(fk(a))||0) || S(a,b) : S);   // nouveautés : les plus récentes d'abord
   }
 
   function tileHTML(m){
-    return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}" style="--g:${grad(m.t)}">
+    return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}${isNew(m)?', nouveau':''}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
-      ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}
+      ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}
       <button class="fav ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
       <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${m.plats.map(p=>`<span class="pdot ${p}" title="${PLAT[p]}"></span>`).join("")}${metaLine(m)}</span></span>
     </article>`;
@@ -1609,7 +1664,7 @@ window.BB_BOOT=(function(){ try{
     return `<article class="card" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" tabindex="0" role="button" style="--g:${grad(m.t)}">
       <div class="mini" data-t="${esc(m.t)}" data-poster><span class="wm">${initials(m.t)}</span></div>
       <div class="info">
-        <div class="tl"><h2>${esc(m.t)}</h2>${m.rating>0?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:''}</div>
+        <div class="tl"><h2>${esc(m.t)}</h2>${m.rating>0?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</div>
         <div class="meta">${[metaLine(m), (m.genre&&m.genre!=="—")?esc(m.genre):null].filter(Boolean).join(" · ")}</div>
         <div class="msyn" data-syn></div>
         <div class="tags">
@@ -1620,7 +1675,7 @@ window.BB_BOOT=(function(){ try{
     </article>`;
   }
 
-  const filtersActive = () => state.q || activeCount(state) || state.favOnly;
+  const filtersActive = () => state.q || activeCount(state) || state.favOnly || state.arr;
   /* render() : la grille de Découvrir, puis la vue affichée ; les autres vues seront redessinées à leur ouverture */
   let discoverPending=false;   // grille de Découvrir à redessiner (différée au lancement)
   const idle = f => window.requestIdleCallback ? requestIdleCallback(f,{timeout:1500}) : setTimeout(f,200);   // Safari : pas de requestIdleCallback
@@ -1633,7 +1688,7 @@ window.BB_BOOT=(function(){ try{
   let lastSig="";
   function renderDiscover(){
     discoverPending=false;
-    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly]);
+    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly,state.arr&&arrVer]);
     const keep = sig===lastSig, prevShown=shownN, y=window.scrollY; lastSig=sig;
     resultsEl.className = "results "+state.view;
     if(booting){   // catalogue en route : emplacements gris, sans filtrer la sélection curée
@@ -1693,7 +1748,7 @@ window.BB_BOOT=(function(){ try{
     toast("🗑️ Liste vidée", "Annuler", ()=>{ favs=new Set(backup); try{localStorage.setItem(pkey('fav'),JSON.stringify(backup));}catch(e){} updateFavChip(); render(); });
   }
   function resetFilters(){
-    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false});
+    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false,arr:false});
     $('q').value=""; syncQClear();
     updateFilterBtn(); render(); scrollToResults();
   }
@@ -1706,6 +1761,7 @@ window.BB_BOOT=(function(){ try{
   function renderActive(){
     const a=[];
     if(state.q.trim()) a.push(['q',`🔍 « ${esc(state.q.trim())} »`]);
+    if(state.arr) a.push(['arr','🆕 Arrivés cette semaine']);
     if(state.type!=="all") a.push(['type',TYPEMAP[state.type]]);
     state.cats.forEach(c=>a.push(['cat:'+c, CATLABEL[c]]));
     state.lang.forEach(l=>a.push(['lang:'+l, langLabel(l)]));
@@ -1720,6 +1776,7 @@ window.BB_BOOT=(function(){ try{
     if(k==='all'){ resetFilters(); return; }
     if(k==='q'){ state.q=""; $('q').value=""; syncQClear(); }
     else if(k==='type') state.type="all";
+    else if(k==='arr') state.arr=false;
     else if(k==='period') state.period="";
     else if(k.startsWith('cat:')) state.cats=state.cats.filter(x=>x!==k.slice(4));
     else if(k==='rating') state.minRating=0;
@@ -1978,7 +2035,7 @@ window.BB_BOOT=(function(){ try{
       <div class="dbody">
         <div class="ddate" id="sDate">${m.year||''}</div>
         <h1>${esc(m.t)}</h1>
-        <div class="dchips" id="sChips">${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
+        <div class="dchips" id="sChips">${isNew(m)?'<span class="dnew">Arrivé cette semaine</span>':''}${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
         <div class="drate">
           ${m.rating>0?`<span class="big"><span class="st">★</span> ${m.rating.toFixed(1)}<small>/10</small></span>`:'<span class="big" style="font-size:15px;color:var(--dim)">Pas encore noté</span>'}
           <small id="sVotes">${m.votes?`${kfmt(m.votes)} votes`:''}</small>
@@ -2015,7 +2072,7 @@ window.BB_BOOT=(function(){ try{
       if(d.date){ const dt=fmtDate(d.date);
         $('sDate').textContent = m.type==="film" ? `Sortie le ${dt}` : `Depuis ${d.date.slice(0,4)}${d.lastDate&&d.lastDate.slice(0,4)!==d.date.slice(0,4)?` – ${d.lastDate.slice(0,4)}`:''}`; }
       const extra=[]; if(d.runtime) extra.push(fmtRuntime(d.runtime)); if(d.seasons) extra.push(`${d.seasons} saison${d.seasons>1?'s':''}`); if(d.cert) extra.push(fmtCert(d.cert));
-      if(extra.length) $('sChips').insertAdjacentHTML('afterbegin', extra.map(c=>`<span>${esc(c)}</span>`).join(""));
+      if(extra.length){ const nw=$('sChips').querySelector('.dnew'); (nw||$('sChips')).insertAdjacentHTML(nw?'afterend':'afterbegin', extra.map(c=>`<span>${esc(c)}</span>`).join("")); }   // après « Arrivé cette semaine »
       if(d.votes) $('sVotes').textContent=`${kfmt(d.votes)} votes`;
       syn.textContent=d.overview||"Pas de résumé disponible en français."; syn.classList.toggle('empty',!d.overview);
       requestAnimationFrame(()=>{ const more=$('sMore'); if(more && syn.scrollHeight>syn.clientHeight+2){ more.hidden=false;   // texte coupé : « Lire la suite »
@@ -2081,17 +2138,18 @@ window.BB_BOOT=(function(){ try{
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
 
   /* ---- roulette ---- */
-  function rouletteCard(m,spinning){
+  function rouletteCard(m,spinning,pick){   // pick : titre gagnant (ses puces et boutons « Regarder sur… » gardent leur place, invisibles, pendant le tirage)
+    const w=spinning&&pick||m, hold=spinning?' rhold" aria-hidden="true" inert':'"';
     return `<div class="${spinning?'spinning':''}">
       <div class="rhead" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
         <button type="button" class="rclose" id="rClose" aria-label="Fermer">✕</button>
         ${m.rating>0?`<span class="rrate">★ ${m.rating.toFixed(1)}</span>`:''}</div>
       <div class="rbody">
         <div class="rkicker">${spinning?'On tire au sort…':'Ce soir, vous regardez'}</div>
-        <h3>${esc(m.t)}</h3>
+        <h3${spinning&&m!==pick?' class="rclamp"':''}>${esc(m.t)}</h3>
         <div class="rmeta">${metaLine(m)}</div>
-        <div class="rtags">${platPills(m)}${genrePills(m)}</div>
-        ${spinning?'':`<div class="rwatch">${watchBtns(m)}</div>`}
+        <div class="rtags${hold}>${platPills(w)}${genrePills(w)}</div>
+        <div class="rwatch${hold}>${watchBtns(w)}</div>
         <div class="ractions">
           <button type="button" class="btn-replay" id="rReplay">🎲 Rejouer</button>
           <button type="button" class="btn-ok" id="rInfo">ⓘ Voir la fiche</button>
@@ -2104,14 +2162,14 @@ window.BB_BOOT=(function(){ try{
     const base = tab==='discover' ? filtered : homePool();   // depuis l'Accueil : tout le catalogue choisi
     const pool=base.length>1 ? base.filter(x=>x!==lastPick) : base.slice();
     if(!pool.length) return;
-    const tok=++spinTok;
+    const tok=++spinTok, pick=pool[Math.floor(Math.random()*pool.length)];   // gagnant tiré d'avance : la dernière image du tirage le montre déjà
     openOv('roul');
     let i=0, delay=55; const n=REDUCED?0:16;
     (function step(){
       if(tok!==spinTok || !isOpen('roul')) return;   // un nouveau tirage a commencé, ou la fenêtre est fermée
-      const m=pool[Math.floor(Math.random()*pool.length)];
+      const m=i>=n-1 ? pick : pool[Math.floor(Math.random()*pool.length)];
       const last = i>=n;
-      $('roulBox').innerHTML = rouletteCard(m,!last);
+      $('roulBox').innerHTML = rouletteCard(m,!last,pick);   // résultat = même mise en page que la dernière image : rien ne bouge (puces, boutons)
       $('rClose').onclick=()=>closeOv('roul');
       if(!last){ i++; delay*=1.13; setTimeout(step,delay); return; }
       lastPick=m;
@@ -2380,7 +2438,7 @@ window.BB_BOOT=(function(){ try{
   const CLASS_PAGES = 15, CLASS_MINVOTES = 200, CLASS_TTL = 30*24*3600*1000;   // top 300 par plateforme et par type
   const CLASS_PERIOD = `${CLASS_FROM}-${CLASS_TO}`;
   let liveTs = 0, liveBusy = false, isLive = false;
-  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false;
+  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false, recentProv = false;   // recentProv : 1res pages seulement (1er lancement)
 
   /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
      Repli sur localStorage si IndexedDB est indisponible ; l'ancien cache localStorage est migré puis effacé. */
@@ -2469,8 +2527,10 @@ window.BB_BOOT=(function(){ try{
       genre, id: r.id,
       lang: (r.original_language||"").toLowerCase(), votes: r.vote_count||0,
       bd: r.backdrop_path||"",
-      poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "" };
+      poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "",
+      ...(date && date>=RD_FROM ? {rd:date} : {}) };   // date exacte : seulement les sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
   }
+  const RD_FROM = new Date(NOW-45*864e5).toISOString().slice(0,10);
   let gmapCache=null;
   async function fetchCatalog(o, onFirst){   // -> {items, failed} ; onFirst(titres des 1res pages), une fois les 6 reçues
     const ctx={failed:0};
@@ -2556,8 +2616,9 @@ window.BB_BOOT=(function(){ try{
     if(homeFirst && tab!=='discover'){ dirty.home=dirty.list=dirty.profile=true; renderTab(tab); discoverPending=true; idle(ensureDiscover); }
     else render();
     setStatus(liveStatus(),'live');
+    scheduleArr();   // « Arrivés cette semaine » : relevé en temps libre
   }
-  function applyLive(items){ liveRecent=items; applyCatalog(); }
+  function applyLive(items){ liveRecent=items; recentProv=false; applyCatalog(); }
   /* classiques : cache (affichage immédiat) puis téléchargement discret s'il manque ou a plus d'un mois */
   async function loadClassics(force, cacheRead){   // cacheRead : cache déjà lu (lancement), on télécharge directement
     if(!tmdbKey || classicsBusy || !liveRecent.length) return;
@@ -2587,7 +2648,7 @@ window.BB_BOOT=(function(){ try{
     setStatus(silent ? 'Mise à jour du catalogue…' : LOADING, 'busy');
     let provisional=false;   // 1er lancement : on affiche les 1res pages (les plus populaires) dès qu'elles arrivent, sans les garder en cache
     const onFirst = !silent && booting ? items=>{ if(!booting || !items.length) return;
-      liveTs=Date.now(); liveRecent=items; provisional=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
+      liveTs=Date.now(); liveRecent=items; provisional=recentProv=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
     try{
       const {items, failed} = await fetchCatalog(RECENT_OPTS(), onFirst);
       if(!items.length) throw new Error("catalogue vide");
@@ -2606,7 +2667,7 @@ window.BB_BOOT=(function(){ try{
     }finally{ liveBusy=false; syncStatus(); }
   }
   function showCached(c, cl, force){
-    liveTs=c.ts||0; liveRecent=c.items;
+    liveTs=c.ts||0; liveRecent=c.items; recentProv=false;
     if(cl){ classicsTs=cl.ts||0; liveClassics=cl.items; }
     applyCatalog(true);                                       // affichage immédiat depuis le cache (récents + classiques en une fois)…
     if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
@@ -2713,7 +2774,7 @@ window.BB_BOOT=(function(){ try{
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ PROF_SUFS.forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2724,7 +2785,7 @@ window.BB_BOOT=(function(){ try{
       <div class="setup">
         ${profiles.length?`<div class="lbl">Profils</div><div class="proflist">${profiles.map(p=>`
           <button class="profbtn ${p.id===curProf?'cur':''}" data-id="${p.id}">
-            <span class="pavatar">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)} · ${p.year}
+            <span class="pavatar">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${p.year?` · ${p.year}`:''}
             <span class="pdel" data-del="${p.id}" title="Supprimer ce profil">✕</span>
           </button>`).join("")}</div>`:''}
         ${canAdd?`
@@ -2805,23 +2866,274 @@ window.BB_BOOT=(function(){ try{
   /* ====================== ACCUEIL : carrousel + rangées ====================== */
   let homeMode='trend';
   const inPlats = m => m.plats.some(p=>platSel.has(p));
-  function homePool(){
-    return DATA.filter(m=>!blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true));
-  }
+  const inHome = m => !blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true);
+  function homePool(){ return DATA.filter(inHome); }
   /* « Mieux notés » : on écarte les notes TMDB peu fiables (trop peu de votes) */
   const reliable = pool => { const hv=pool.some(m=>m.votes!=null); return hv ? pool.filter(m=>(m.votes||0)>=80) : pool; };
   const catShort = m => catsOf(m).slice(0,2).map(c=>CATS.find(x=>x[0]===c)[2]);
   function railCard(m){
     return `<button type="button" class="rcard" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}">
-      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}</span>
+      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</span>
       <span class="rt2">${esc(m.t)}</span><span class="rm">${metaLine(m)}</span></button>`;
   }
-  function rail(key,title,items,wide){
+  function rail(key,title,items,wide,x){   // x : {id, sub} (facultatif : identifiant de la section, ligne sous le titre)
     if(items.length<3) return "";
-    return `<section class="rail${wide?' wide':''}"><div class="rhd"><h3>${title}</h3><button type="button" data-more="${esc(key)}">Voir tout ›</button></div>
+    return `<section class="rail${wide?' wide':''}"${x&&x.id?` id="${x.id}"`:''}><div class="rhd"><h3>${title}</h3><button type="button" data-more="${esc(key)}">Voir tout ›</button></div>${x&&x.sub?`<p class="rsub">${x.sub}</p>`:''}
       <div class="rwrap"><button type="button" class="navarrow prev" data-scroll="-1" aria-label="Défiler vers la gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="rscroll">${items.slice(0,18).map(railCard).join("")}</div>
         <button type="button" class="navarrow next" data-scroll="1" aria-label="Défiler vers la droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`;
+  }
+  /* ---- « ✨ Pour toi » : suggestions d'après les goûts du profil ----
+     Signaux : ♥ = Ma liste (Swipe compris), ✕ = masqués (le ✕ du Swipe masque). Profil de goût par genre, langue VO, film/série,
+     époque, plateforme : « lift » lissé (part chez tes ♥ / part dans le catalogue), donc un gros genre (Drame) ne domine pas.
+     Masqués : poids négatifs plus faibles. Score = affinité + note fiable + un peu de popularité, puis diversité (plafond par genre principal).
+     Mémorisé : recalculé seulement quand Ma liste, les masqués, les filtres permanents, les plateformes ou le catalogue changent. */
+  const FY_N=18, FY_MIN=3;
+  const eraOf = y => !y ? 'u' : y>=2020 ? 'e20' : y>=2010 ? 'e10' : y>=2000 ? 'e00' : y>=1990 ? 'e90' : y>=1980 ? 'e80' : 'old';
+  const FY_DW=[1, .7, .35, .35, .15];   // poids : genres, langue VO, film/série, époque, plateformes
+  const fyLang = m => m.lang||'?';
+  var fyMemo={key:null, out:null}, fyBase={key:null}, fyRaf=0, fyShown=null, fyBoot=true;   // var : scheduleFY peut être appelé avant cette ligne (chargement du profil)
+  function fyKey(){ return [tasteVer, favs.size, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.l.join(), homeMode, DATA.length, liveClassics.length]; }
+  const fyFresh = key => !!fyMemo.out && fyMemo.data===DATA && fyMemo.favs===favs && fyMemo.hidden===hidden && key.every((v,i)=>v===fyMemo.key[i]);
+  function forYou(pool){
+    const key=fyKey();
+    if(fyFresh(key)) return fyMemo.out;
+    const t0=performance.now(), out=computeForYou(pool); fyMemo={key, data:DATA, favs, hidden, out};
+    try{ performance.measure('bb-pourtoi',{start:t0}); }catch(e){}   // durée du calcul (outils de dév., tests)
+    return out;
+  }
+  function computeForYou(pool){
+    const seen=new Set(), take=keys=>{ const r=[]; for(const k of keys){ const m=byKey(k); if(m && !seen.has(m)){ seen.add(m); r.push(m); } } return r; };
+    const liked=take(favs), disliked=take(hidden);
+    if(liked.length<FY_MIN || !pool.length) return {liked, items:[], top:[]};
+    const N=pool.length, L=liked.length, H=disliked.length, A=1.5;   // A : lissage (quelques ♥ ne donnent pas des poids extrêmes)
+    // parts : chaque titre compte 1, réparti entre ses valeurs (un titre à 2 genres = ½ + ½) ; 0 genre, 1 langue, 2 type, 3 époque, 4 plateformes
+    const add1=(mp,x)=>mp.set(x,(mp.get(x)||0)+1);
+    const addN=(mp,v)=>{ const w=1/v.length; for(let i=0;i<v.length;i++) mp.set(v[i],(mp.get(v[i])||0)+w); };
+    const count=list=>{ const c=[new Map(),new Map(),new Map(),new Map(),new Map()];
+      for(const m of list){ const g=catsOf(m); if(g.length) addN(c[0],g); add1(c[1],fyLang(m)); add1(c[2],m.type); add1(c[3],eraOf(m.year)); if(m.plats.length) addN(c[4],m.plats); }
+      return c; };
+    // parts du catalogue : inchangées quand seule Ma liste change (♥ / retrait : on ne refait que le score)
+    const bk=[DATA, hidden, hidVer, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.l.join(), homeMode, N];
+    if(!fyBase.key || bk.some((v,i)=>v!==fyBase.key[i])) fyBase={key:bk, c:count(pool)};
+    const base=fyBase.c, lc=count(liked), hc=H?count(disliked):null;
+    const W=base.map((bm,d)=>{ const w=new Map(), dw=FY_DW[d];
+      for(const x of new Set([...bm.keys(), ...lc[d].keys(), ...(hc?hc[d].keys():[])])){
+        const p=Math.max(bm.get(x)||0, 1)/N;
+        let v=Math.log(((lc[d].get(x)||0)+A*p)/(L+A)/p);   // > 0 : plus présent chez tes ♥ que dans le catalogue
+        if(hc){ const n=Math.log(((hc[d].get(x)||0)+A*p)/(H+A)/p); if(n>0) v-=0.4*n*Math.min(1,H/3); }   // masqués : pénalité plus faible
+        w.set(x, Math.max(-1.5, Math.min(2, v))*dw);
+      }
+      return w; });
+    const miss=FY_DW.map(dw=>Math.log(A/(L+A))*dw);   // valeur absente de tes ♥ (et du catalogue)
+    const [wG,wL,wT,wE,wP]=W, get=(w,x,d)=>{ const y=w.get(x); return y===undefined?miss[d]:y; };
+    let maxPop=1; for(const m of pool) if((m.pop||0)>maxPop) maxPop=m.pop;
+    const lmp=Math.log1p(maxPop), C=6.5, M=150, sc=new Float64Array(N);
+    const favT=new Set(); for(const k of favs) favT.add(keyTitle(k));   // test rapide par titre avant isFav (qui fabrique des clés)
+    for(let j=0;j<N;j++){ const m=pool[j];
+      if(favT.has(m.t) && isFav(m)){ sc[j]=-1e9; continue; }   // (masqués et filtres permanents : déjà hors de homePool)
+      let a=0; const g=catsOf(m);
+      if(g.length){ let mx=-9, sum=0; for(let i=0;i<g.length;i++){ const y=get(wG,g[i],0); sum+=y; if(y>mx) mx=y; } a+=0.65*mx+0.35*sum/g.length; }   // le meilleur genre compte plus
+      a+=get(wL,fyLang(m),1)+get(wT,m.type,2)+get(wE,eraOf(m.year),3);
+      let mp=miss[4]; for(let i=0;i<m.plats.length;i++){ const y=get(wP,m.plats[i],4); if(y>mp) mp=y; } a+=mp;
+      const r=m.rating||0, q=m.votes!=null ? (m.votes*r+M*C)/(m.votes+M) : (r||C-1);   // note pondérée par le nombre de votes
+      sc[j]=a+0.8*Math.max(0,Math.min(1.2,(q-5.5)/3))+0.3*Math.log1p(m.pop||0)/lmp;
+    }
+    // les 160 meilleurs seulement (seuil par tri numérique, sans tout trier en objets)
+    const K=Math.min(160,N), th=sc.slice().sort()[N-K], cand=[];
+    for(let j=0;j<N;j++) if(sc[j]>=th && sc[j]>-1e8) cand.push({m:pool[j], s:sc[j], g:catsOf(pool[j])[0]||'?'});
+    cand.sort((x,y)=>y.s-x.s);
+    // diversité : malus par titre déjà choisi du même genre principal, plafond, pas 3 de suite
+    const pick=[], cnt={}, CAP=Math.ceil(FY_N*0.45), used=new Set(), OUT=FY_N+12;
+    while(pick.length<OUT && used.size<cand.length){
+      let best=-1, bs=-1e9; const l1=pick.length?pick[pick.length-1].g:null, l2=pick.length>1?pick[pick.length-2].g:null;
+      for(let i=0;i<cand.length;i++){ if(used.has(i)) continue; const c=cand[i], n=cnt[c.g]||0;
+        if(n>=CAP) continue;
+        const s=c.s-0.15*n-(c.g===l1&&c.g===l2?1:0);
+        if(s>bs){ bs=s; best=i; } }
+      if(best<0) break;
+      used.add(best); const c=cand[best]; cnt[c.g]=(cnt[c.g]||0)+1; pick.push(c);
+    }
+    const top=[...wG.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
+    return {liked, items:pick.map(c=>c.m), top};
+  }
+  /* titre aimé le plus proche d'une suggestion (genres, langue, type, époque, plateforme) ; à égalité, le plus récemment ajouté */
+  function closestLiked(m, liked){
+    const cm=catsOf(m); let best=null, bs=-1;
+    for(const l of liked){ const cl=catsOf(l), inter=cl.filter(c=>cm.includes(c)).length, uni=new Set([...cl,...cm]).size||1;
+      const s=2*inter/uni + (l.lang===m.lang?1:0) + (l.type===m.type?.5:0) + (eraOf(l.year)===eraOf(m.year)?.4:0) + (l.plats.some(p=>m.plats.includes(p))?.2:0);
+      if(s>=bs){ bs=s; best=l; } }
+    return best;
+  }
+  function forYouHTML(pool, used, defer){
+    if(defer && favs.size>=FY_MIN && !fyFresh(fyKey())){   // démarrage : calcul pendant un temps libre, emplacement gris de même taille en attendant
+      requestAnimationFrame(()=>(window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>refreshFY(), {timeout:400}));   // après la 1re image
+      return `<div class="skrail wide" id="fyBox" data-fysk aria-hidden="true"><span class="sk skhd"></span><span class="sk sksub"></span><div class="skscroll">${skN(6,'<div class="skrc"><span class="sk skposter"></span><span class="sk skl"></span><span class="sk skl"></span></div>')}</div></div>`;
+    }
+    const fy=forYou(pool); fyShown=fy;
+    if(fy.liked.length<FY_MIN){   // pas assez de goûts : petite invitation (ouvre le Swipe)
+      const n=fy.liked.length;
+      return `<section class="fyinv" id="fyBox"><button type="button" class="fyinvite" data-fyswipe>
+        <span class="fyico" aria-hidden="true">✨</span><span class="fytxt"><b>Pour toi${n?` · ${n}/${FY_MIN}`:''}</b>Ajoute ${FY_MIN} titres à Ma liste ou essaie le Swipe pour recevoir des suggestions</span>
+        <span class="fygo" aria-hidden="true">💘 ›</span></button></section>`;
+    }
+    const items=fy.items.filter(m=>!used.has(uidOf(m))).slice(0,FY_N);
+    if(items.length<3) return `<div id="fyBox" hidden></div>`;   // garde la place pour la mise à jour sur place
+    const why=closestLiked(items[0], fy.liked);
+    return rail('foryou','✨ Pour toi',items,true,{id:'fyBox', sub:why?`Parce que tu as aimé <b>${esc(why.t)}</b>`:''});
+  }
+  /* Ma liste ou masqués modifiés : seule la rangée « Pour toi » est redessinée (Accueil visible) ; sinon l'Accueil le sera à son ouverture */
+  function scheduleFY(){ if(!fyRaf) fyRaf=requestAnimationFrame(()=>{ fyRaf=0; refreshFY(); }); }
+  function refreshFY(){
+    const box=document.getElementById('fyBox'), sk=!!(box && box.hasAttribute('data-fysk'));
+    if(booting || !box || (!sk && (tab!=='home' || isOpen('swipe')))) return;   // Swipe : redessin complet à sa fermeture ; emplacement gris : toujours rempli
+    const pool=homePool(), fy=forYou(pool); if(fy===fyShown && !sk) return;   // déjà à jour (ex. render() vient de passer)
+    const sc=box.querySelector('.rscroll'), x=sc?sc.scrollLeft:0;
+    const t=document.createElement('div'); t.innerHTML=forYouHTML(pool, new Set(heroItems.map(uidOf)));
+    const nb=t.firstElementChild; box.replaceWith(nb);
+    const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x;
+    bindRailArrows(); observePosters('home', nb, true);
+  }
+  /* ---- « 🆕 Arrivés cette semaine » : titres vus pour la 1re fois dans le catalogue récent ----
+     Mémoire globale à l'appareil (comme le catalogue), IndexedDB via cacheGet/cacheSet : {v, t0 : 1er relevé, u : dernier relevé, ts : catalogue relevé,
+     lv / pv : jour du lancement en cours / du précédent, s:{fk: jour de 1re vue, 0 = déjà là au 1er relevé}, g:{fk:[1re vue, dernière vue]} (sortis du catalogue)}.
+     Jours entiers depuis 1970 (date locale). Règles :
+     - seul l'étage récent compte, et seulement complet (pas les 1res pages du 1er lancement, pas un catalogue à pages perdues) : les classiques
+       (2e étage, arrivés en arrière-plan) ne sont jamais « nouveaux » ;
+     - 1er relevé = référence : rien n'est nouveau ; en attendant (7 premiers jours), repli sur les dates de sortie des 14 derniers jours ;
+     - un titre sorti du catalogue puis revenu (moins de 30 jours) garde sa 1re vue ; au-delà de 30 jours d'absence, il est oublié ;
+     - afflux anormal d'un coup (> 10 % du catalogue, au moins 50 : l'étage s'agrandit) ou fin d'une liste plafonnée à MAXPAGES
+       (le tri par popularité y fait entrer et sortir des titres) : enregistrés comme déjà là.
+     Nouveau = 1re vue il y a 7 jours au plus. Un petit résumé (les nouveautés seules) est gardé en localStorage : rangée et badges dès la 1re image,
+     le relevé complet se fait en temps libre (scheduleArr, après chaque changement de catalogue). */
+  const ARRKEY="orq_arr_v1", ARRSUM="orq_arr_new", ARR_DAYS=7, ARR_KEEP=30, ARR_FB=14, ARR_GMAX=4000;
+  const dayOf = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/864e5);
+  const today = () => dayOf(new Date());
+  const isoDay = s => Math.floor(Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10))/864e5);
+  var arrRec=null, arrRead=false, arrTries=0, arrBusy=false, arrAgain=false, arrSum, arrNew=new Map(), arrVer=0, arrSrc={key:null}, arrFbList={data:null};   // var : utilisés par les cartes, peut-être avant cette ligne
+  function arrLoad(){   // résumé localStorage -> arrNew (fk -> jour de 1re vue, nouveaux seulement)
+    arrSum=null; try{ const o=JSON.parse(localStorage.getItem(ARRSUM)||'null'); if(o && o.n && typeof o.n==='object' && o.t0>0) arrSum=o; }catch(e){}
+    arrSetNew(arrSum ? arrSum.n : null);
+  }
+  function arrSetNew(n){ const D=today(), m=new Map(); if(n) for(const k in n){ const d=n[k]; if(d>0 && d<=D && D-d<=ARR_DAYS) m.set(k,d); } arrNew=m; }
+  function isNew(m){ return !!arrNew && arrNew.size>0 && arrNew.has(fk(m)); }   // O(1) : badges des grandes grilles
+  const NBADGE='<span class="nbadge">Nouveau</span>';
+  arrLoad();
+  /* clés de l'étage récent ; true = seulement en fin de liste plafonnée (≥ 90 % de MAXPAGES pages, 15 % les moins populaires) */
+  function arrKeys(list){
+    const cnt={}, pos={}, cap=MAXPAGES*20*0.9, out=new Map();
+    for(const m of list){ const g=m.plat+m.type; cnt[g]=(cnt[g]||0)+1; }
+    for(const m of list){ const g=m.plat+m.type, i=pos[g]=(pos[g]||0)+1, n=cnt[g], tail=n>=cap && i>n*0.85, k=fk(m), was=out.get(k);
+      if(was===undefined || (was && !tail)) out.set(k, tail); }
+    return out;
+  }
+  function arrDiff(rec, keys, D){
+    const s=rec.s, g=rec.g, add=[]; let n0=0;
+    for(const k in s) n0++;
+    for(const [k,tail] of keys){ if(k in s) continue;
+      if(k in g){ s[k]=g[k][0]; delete g[k]; }   // retour après une absence : 1re vue d'origine
+      else add.push([k,tail]); }
+    const flood = add.length > Math.max(50, n0*0.1);
+    for(const [k,tail] of add) s[k] = flood||tail ? 0 : D;
+    for(const k in s) if(!keys.has(k)){ g[k]=[s[k], rec.u]; delete s[k]; }   // sorti du catalogue : gardé 30 jours
+    const gk=Object.keys(g);
+    if(gk.length>ARR_GMAX) gk.sort((a,b)=>g[a][1]-g[b][1]).slice(0, gk.length-ARR_GMAX).forEach(k=>delete g[k]);   // taille bornée : les plus anciens d'abord
+    rec.u=D; rec.ts=liveTs;
+  }
+  function scheduleArr(){
+    if(arrBusy){ arrAgain=true; return; } arrBusy=true;
+    requestAnimationFrame(()=>idle(()=>arrUpdate().catch(()=>{}).finally(()=>{ arrBusy=false; if(arrAgain){ arrAgain=false; scheduleArr(); } })));   // après la 1re image
+  }
+  async function arrUpdate(){
+    if(!arrRead){ const t1=performance.now(), r=await cacheGet(ARRKEY);
+      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0) arrRec=r;
+      else if(arrSum && performance.now()-t1>2500){   // IndexedDB muet (lecture abandonnée au bout de 3 s) alors qu'un relevé existe (résumé) :
+        if(++arrTries<=6) setTimeout(scheduleArr, 5000);   // il est sûrement dans IndexedDB -> pas de nouvelle référence (elle l'écraserait), nouvel essai plus tard
+        return;
+      }
+      arrRead=true; }
+    const t0=performance.now(), D=today(), full=liveRecent.length>0 && !recentProv && !recentPartial;
+    let rec=arrRec, ch=false;
+    if(!rec){
+      if(!full) return;
+      rec=arrRec={v:1, t0:D, u:D, ts:liveTs, lv:D, pv:0, s:{}, g:{}};
+      for(const k of arrKeys(liveRecent).keys()) rec.s[k]=0;   // 1er relevé : la référence
+      ch=true;
+    } else {
+      if(rec.lv<D){ rec.pv=rec.lv; rec.lv=D; ch=true; }
+      if(full && rec.ts!==liveTs){ arrDiff(rec, arrKeys(liveRecent), D); ch=true; }
+      for(const k in rec.g) if(D-rec.g[k][1]>ARR_KEEP){ delete rec.g[k]; ch=true; }   // absent depuis plus de 30 jours : oublié
+    }
+    if(ch) cacheSet(ARRKEY, rec);
+    const n={}; for(const k in rec.s){ const d=rec.s[k]; if(d>0 && D-d<=ARR_DAYS) n[k]=d; }
+    const sum={t0:rec.t0, lv:rec.lv, pv:rec.pv, n}, js=JSON.stringify(sum), old=arrSum?JSON.stringify(arrSum):'';
+    try{ performance.measure('bb-arrivees',{start:t0}); }catch(e){}
+    if(js===old && !ch) return;
+    try{ localStorage.setItem(ARRSUM, js); }catch(e){}
+    arrSum=sum; arrSetNew(n);
+    if(js!==old) arrRefresh();
+  }
+  /* source de la rangée et du filtre de Découvrir : vrais arrivages (au moins 3), sinon repli (dates de sortie) pendant les 7 premiers jours */
+  function arrSource(){
+    const D=today(), fbOk=!arrSum || D-arrSum.t0<ARR_DAYS, key=[arrVer, D, DATA, fbOk, arrNew];
+    if(arrSrc.key && key.every((v,i)=>v===arrSrc.key[i])) return arrSrc;
+    let map=arrNew, fb=false;
+    if(arrNew.size<3 && fbOk){
+      if(arrFbList.data!==DATA) arrFbList={data:DATA, items:DATA.filter(m=>m.rd)};   // quelques titres seulement portent leur date exacte
+      const fm=new Map(); for(const m of arrFbList.items){ const d=isoDay(m.rd); if(d<=D && D-d<=ARR_FB) fm.set(fk(m), d); }
+      if(fm.size){ map=fm; fb=true; }
+    }
+    return arrSrc={key, map, fb};
+  }
+  function arrItems(){   // titres de la rangée : mêmes règles que les autres rangées, plus récents d'abord puis meilleure note
+    const src=arrSource(), out=[];
+    for(const [k,d] of src.map){ const m=byK.get(k); if(m && inHome(m)) out.push({m,d}); }
+    out.sort((a,b)=>b.d-a.d || wr(b.m)-wr(a.m) || (b.m.pop||0)-(a.m.pop||0));
+    return {src, list:out};
+  }
+  function arrHTML(){
+    const {src, list}=arrItems();
+    if(list.length<3) return '';   // (pas d'emplacement vide : il décalerait le rendu différé des rangées, #rails>.rail:nth-child(n+3))
+    let sub='';
+    if(src.fb) sub=`Sorties des ${ARR_FB} derniers jours`;
+    else if(arrSum){ const D=today(), pv=arrSum.lv<D ? arrSum.lv : arrSum.pv, n=pv>0 ? list.filter(x=>x.d>pv).length : 0;   // dernière visite = jour du lancement précédent
+      if(n) sub=`${n} nouveau${n>1?'x':''} depuis ta dernière visite`; }
+    return rail('arrivals','🆕 Arrivés cette semaine', list.map(x=>x.m), false, {id:'arrBox', sub});
+  }
+  /* badges « Nouveau » des cartes déjà affichées (rangées, grille, liste) : seulement ce qui est dans le DOM */
+  function paintNew(root){
+    if(!root) return;
+    root.querySelectorAll('.rcard[data-uid],.tile[data-uid],.card[data-uid]').forEach(el=>{
+      const m=byUid.get(el.dataset.uid), on=!!m && isNew(m), b=el.querySelector('.nbadge');
+      if(on && !b){ const host=el.querySelector('.rposter')||el.querySelector('.tl')||el, r=host.querySelector(':scope>.badge-rate');
+        if(r) r.insertAdjacentHTML('afterend', NBADGE); else host.insertAdjacentHTML('beforeend', NBADGE);
+        if(el.classList.contains('tile')) el.setAttribute('aria-label', `${m.t}, nouveau`); }   // tuile : son nom accessible remplace son contenu
+      else if(!on && b){ b.remove(); if(el.classList.contains('tile')) el.setAttribute('aria-label', el.dataset.t); }
+    });
+  }
+  /* données d'arrivée changées (relevé, rafraîchissement du catalogue) : rangée remplacée sur place, sans saut de défilement */
+  function arrRefresh(){
+    arrVer++;
+    if(booting) return;
+    const rails=$('rails'), box=document.getElementById('arrBox');
+    if(tab==='home' && !isOpen('swipe') && heroItems.length && rails.firstElementChild){
+      const html=arrHTML();
+      if(box || html){
+        const fy=document.getElementById('fyBox'), nx=box ? box.nextElementSibling : fy ? fy.nextElementSibling : rails.firstElementChild;   // place : juste après « Pour toi »
+        const top=box ? box.getBoundingClientRect().top : nx ? nx.getBoundingClientRect().top : 0, a0=nx ? nx.getBoundingClientRect().top : 0;
+        const sc=box && box.querySelector('.rscroll'), x=sc?sc.scrollLeft:0;
+        const t=document.createElement('div'); t.innerHTML=html; const nb=t.firstElementChild;
+        const de=document.documentElement; de.style.overflowAnchor='none';   // compensation faite ici (Safari n'a pas l'ancrage du défilement)
+        if(box){ if(nb) box.replaceWith(nb); else box.remove(); } else rails.insertBefore(nb, nx);
+        if(top<0 && nx){ const d=nx.getBoundingClientRect().top-a0; if(d) window.scrollBy(0, d); }   // rangée au-dessus de l'écran : ce qui est affiché ne bouge pas
+        requestAnimationFrame(()=>{ de.style.overflowAnchor=''; });
+        if(nb){ const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x; bindRailArrows(); observePosters('home', nb, true); }
+      }
+      paintNew(rails);
+    } else dirty.home=true;
+    paintNew($('vList'));
+    if(state.arr){ if(tab==='discover') renderDiscover(); else discoverPending=true; }
+    else paintNew(resultsEl);
   }
   let heroItems=[], heroIdx=0, heroKeepIdx=null;
   function renderHome(){
@@ -2854,16 +3166,10 @@ window.BB_BOOT=(function(){ try{
     // rangées
     const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m)));
     let html="";
-    const favItems=[...favs].map(byKey).filter(Boolean);
-    if(favItems.length){   // « Pour toi » : les genres de ta liste, sans ce qui y est déjà
-      const gc={}; favItems.forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
-      const top=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
-      const score=m=>catsOf(m).filter(c=>top.includes(c)).length;
-      const fy=pool.filter(m=>!isFav(m) && score(m)>0).sort((a,b)=>score(b)-score(a)||SORTERS.pop(a,b));
-      html+=rail('foryou','✨ Pour toi',fresh(fy),true);
-    }
+    html+=forYouHTML(pool, used, fyBoot); fyBoot=false;   // « ✨ Pour toi » (ou l'invitation), en haut des rangées
+    html+=arrHTML();   // « 🆕 Arrivés cette semaine » (rien si moins de 3 titres)
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
-    if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
+    if(homeMode!=='new') html+=rail('new','📅 Nouveautés',fresh(sorted('year')));   // 📅 : les plus récentes sorties (🆕 = « Arrivés cette semaine »)
     { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
         .sort((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0));
       html+=rail('classics','🎞️ Grands classiques',fresh(cl),true); }
@@ -2969,19 +3275,20 @@ window.BB_BOOT=(function(){ try{
   window.addEventListener('resize',debounce(()=>{ if(tab==='home' && arrowMQ.matches) $('rails').querySelectorAll('.rwrap').forEach(syncRailArrows); },150));
   $('rails').addEventListener('click',e=>{
     const more=e.target.closest('[data-more]'); if(more){ seeAll(more.dataset.more); return; }
+    if(e.target.closest('[data-fyswipe]')){ openSwipeMode(); return; }
     const ar=e.target.closest('[data-scroll]');
     if(ar){ const sc=ar.parentElement.querySelector('.rscroll'); sc.scrollBy({left:+ar.dataset.scroll*sc.clientWidth*0.85,behavior:REDUCED?'auto':'smooth'}); return; }
     const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
   });
   /* « Voir tout » : ouvre Découvrir avec les filtres de la rangée */
   function seeAll(key){
-    Object.assign(state,{q:"",type:(homeMode==='film'||homeMode==='serie')?homeMode:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop"});
+    Object.assign(state,{q:"",type:(homeMode==='film'||homeMode==='serie')?homeMode:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",arr:false});
     $('q').value=""; syncQClear();
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
+    else if(key==='arrivals'){ state.arr=true; state.sort="rating"; }   // comme la rangée : plus récents d'abord, puis meilleure note
     else if(key==='classics'){ state.period=CLASS_PERIOD; state.sort="rating"; }
-    else if(key==='foryou'){ const gc={}; [...favs].map(byKey).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
-      state.cats=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); }
+    else if(key==='foryou'){ state.cats=(fyShown&&fyShown.top)||[]; }   // tes genres préférés (profil de goût)
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];
     updateFilterBtn(); renderDiscover(); showTab('discover',{top:true});
   }
@@ -3035,7 +3342,7 @@ window.BB_BOOT=(function(){ try{
     const cnt=pl=>DATA.filter(m=>m.plats.includes(pl) && !blocked(m)).length;   // hors masqués et filtres permanents
     $('profileBody').innerHTML=`
       <div class="pcard"><span class="avatar">${p?esc(p.name[0].toUpperCase()):'👤'}</span>
-        <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`Né·e en ${p.year} · ${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
+        <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`${p.year?`Né·e en ${p.year} · `:''}${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
         <button type="button" class="pillbtn" data-act="switch">Changer</button></div>
       <section class="sgroup"><h4>Catalogues à afficher</h4><div class="slist">
         ${Object.entries(PLAT).map(([k,l])=>`<div class="srowx"><span class="plogo ${k}">${l[0]}</span><span class="tx"><b>${l}</b><small>${cnt(k)} titres</small></span>
@@ -3056,6 +3363,9 @@ window.BB_BOOT=(function(){ try{
         ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou masques un titre</small></span>
           <button type="button" class="switch" role="switch" data-pref="vibe" aria-checked="${vibePref}" aria-label="Vibrations"></button></div>`:''}
         ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
+      </div></section>
+      <section class="sgroup"><h4>Mes données</h4><div class="slist">
+        ${row('📦','Transférer mes données','Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${(!isStandalone() && !installedNow) ? row('📲','Installer l\'app', installEvt ? 'Ajoute BingeBuddy à ton écran d\'accueil, comme une vraie app' : isIOSDevice() ? 'Sur ton écran d\'accueil, en 3 étapes' : 'Depuis le menu de ton navigateur','<span class="chev">›</span>','data-act="install"') : ''}
@@ -3090,6 +3400,7 @@ window.BB_BOOT=(function(){ try{
     else if(k==='unhide') openHidden();
     else if(k==='excl') openExcl();
     else if(k==='install') installApp();
+    else if(k==='xfer') openXfer();
   });
 
   /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
@@ -3159,6 +3470,232 @@ window.BB_BOOT=(function(){ try{
   });
   dragToClose('excl','.swtop,.grab');
 
+  /* ====================== TRANSFÉRER MES DONNÉES (profil -> autre téléphone, ou sauvegarde) ======================
+     Profil courant -> JSON court {v:1,…} -> deflate (CompressionStream) -> base64url, préfixe « z. » (compressé) ou « j. » (brut).
+     Aucun serveur : le code voyage dans le lien après « # » (jamais envoyé au site), dans le presse-papiers ou dans un fichier.
+     Le code vient de l'extérieur : validation stricte, rien n'est écrit sans confirmation, noms et titres toujours échappés. */
+  const XF_MAXCODE=300000, XF_MAXRAW=200000, XF_MAXN=5000, XF_MAXK=200;   // code, JSON décompressé (octets), titres par liste, longueur d'une clé
+  const XF_HS=[0,1000,1500,2500,4000];   // délais connus du synopsis sur l'affiche
+  const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[]}, c:true, d:1500, b:true};   // réglages d'un nouveau profil
+  // clés courtes : n prénom, y année, f Ma liste, h masqués, s réglages (p plateformes, t thème, w vue, x filtres permanents,
+  // c confirmation avant de masquer, d délai du synopsis, b vibrations)
+  function xfPayload(){
+    const p=curProfile(), o={v:1, n:p.name};
+    if(p.year) o.y=p.year;
+    o.f=[...favs]; o.h=[...hidden];
+    o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice()}, c:confirmHidePref?1:0, d:heroSynDelay, b:vibePref?1:0};
+    return o;
+  }
+  const b64u = u8 => { let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null, u8.subarray(i,i+0x8000));
+    return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+  function unb64u(s){
+    if(!/^[A-Za-z0-9_-]+$/.test(s) || s.length%4===1) throw new Error('base64');
+    const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)), u=new Uint8Array(b.length);
+    for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+    return u;
+  }
+  async function xfPipe(u8, ts, max){   // octets -> (dé)compression ; s'arrête dès que max octets sont dépassés (bombe de décompression)
+    const r=new Blob([u8]).stream().pipeThrough(ts).getReader(), parts=[]; let n=0;
+    for(;;){ const {done,value}=await r.read(); if(done) break;
+      n+=value.length; if(max && n>max){ r.cancel().catch(()=>{}); throw new Error('trop gros'); }
+      parts.push(value); }
+    const out=new Uint8Array(n); let o=0; for(const x of parts){ out.set(x,o); o+=x.length; }
+    return out;
+  }
+  async function xfEncode(obj){
+    const raw=new TextEncoder().encode(JSON.stringify(obj));
+    if(typeof CompressionStream==='function'){ try{ return 'z.'+b64u(await xfPipe(raw, new CompressionStream('deflate-raw'))); }catch(e){} }
+    return 'j.'+b64u(raw);   // navigateur sans CompressionStream : non compressé (le préfixe le dit)
+  }
+  /* code seul, lien entier ou contenu d'un fichier .json -> données validées ; exception si quoi que ce soit cloche */
+  async function xfDecode(input){
+    let s=String(input==null?'':input).trim();
+    if(!s || s.length>XF_MAXCODE) throw new Error('taille');
+    let txt;
+    if(s[0]==='{'){ if(s.length>XF_MAXRAW) throw new Error('taille'); txt=s; }   // fichier de sauvegarde (JSON lisible)
+    else {
+      s=s.replace(/\s+/g,'');   // code coupé sur plusieurs lignes par une messagerie
+      const m=s.match(/#import=([^&#]+)/); if(m) s=m[1];
+      const kind=s.slice(0,2), bytes=unb64u(s.slice(2));
+      let raw;
+      if(kind==='z.'){ if(typeof DecompressionStream!=='function') throw new Error('navigateur'); raw=await xfPipe(bytes, new DecompressionStream('deflate-raw'), XF_MAXRAW); }
+      else if(kind==='j.'){ if(bytes.length>XF_MAXRAW) throw new Error('taille'); raw=bytes; }
+      else throw new Error('préfixe');
+      txt=new TextDecoder('utf-8',{fatal:true}).decode(raw);
+    }
+    return xfValidate(JSON.parse(txt));
+  }
+  function xfValidate(o){
+    const bad=()=>{ throw new Error('format'); };
+    const isO=v=>v!==null && typeof v==='object' && !Array.isArray(v);
+    const strs=(a,max)=>{ if(!Array.isArray(a) || a.length>max) bad(); for(const x of a) if(typeof x!=='string') bad(); return a; };
+    if(!isO(o) || o.v!==1 || typeof o.n!=='string' || o.n.length>200) bad();
+    const n=normName(o.n.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g,'')).slice(0,30).trim();   // sans caractères de contrôle
+    if(!n) bad();
+    let y=null;
+    if(o.y!=null){ if(!Number.isInteger(o.y)) bad(); if(o.y>=1920 && o.y<=CUR_Y) y=o.y; }
+    const keys=a=>{ if(a==null) return []; strs(a,XF_MAXN);
+      for(const k of a) if(k.length>XF_MAXK || !/^(film|serie|\?)\|\S/.test(k)) bad();
+      return [...new Set(a)]; };
+    const f=keys(o.f), fs=new Set(f), h=keys(o.h).filter(k=>!fs.has(k));   // aimé ET masqué : il reste aimé
+    const s={}, si=o.s;
+    if(si!=null){
+      if(!isO(si)) bad();
+      if(si.p!=null){ const v=strs(si.p,10).filter(x=>Object.prototype.hasOwnProperty.call(PLAT,x)); if(v.length) s.p=[...new Set(v)]; }
+      if(si.t!=null){ if(typeof si.t!=='string') bad(); if(Object.prototype.hasOwnProperty.call(THEMES,si.t)) s.t=si.t; }
+      if(si.w!=null){ if(typeof si.w!=='string') bad(); if(si.w==='grid'||si.w==='list') s.w=si.w; }
+      if(si.x!=null){ if(!isO(si.x)) bad();
+        const g=si.x.g==null?[]:strs(si.x.g,50), l=si.x.l==null?[]:strs(si.x.l,300);
+        s.x={g:[...new Set(g.filter(x=>EXCL_GENRES.some(e=>e[0]===x)))], l:[...new Set(l.filter(x=>/^[a-z]{2,3}$/.test(x)))]}; }
+      for(const k of ['c','b']) if(si[k]!=null){ if(si[k]!==0 && si[k]!==1 && typeof si[k]!=='boolean') bad(); s[k]=!!si[k]; }
+      if(si.d!=null){ if(typeof si.d!=='number') bad(); if(XF_HS.includes(si.d)) s.d=si.d; }
+    }
+    return {n, y, f, h, s};
+  }
+  function uniqName(n, except){   // « KEVIN » existe déjà -> « KEVIN (2) » (30 caractères max)
+    const taken=new Set(profiles.filter(p=>p.id!==except).map(p=>p.name));
+    if(!taken.has(n)) return n;
+    for(let i=2;;i++){ const sf=` (${i})`, c=n.slice(0,30-sf.length).trim()+sf; if(!taken.has(c)) return c; }
+  }
+  /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés ; prénom et année : jamais touchés ici */
+  function xfWrite(id, d, mode){
+    const k=suf=>`orq_p_${id}_${suf}`;
+    let f=d.f, h=d.h, added=f.length;
+    if(mode==='merge'){
+      const F=new Set([...favs, ...d.f]), H=new Set([...hidden, ...d.h]);
+      for(const x of F) H.delete(x);   // masqué d'un côté, aimé de l'autre : il reste aimé
+      added=F.size-favs.size; f=[...F]; h=[...H];
+    }
+    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h));
+    if(mode!=='merge'){ const s={...XF_DEF, ...d.s};
+      ok &= store(k('plats'),JSON.stringify(s.p)) & store(k('theme'),s.t) & store(k('view'),s.w) & store(k('excl'),JSON.stringify(s.x))
+        & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0');
+    }
+    return {f:f.length, h:h.length, added, ok:!!ok};
+  }
+  let xfBusy=false;
+  /* import : décodage + validation, confirmation (fusion / remplacement / nouveau profil / annulation), écriture, redessin */
+  async function xfImport(input, from){   // from : 'hash' (lien), 'paste', 'file'
+    if(xfBusy) return false; xfBusy=true;
+    try{
+      let d=null; try{ d=await xfDecode(input); }catch(e){}
+      if(!d){
+        if(from==='hash'){ await ask({title:"Ce code n'est pas valide", msg:"Le lien est peut-être incomplet (coupé pendant la copie). Demande un nouveau lien, ou passe par « Enregistrer un fichier ».", ok:"OK", cancel:""}); }
+        else xfErr(from==='file' ? "Ce fichier n'est pas valide" : "Ce code n'est pas valide");
+        return false;
+      }
+      xfErr('');
+      const cur=curProfile(), N=d.f.length, M=d.h.length, full=profiles.length>=4;
+      const choices=[];
+      if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer la liste et les réglages de ${esc(cur.name)}`});   // le prénom et l'année restent
+      if(!full) choices.push({v:'new', label:cur?'Nouveau profil':`Créer le profil ${esc(uniqName(d.n))}`, main:!cur});
+      const v=await ask({title:"📦 Importer des données",
+        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}, réglages.`
+          +(full?`<br><small>4 profils maximum sur cet appareil : pas de nouveau profil possible.</small>`:''),
+        choices, cancel:"Annuler"});
+      if(!v || !choices.some(c=>c.v===v)) return false;
+      let r, name;
+      if(v==='new'){
+        const id=Date.now().toString(36); name=uniqName(d.n);
+        profiles.push(d.y ? {id, name, year:d.y} : {id, name}); saveProfiles();
+        r=xfWrite(id, d, 'new');
+        curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
+      } else {
+        name=cur.name; r=xfWrite(curProf, d, v);   // remplacement : Ma liste, masqués et réglages seulement (prénom et année du profil gardés)
+      }
+      loadUserData(); render();
+      if(isOpen('login')) closeOv('login');
+      if(isOpen('xfer')) closeOv('xfer');
+      const pl=x=>x>1?'s':'';
+      toast(!r.ok ? "⚠️ Import incomplet : mémoire du navigateur pleine"
+        : v==='merge' ? `✅ Fusion faite : ${r.added} titre${pl(r.added)} ajouté${pl(r.added)} à Ma liste`
+        : v==='replace' ? `✅ Données de ${esc(name)} remplacées : ${r.f} titre${pl(r.f)} dans Ma liste`
+        : `✅ Profil ${esc(name)} créé : ${r.f} titre${pl(r.f)} dans Ma liste`, null, null, 3500);
+      return true;
+    } finally {
+      xfBusy=false;
+      if(!curProf && !isOpen('login')){ renderLogin(); openOv('login'); }   // 1er lancement, import annulé ou invalide : création de profil
+    }
+  }
+  /* lien « …#import=<code> » : on lit le code puis on le retire de l'adresse, sans nouvelle entrée d'historique */
+  function takeHashImport(){
+    const h=location.hash||'';
+    if(!/^#import=/.test(h)) return null;
+    try{ history.replaceState(history.state, '', location.href.split('#')[0]); }catch(e){}
+    return h.slice(8);
+  }
+  window.addEventListener('hashchange',()=>{ const c=takeHashImport(); if(c) xfImport(c,'hash'); });   // lien ouvert dans l'app déjà ouverte
+
+  /* ---- tiroir « Transférer mes données » ---- */
+  let xfCode=null;   // code du profil, préparé à l'ouverture (la feuille de partage doit s'ouvrir tout de suite après l'appui)
+  function xfErr(t){ const e=$('xfErr'); if(!e) return; e.textContent=t; e.hidden=!t;
+    if(t) try{ e.scrollIntoView({block:'nearest', behavior:REDUCED?'auto':'smooth'}); }catch(_){} }
+  const xfFileName = () => { const p=curProfile(), d=new Date(), z=x=>String(x).padStart(2,'0');
+    const slug=(p?p.name:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'profil';
+    return `bingebuddy-${slug}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`; };
+  function renderXfer(){
+    const p=curProfile(), N=favs.size, M=hidden.size;
+    const row=(ic,title,sub,act)=>`<button type="button" class="srowx" data-xf="${act}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
+    $('xferBox').innerHTML=`<span class="grab"></span>
+      <div class="swtop"><h2>📦 Transférer mes données</h2><button class="close" id="xfClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">
+        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M}) et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
+        ${p?`<section class="sgroup"><h4>Envoyer</h4><div class="slist">
+          ${row('🔗','Partager le lien',"À ouvrir sur l'autre téléphone",'share')}
+          ${row('📋','Copier le code','À coller dans « Coller un code » sur l\'autre téléphone','copy')}
+          ${row('💾','Enregistrer un fichier',esc(xfFileName()),'save')}
+        </div></section>`:''}
+        <section class="sgroup"><h4>Recevoir</h4><div class="slist">
+          ${row('📥','Coller un code','Le code seul ou le lien entier','paste')}
+          <div class="xfpaste" id="xfPaste" hidden>
+            <textarea id="xfCode" class="lginput" rows="3" placeholder="Colle ici le code ou le lien" aria-label="Code ou lien à importer" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+            <button type="button" class="pillbtn" id="xfGo">Importer ce code</button>
+          </div>
+          ${row('📂','Ouvrir un fichier','Une sauvegarde .json','open')}
+        </div><div class="lgerr" id="xfErr" role="alert" hidden></div></section>
+        <input type="file" id="xfFile" accept=".json,application/json,text/plain" hidden>
+      </div>`;
+    $('xfFile').addEventListener('change',async e=>{
+      const fl=e.target.files && e.target.files[0]; e.target.value=''; if(!fl) return;
+      if(fl.size>XF_MAXCODE){ xfErr("Ce fichier n'est pas valide"); return; }
+      let t=''; try{ t=await fl.text(); }catch(_){ xfErr("Ce fichier n'est pas valide"); return; }
+      xfImport(t,'file');
+    });
+  }
+  function openXfer(){
+    renderXfer(); openOv('xfer');
+    xfCode = curProfile() ? xfEncode(xfPayload()) : null;
+  }
+  async function xfShare(){
+    const url=location.href.split('#')[0]+'#import='+await xfCode;
+    if(navigator.share){
+      try{ await navigator.share({title:"BingeBuddy · mes données", text:`Profil BingeBuddy de ${curProfile().name} : ouvre ce lien pour l'importer`, url}); return; }
+      catch(e){ if(e && e.name==='AbortError') return; }   // annulé : rien à dire ; autre échec -> copie
+    }
+    try{ await copyText(url); toast("🔗 Lien copié : colle-le sur l'autre téléphone"); }
+    catch(e){ toast("Impossible de copier le lien"); }
+  }
+  function xfSave(){
+    const blob=new Blob([JSON.stringify({app:"BingeBuddy", ...xfPayload()})], {type:'application/json'});
+    const a=document.createElement('a'), u=URL.createObjectURL(blob);
+    a.href=u; a.download=xfFileName(); a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u), 30000);
+    toast("💾 Fichier enregistré");
+  }
+  let xfSharing=false;
+  $('xferBox').addEventListener('click',async e=>{
+    if(e.target.closest('#xfClose')){ closeOv('xfer'); return; }
+    if(e.target.closest('#xfGo')){ xfImport($('xfCode').value,'paste'); return; }
+    const b=e.target.closest('[data-xf]'); if(!b) return;
+    const k=b.dataset.xf;
+    if(k==='share'){ if(xfSharing) return; xfSharing=true; try{ await xfShare(); } finally { xfSharing=false; } }
+    else if(k==='copy'){ try{ await copyText(await xfCode); toast("📋 Code copié"); }catch(_){ toast("Impossible de copier le code"); } }
+    else if(k==='save') xfSave();
+    else if(k==='paste'){ const box=$('xfPaste'); box.hidden=!box.hidden; xfErr(''); if(!box.hidden) setTimeout(()=>{ try{ $('xfCode').focus(); }catch(_){} },30); }
+    else if(k==='open'){ xfErr(''); $('xfFile').click(); }
+  });
+  dragToClose('xfer','.swtop,.grab');
+
   /* ---- init ---- */
   document.body.classList.toggle('tmdb', !!tmdbKey);
   reindex();
@@ -3170,7 +3707,9 @@ window.BB_BOOT=(function(){ try{
   else { applyTheme(''); updateFavChip(); pressPlats(); updateProfBtn(); }
   render();   // Découvrir + Accueil (squelettes si le catalogue live arrive) ; showTab ne redessine pas l'Accueil une 2e fois
   showTab('home',{force:true,fromHistory:true});
-  if(!curProf){ renderLogin(); openOv('login'); }
+  const hashImp=takeHashImport();   // lien « #import=… » : l'import (confirmé) passe avant l'écran de création de profil
+  if(!curProf && !hashImp){ renderLogin(); openOv('login'); }
+  if(hashImp) xfImport(hashImp,'hash');
   if(tmdbKey) goLive(false).then(ok=>{   // 1er lancement raté : on le dit (avant, seul l'onglet Profil l'indiquait)
       if(!ok && !isLive) toast("⚠️ Catalogue live indisponible — sélection curée", "Réessayer", manualRefresh, 7000);
     }).catch(()=>{}).finally(()=>endBoot(true));   // filet : aucun squelette ne reste affiché
