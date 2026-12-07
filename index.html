@@ -5,15 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#120b26">
 <script>
+/* 3.7.0, « on repart propre » : à la 1re ouverture, toutes les données de BingeBuddy sur cet appareil sont effacées, une seule fois
+   (profils, Ma liste, masqués, réglages, catalogue en cache, relevé des nouveautés, affiches hors ligne), sauf les clés API saisies.
+   Uniquement nos noms : clés localStorage « orq_… », base IndexedDB « bingebuddy », cache d'affiches « orq-img-… » (les caches
+   « orq-shell-… » des anciennes versions sont supprimés par le service worker). Jamais ceux de Vocaux, qui partage le site.
+   Le localStorage est vidé ici, avant toute lecture, puis le marqueur orq_reset est posé : jamais d'effacement en boucle.
+   Ce qui n'a pas pu finir (IndexedDB muet, page fermée trop tôt) reste noté dans orq_reset_left et est repris au lancement suivant. */
+window.BB_RESET=(function(){
+  const RESET="3.7.0", KEEP=["orq_tmdb_key","orq_omdb_key"];
+  let left=[];
+  try{ const L=localStorage;
+    if(L.getItem("orq_reset")!==RESET){
+      const ks=[]; for(let i=0;i<L.length;i++) ks.push(L.key(i));
+      ks.forEach(k=>{ if(k && k.startsWith("orq_") && !KEEP.includes(k)) try{ L.removeItem(k); }catch(e){} });
+      L.setItem("orq_reset_left","idb img"); L.setItem("orq_reset",RESET);
+    }
+    left=(L.getItem("orq_reset_left")||"").split(" ").filter(Boolean);
+  }catch(e){}
+  const done=t=>{ left=left.filter(x=>x!==t);
+    try{ if(left.length) localStorage.setItem("orq_reset_left",left.join(" ")); else localStorage.removeItem("orq_reset_left"); }catch(e){} };
+  if(left.includes("img")){   // affiches hors ligne : le service worker recrée ce cache à la prochaine affiche
+    try{ caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("orq-img-")).map(k=>caches.delete(k)))).then(()=>done("img"),()=>done("img")); }
+    catch(e){ done("img"); } }   // pas de Cache API (contexte non sécurisé, vieux navigateur) : rien à effacer
+  return {idb:left.includes("idb"), done};
+})();
 /* démarrage rapide : la lecture du catalogue en cache (IndexedDB) part tout de suite, pendant que la page se charge.
-   Mêmes noms que LIVEKEY / CLASSKEY plus bas (vérifiés à l'usage : s'ils diffèrent, cette lecture est ignorée). */
+   Mêmes noms que LIVEKEY / CLASSKEY plus bas (vérifiés à l'usage : s'ils diffèrent, cette lecture est ignorée).
+   Effacement en attente (voir plus haut) : la base est vidée d'abord, il n'y a alors rien à lire. */
 window.BB_BOOT=(function(){ try{
-  const K={live:"orq_live_v8", classics:"orq_classics_v1"};
+  const K={live:"orq_live_v8", classics:"orq_classics_v1"}, R=window.BB_RESET, wipe=!!(R&&R.idb);
   const p=new Promise(ok=>{ try{ const r=indexedDB.open('bingebuddy',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('kv');
-    r.onsuccess=()=>{ const db=r.result; try{ const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), a=st.get(K.live), c=st.get(K.classics);
+    r.onsuccess=()=>{ const db=r.result; try{
+      if(wipe){ const t=db.transaction('kv','readwrite'); t.objectStore('kv').clear();
+        t.oncomplete=()=>{ R.done('idb'); ok({db}); }; t.onerror=t.onabort=()=>ok({db}); return; }
+      const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), a=st.get(K.live), c=st.get(K.classics);
       t.oncomplete=()=>ok({db, live:a.result, classics:c.result}); t.onerror=t.onabort=()=>ok({db}); }catch(e){ ok({db}); } };
-    r.onerror=r.onblocked=()=>ok(null); }catch(e){ ok(null); } });   // IndexedDB absent ou bloqué : null (repli localStorage)
+    r.onerror=r.onblocked=()=>{ if(wipe) R.done('idb'); ok(null); }; }catch(e){ if(wipe) R.done('idb'); ok(null); } });   // IndexedDB absent ou bloqué : null (repli localStorage)
   return {K, p};
 }catch(e){ return null; } })();
 </script>
@@ -1033,8 +1061,11 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.6.0", APP_DATE = "2026-12-07";
+  const APP_VERSION = "3.7.0", APP_DATE = "2026-12-07";
   const CHANGELOG = [
+    ["3.7.0","2026-12-07",["On repart propre : profils, listes et réglages de cet appareil ont été remis à zéro, une seule fois (clés API gardées)",
+      "Nouveau profil : aucun filtre, langues en mode « Afficher seulement »",
+      "Code allégé : fin de la compatibilité avec les très anciennes versions"]],
     ["3.6.0","2026-12-07",["Filtres permanents : langues originales à afficher seulement (par exemple Français et Anglais), ou à exclure comme avant",
       "Changer de mode garde le même résultat ; tes exclusions actuelles ne changent pas"]],
     ["3.5.0","2026-12-07",["✨ Rangée « Pour toi » : des suggestions d'après ta liste et les titres que tu as masqués",
@@ -1218,10 +1249,6 @@ window.BB_BOOT=(function(){ try{
   function loadJSON(k, def, ok){ try{ const v=JSON.parse(localStorage.getItem(k)); if(v!=null && ok(v)) return v; }catch(e){} return def; }
   const isObj = v => typeof v==='object' && !Array.isArray(v);
   let profiles=loadJSON(PROFKEY,[],Array.isArray).filter(p=>p && typeof p.id==='string' && typeof p.name==='string' && p.name.trim());
-  // migration : tout prénom passe en majuscules sans accents (idempotent)
-  { const up=s=>(s||"").trim().normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase();
-    let _m=false; profiles.forEach(p=>{ const n=up(p.name); if(n!==p.name){ p.name=n; _m=true; } });
-    if(_m){ try{localStorage.setItem(PROFKEY,JSON.stringify(profiles));}catch(e){} } }
   let curProf=null; try{ curProf=localStorage.getItem(CURKEY)||null; }catch(e){}
   if(curProf && !profiles.some(p=>p.id===curProf)) curProf=null;
   /* écriture sûre : si la mémoire du navigateur est pleine, on libère d'abord les caches (résumés, notes, affiches),
@@ -1243,15 +1270,14 @@ window.BB_BOOT=(function(){ try{
   const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
-  /* clés « type|titre » : un film et une série du même nom ne sont plus confondus.
-     « ?|titre » = ancienne clé (titre seul), convertie dès que le titre est retrouvé dans le catalogue. */
-  const fk = m => `${m.type}|${m.t}`, lk = m => `?|${m.t}`;
-  const keyTitle = k => k.replace(/^(film|serie|\?)\|/,'');
+  /* clés « type|titre » : un film et une série du même nom ne sont pas confondus */
+  const fk = m => `${m.type}|${m.t}`;
+  const keyTitle = k => k.replace(/^(film|serie)\|/,'');
   /* favoris (par profil) */
   let favs = new Set(), tasteVer=0, hidVer=0;   // tasteVer : change à chaque modif. de Ma liste / des masqués (rangée « Pour toi »)
-  const isFav = m => favs.size>0 && (favs.has(fk(m)) || favs.has(lk(m)));
+  const isFav = m => favs.size>0 && favs.has(fk(m));
   const saveFavs = () => { tasteVer++; return store(pkey('fav'),JSON.stringify([...favs])); };
-  function toggleFav(m){ if(isFav(m)){ favs.delete(fk(m)); favs.delete(lk(m)); } else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
+  function toggleFav(m){ if(isFav(m)) favs.delete(fk(m)); else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
   let sheetFavSync=null;   // posé par la fiche ouverte
   /* met à jour TOUS les cœurs de ce titre (grille, liste, carrousel, fiche), quelle que soit la vue d'où vient le changement */
   function syncHearts(m){
@@ -1263,11 +1289,9 @@ window.BB_BOOT=(function(){ try{
 
   /* ---- FILTRES PERMANENTS (par profil) : genres à ne jamais afficher + langues originales ----
      Langues, 2 modes (m) : « in » = afficher seulement les langues cochées, « ex » = exclure les langues cochées.
-     Aucune langue cochée = tout s'affiche, dans les deux modes. Nouveau profil : « in », rien de coché.
-     Profils d'avant la 3.6.0 (sans mode) : « ex », leurs exclusions restent telles quelles.
-     Profils existant avant la 3.1.0 : Horreur + Animation, qu'ils excluaient déjà. */
+     Aucune langue cochée = tout s'affiche, dans les deux modes. Défaut (nouveau profil, réglage sans mode) : « in », rien de coché. */
   const EXCL_GENRES=[["horreur","👻","Horreur",["Horreur"]],["animation","🎨","Animation",["Animation"]]];   // + les 10 genres (CATS), ajoutés plus bas
-  const EXCL_DEFAULT={g:[], l:[], m:'in'}, EXCL_LEGACY={g:["horreur","animation"], l:[], m:'ex'};
+  const EXCL_DEFAULT={g:[], l:[], m:'in'};
   let excl={g:[], l:[], m:'in'}, exclGenreSet=new Set();
   function syncExcl(){ exclGenreSet=new Set(); EXCL_GENRES.forEach(([id,,,gs])=>{ if(excl.g.includes(id)) gs.forEach(g=>exclGenreSet.add(g)); }); }
   const genresOf = m => m._gs || (m._gs=m.genre.split(" · "));
@@ -1275,13 +1299,10 @@ window.BB_BOOT=(function(){ try{
   const isPrefExcluded = m => langBlocked(m) || (exclGenreSet.size && genresOf(m).some(g=>exclGenreSet.has(g)));
   const saveExcl = () => store(pkey('excl'),JSON.stringify(excl));
   syncExcl();   // défaut (visiteur sans profil)
-  try{ if(!localStorage.getItem('orq_excl_migrated')){
-    profiles.forEach(p=>{ const k=`orq_p_${p.id}_excl`; if(localStorage.getItem(k)==null) localStorage.setItem(k, JSON.stringify(EXCL_LEGACY)); });
-    localStorage.setItem('orq_excl_migrated','1'); } }catch(e){}
 
   /* titres masqués (par profil) — exclus partout */
   let hidden = new Set();
-  const isHidden = m => hidden.size>0 && (hidden.has(fk(m)) || hidden.has(lk(m)));   // liste vide : pas de clés à fabriquer
+  const isHidden = m => hidden.size>0 && hidden.has(fk(m));   // liste vide : pas de clé à fabriquer
   const blocked = m => isHidden(m) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
   /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
   let confirmHidePref=true, hideNoteOnce=false;
@@ -1302,15 +1323,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])); };
   function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
-  function removeHidden(m){ hidden.delete(fk(m)); hidden.delete(lk(m)); saveHidden(); }
-  /* migration : anciennes clés (titre seul) -> « ?|titre », puis « type|titre » quand le titre est dans le catalogue */
-  function upgradeLegacy(){
-    [[favs,saveFavs],[hidden,saveHidden]].forEach(([set,save])=>{ let ch=false;
-      [...set].forEach(k=>{ if(!/^(film|serie|\?)\|/.test(k)){ set.delete(k); set.add('?|'+k); ch=true; } });
-      [...set].forEach(k=>{ if(!k.startsWith('?|')) return; const t=k.slice(2), ms=DATA.filter(m=>m.t===t);
-        if(ms.length){ set.delete(k); ms.forEach(m=>set.add(fk(m))); ch=true; } });
-      if(ch) save(); });
-  }
+  function removeHidden(m){ hidden.delete(fk(m)); saveHidden(); }
   async function unhideAll(){
     if(!hidden.size) return;
     const n=hidden.size, pl=n>1?'s':'';
@@ -1440,7 +1453,6 @@ window.BB_BOOT=(function(){ try{
 
   /* ---- affiches TMDB (clé incluse par défaut ; surchargeable via ⚙️) ---- */
   const TMDBK="orq_tmdb_key", PCACHE="orq_posters_v2";   // v2 : repart d'un cache sain (l'ancien pouvait garder des « pas d'affiche » dus à une coupure)
-  try{ localStorage.removeItem("orq_posters_v1"); }catch(e){}
   const DEFAULT_TMDB="750aa479ccc2bdc391190f07374bc600";   // clé v3 (lecture seule, gratuite)
   let tmdbKey=DEFAULT_TMDB; try{ const s=localStorage.getItem(TMDBK); if(s) tmdbKey=s; }catch(e){}
   let posters=loadJSON(PCACHE,{},isObj);
@@ -1553,7 +1565,7 @@ window.BB_BOOT=(function(){ try{
   const uidOf = m => m.id!=null ? `${m.type}|${m.id}` : `t|${norm(m.t)}`;
   let byK=new Map();
   function reindex(){ byUid=new Map(); byK=new Map(); DATA.forEach(m=>{ byUid.set(uidOf(m),m); if(!byK.has(fk(m))) byK.set(fk(m),m); }); }
-  const byKey = k => k.startsWith('?|') ? DATA.find(m=>m.t===k.slice(2)) : byK.get(k);
+  const byKey = k => byK.get(k);
 
   /* genres dynamiques (recalculés selon le catalogue chargé) */
   /* après un changement de catalogue : on retire les choix devenus impossibles (période disparue) */
@@ -1944,7 +1956,6 @@ window.BB_BOOT=(function(){ try{
 
   /* ---- détails enrichis (synopsis, durée, distribution, âge) via TMDB, mis en cache durablement ---- */
   const DCACHE="orq_detail_v2";   // v2 : + image de fond, date, votes, distribution avec photos
-  try{ localStorage.removeItem("orq_detail_v1"); }catch(e){}
   let detailCache=loadJSON(DCACHE,{},isObj);
   const saveDetail=()=>{ try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e){
     const ks=Object.keys(detailCache); ks.slice(0,Math.max(0,ks.length-60)).forEach(x=>delete detailCache[x]);   // mémoire pleine : on ne garde que 60 fiches
@@ -1984,7 +1995,6 @@ window.BB_BOOT=(function(){ try{
   const DEFAULT_OMDB="5050a27d", OMDBK="orq_omdb_key";   // clé OMDb incluse (gratuite, 1000 req/jour) ; surchargeable via ⚙️
   let OMDB_KEY=DEFAULT_OMDB; try{ const s=localStorage.getItem(OMDBK); if(s) OMDB_KEY=s; }catch(e){}
   const OCACHE="orq_omdb_v2";   // v2 : idem pour les notes (l'ancien pouvait garder des vides dus au quota)
-  try{ localStorage.removeItem("orq_omdb_v1"); }catch(e){}
   let omdbCache=loadJSON(OCACHE,{},isObj);
   const saveOmdb=()=>{ const ks=Object.keys(omdbCache); if(ks.length>600) ks.slice(0,ks.length-600).forEach(x=>delete omdbCache[x]);
     try{ localStorage.setItem(OCACHE,JSON.stringify(omdbCache)); }catch(e){} };
@@ -2438,7 +2448,6 @@ window.BB_BOOT=(function(){ try{
   const MAXPAGES=50;                                           // plafond de pagination (20 titres/page)
   const LIVEKEY = "orq_live_v8";   // v8 : fenêtre glissante (le cache note son année de départ)
   const LIVE_TTL = 7*24*3600*1000; // au-delà d'une semaine, le catalogue se recharge tout seul en arrière-plan
-  try{ localStorage.removeItem("orq_live_v7"); }catch(e){}   // libère l'ancien cache 2023-2026
   /* 2e niveau : les CLASSIQUES (1980 → l'année avant la fenêtre récente), seulement les titres les plus votés.
      Chargés en arrière-plan après le récent, rafraîchis une fois par mois. */
   const CLASSKEY = "orq_classics_v1", CLASS_FROM = 1980, CLASS_TO = FROM_Y-1;
@@ -2448,7 +2457,7 @@ window.BB_BOOT=(function(){ try{
   let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false, recentProv = false;   // recentProv : 1res pages seulement (1er lancement)
 
   /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
-     Repli sur localStorage si IndexedDB est indisponible ; l'ancien cache localStorage est migré puis effacé. */
+     Repli sur localStorage si IndexedDB est indisponible ; une copie de repli retourne dans IndexedDB dès qu'il répond. */
   const idb=(()=>{ let dbp=null;
     const own=()=>new Promise((ok,ko)=>{ try{ const r=indexedDB.open('bingebuddy',1);
       r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); }catch(e){ ko(e); } });
@@ -2466,7 +2475,7 @@ window.BB_BOOT=(function(){ try{
   async function cacheGet(k, v){   // v : valeur déjà lue (lecture du démarrage), sinon lue ici
     if(v===undefined) v=await idb.get(k);
     if(v===undefined){ try{ const s=localStorage.getItem(k); if(s){ v=JSON.parse(s);
-      idb.set(k,v).then(ok=>{ if(ok) try{ localStorage.removeItem(k); }catch(e){} }); } }catch(e){} }   // migration depuis localStorage
+      idb.set(k,v).then(ok=>{ if(ok) try{ localStorage.removeItem(k); }catch(e){} }); } }catch(e){} }   // copie de repli : remise dans IndexedDB, localStorage libéré
     return v;
   }
   async function cacheSet(k,v){
@@ -2619,7 +2628,7 @@ window.BB_BOOT=(function(){ try{
   function applyCatalog(homeFirst){
     bootOver();
     DATA = mergeCatalog([...liveRecent, ...liveClassics]); isLive = true;
-    reindex(); upgradeLegacy(); updateFavChip(); buildGenres(); updateFilterBtn();
+    reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
     if(homeFirst && tab!=='discover'){ dirty.home=dirty.list=dirty.profile=true; renderTab(tab); discoverPending=true; idle(ensureDiscover); }
     else render();
     setStatus(liveStatus(),'live');
@@ -2753,13 +2762,12 @@ window.BB_BOOT=(function(){ try{
     favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
-    upgradeLegacy();
     try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
     try{ vibePref = localStorage.getItem(pkey('vibe'))!=='0'; }catch(e){ vibePref=true; }
     try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
     { const e=loadJSON(pkey('excl'),null,isObj);
       excl = e ? {g:(Array.isArray(e.g)?e.g:[]).filter(x=>typeof x==='string'), l:(Array.isArray(e.l)?e.l:[]).filter(x=>typeof x==='string'),
-                  m:e.m==='in'?'in':'ex'}   // sans mode : réglage d'avant la 3.6.0 = exclusions
+                  m:e.m==='ex'?'ex':'in'}   // sans mode : défaut
                : {g:EXCL_DEFAULT.g.slice(), l:EXCL_DEFAULT.l.slice(), m:EXCL_DEFAULT.m};
       syncExcl(); }
     try{ const s=JSON.parse(localStorage.getItem(pkey('plats'))||"null");
@@ -2768,11 +2776,6 @@ window.BB_BOOT=(function(){ try{
     try{ const v=localStorage.getItem(pkey('view')); if(v==='grid'||v==='list') state.view=v; }catch(e){}
     $('viewtg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===state.view?'true':'false'));
     applyTheme(theme); updateFavChip(); pressPlats(); updateProfBtn();
-  }
-  function migrateLegacy(id){   // reprend les données d'avant les profils dans le 1er profil créé
-    const map={orq_fav_v1:'fav', orq_hidden_v1:'hide', orq_platsel_v1:'plats', orq_theme:'theme'};
-    try{ for(const [old,suf] of Object.entries(map)){ const v=localStorage.getItem(old);
-      if(v!=null){ localStorage.setItem(`orq_p_${id}_${suf}`,v); localStorage.removeItem(old); } } }catch(e){}
   }
   function loginAs(id){
     curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
@@ -2835,9 +2838,7 @@ window.BB_BOOT=(function(){ try{
       }
       if(!await ask({title:"Créer ce profil ?", msg:`<b>${esc(name)}</b> · né·e en ${year}`, ok:"Créer"})) return;
       const id=Date.now().toString(36);
-      const first=!profiles.length;
       profiles.push({id, name, year}); saveProfiles();
-      if(first) migrateLegacy(id);
       loginAs(id);
     };
   }
@@ -2937,7 +2938,7 @@ window.BB_BOOT=(function(){ try{
     const [wG,wL,wT,wE,wP]=W, get=(w,x,d)=>{ const y=w.get(x); return y===undefined?miss[d]:y; };
     let maxPop=1; for(const m of pool) if((m.pop||0)>maxPop) maxPop=m.pop;
     const lmp=Math.log1p(maxPop), C=6.5, M=150, sc=new Float64Array(N);
-    const favT=new Set(); for(const k of favs) favT.add(keyTitle(k));   // test rapide par titre avant isFav (qui fabrique des clés)
+    const favT=new Set(); for(const k of favs) favT.add(keyTitle(k));   // test rapide par titre avant isFav (qui fabrique une clé)
     for(let j=0;j<N;j++){ const m=pool[j];
       if(favT.has(m.t) && isFav(m)){ sc[j]=-1e9; continue; }   // (masqués et filtres permanents : déjà hors de homePool)
       let a=0; const g=catsOf(m);
@@ -3415,10 +3416,10 @@ window.BB_BOOT=(function(){ try{
   let hidShown=150;
   function renderHidden(){
     const keys=[...hidden].reverse();   // les plus récents d'abord
-    const typeOf=k=>k.startsWith('film|')?'Film':k.startsWith('serie|')?'Série':'';
+    const typeOf=k=>k.startsWith('film|')?'Film':'Série';
     $('hidBox').innerHTML=`<span class="grab"></span>
       <div class="swtop"><h2>👎 Titres masqués <span class="fb">${keys.length}</span></h2><button class="close" id="hClose" aria-label="Fermer">✕</button></div>
-      <div class="setup">${keys.length?keys.slice(0,hidShown).map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))}${typeOf(k)?` <small class="hint">· ${typeOf(k)}</small>`:''}</span>
+      <div class="setup">${keys.length?keys.slice(0,hidShown).map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))} <small class="hint">· ${typeOf(k)}</small></span>
           <button type="button" class="clearfav" data-unhide="${esc(k)}">Réafficher</button></div>`).join("")
           +(keys.length>hidShown?`<button type="button" class="chip morechip" data-more="1" style="margin-top:10px">Afficher ${Math.min(150,keys.length-hidShown)} de plus</button>`:'')
         :'<p class="hint" style="margin-top:12px">Aucun titre masqué.</p>'}</div>
@@ -3554,7 +3555,7 @@ window.BB_BOOT=(function(){ try{
     let y=null;
     if(o.y!=null){ if(!Number.isInteger(o.y)) bad(); if(o.y>=1920 && o.y<=CUR_Y) y=o.y; }
     const keys=a=>{ if(a==null) return []; strs(a,XF_MAXN);
-      for(const k of a) if(k.length>XF_MAXK || !/^(film|serie|\?)\|\S/.test(k)) bad();
+      for(const k of a) if(k.length>XF_MAXK || !/^(film|serie)\|\S/.test(k)) bad();
       return [...new Set(a)]; };
     const f=keys(o.f), fs=new Set(f), h=keys(o.h).filter(k=>!fs.has(k));   // aimé ET masqué : il reste aimé
     const s={}, si=o.s;
@@ -3566,7 +3567,7 @@ window.BB_BOOT=(function(){ try{
       if(si.x!=null){ if(!isO(si.x)) bad();
         const g=si.x.g==null?[]:strs(si.x.g,50), l=si.x.l==null?[]:strs(si.x.l,300);
         s.x={g:[...new Set(g.filter(x=>EXCL_GENRES.some(e=>e[0]===x)))], l:[...new Set(l.filter(x=>/^[a-z]{2,3}$/.test(x)))],
-             m:si.x.m==='in'?'in':'ex'}; }   // code d'avant la 3.6.0 (sans mode) : exclusions
+             m:si.x.m==='ex'?'ex':'in'}; }   // sans mode : défaut
       for(const k of ['c','b']) if(si[k]!=null){ if(si[k]!==0 && si[k]!==1 && typeof si[k]!=='boolean') bad(); s[k]=!!si[k]; }
       if(si.d!=null){ if(typeof si.d!=='number') bad(); if(XF_HS.includes(si.d)) s.d=si.d; }
     }
@@ -3741,7 +3742,7 @@ window.BB_BOOT=(function(){ try{
       msg:`<div class="changelog">${CHANGELOG.map(([v,d,items])=>`<h4>v${v} <small>· ${fmtDate(d)}</small></h4><ul>${items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>`});
   }
   { const VKEY="orq_seen_version"; let seen=null; try{ seen=localStorage.getItem(VKEY); localStorage.setItem(VKEY,APP_VERSION); }catch(e){}
-    if((seen && seen!==APP_VERSION) || (!seen && profiles.length)){   // déjà utilisée avant (même sans version mémorisée)
+    if(seen && seen!==APP_VERSION){   // déjà utilisée avant
       const upd=()=>{ if($('toast').classList.contains('show')) return setTimeout(upd,7500);   // un message d'échec est affiché : on passe après
         toast(`✨ Mise à jour ${APP_VERSION} installée`, "Nouveautés", showChangelog, 7000); };
       setTimeout(upd, 900); } }

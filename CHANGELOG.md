@@ -8,6 +8,19 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.7.0 — 7 décembre 2026
+« On repart propre » : remise à zéro unique et fin de la compatibilité avec les anciennes versions.
+- **Effacement unique** à la 1re ouverture de la 3.7.0 (marqueur `orq_reset`) : toutes les clés localStorage `orq_…`
+  (profils, Ma liste, masqués, réglages, caches), la base IndexedDB `bingebuddy` (catalogue, relevé des nouveautés) et le cache
+  d'affiches `orq-img-…`. **Gardé** : les clés API saisies (`orq_tmdb_key`, `orq_omdb_key`). Fait avant toute lecture
+  (pas de flash de l'ancien profil) ; ce qui n'a pas pu finir (IndexedDB muet) est repris au lancement suivant, sans jamais
+  réeffacer le localStorage. L'app Vocaux (même site : `vocaux-settings`, base `vocaux`, caches `vocaux-…`,
+  `transformers-cache`) n'est jamais touchée.
+- **Code retiré** : reprise des données d'avant les profils, anciennes clés de titres (`?|titre`, titre seul), Horreur + Animation
+  exclus d'office pour les profils d'avant la 3.1.0, migration des prénoms, ménage d'anciennes clés de cache.
+- Un réglage de langues sans mode (profil ou code de transfert d'avant la 3.6.0) prend le défaut « Afficher seulement ».
+  Le transfert n'accepte plus que des titres `film|…` ou `serie|…`.
+
 ## 3.6.0 — 7 décembre 2026
 Filtres permanents : les langues originales ont deux modes.
 - **Afficher seulement** : seules les langues cochées apparaissent partout (Accueil, Découvrir, Swipe, Surprends-moi,
