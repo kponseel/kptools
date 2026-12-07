@@ -389,6 +389,8 @@ window.BB_BOOT=(function(){ try{
   .rclose{position:absolute;top:10px;left:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
     background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#fff;font-size:14px;}
   .rwatch{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
+  .rbody .rhold{visibility:hidden;}   /* pendant le tirage : puces et boutons du titre gagnant, invisibles, gardent leur place (rien ne bouge au résultat) */
+  .rbody h3.rclamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* titres qui défilent : une seule ligne (pas de saut) */
   .rhead .wm{font-size:62px;font-weight:900;color:rgba(255,255,255,.18);}
   .rhead .rrate{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);color:var(--gold);font-weight:800;font-size:14px;padding:4px 9px;border-radius:9px;}
   .rbody{padding:15px 16px 16px;}
@@ -1030,8 +1032,14 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.4.0", APP_DATE = "2026-12-06";
+  const APP_VERSION = "3.5.0", APP_DATE = "2026-12-07";
   const CHANGELOG = [
+    ["3.5.0","2026-12-07",["✨ Rangée « Pour toi » : des suggestions d'après ta liste et les titres que tu as masqués",
+      "🆕 « Arrivés cette semaine » : les titres arrivés depuis peu, avec un badge « Nouveau »",
+      "📦 Transférer mes données (Profil) : ta liste et tes réglages vers un autre téléphone, par lien, code ou fichier, sans serveur",
+      "🖼️ Affiches gardées hors ligne : les affiches déjà vues s'affichent même sans réseau",
+      "Roulette : plus rien ne bouge au moment du résultat",
+      "L'ancienne rangée « Nouveautés » prend l'emoji 📅"]],
     ["3.4.0","2026-12-06",["Plus rapide : l'Accueil s'affiche dès l'ouverture (emplacements animés pendant le chargement), 2e lancement 40 % plus rapide",
       "Recherche plus fluide pendant la frappe",
       "Affiches à la bonne taille selon l'écran : plus nettes sur téléphone, plus légères sur ordinateur et en économie de données",
@@ -1645,7 +1653,7 @@ window.BB_BOOT=(function(){ try{
   }
 
   function tileHTML(m){
-    return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}" style="--g:${grad(m.t)}">
+    return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}${isNew(m)?', nouveau':''}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
       ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}
       <button class="fav ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
@@ -2130,17 +2138,18 @@ window.BB_BOOT=(function(){ try{
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
 
   /* ---- roulette ---- */
-  function rouletteCard(m,spinning){
+  function rouletteCard(m,spinning,pick){   // pick : titre gagnant (ses puces et boutons « Regarder sur… » gardent leur place, invisibles, pendant le tirage)
+    const w=spinning&&pick||m, hold=spinning?' rhold" aria-hidden="true" inert':'"';
     return `<div class="${spinning?'spinning':''}">
       <div class="rhead" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
         <button type="button" class="rclose" id="rClose" aria-label="Fermer">✕</button>
         ${m.rating>0?`<span class="rrate">★ ${m.rating.toFixed(1)}</span>`:''}</div>
       <div class="rbody">
         <div class="rkicker">${spinning?'On tire au sort…':'Ce soir, vous regardez'}</div>
-        <h3>${esc(m.t)}</h3>
+        <h3${spinning&&m!==pick?' class="rclamp"':''}>${esc(m.t)}</h3>
         <div class="rmeta">${metaLine(m)}</div>
-        <div class="rtags">${platPills(m)}${genrePills(m)}</div>
-        ${spinning?'':`<div class="rwatch">${watchBtns(m)}</div>`}
+        <div class="rtags${hold}>${platPills(w)}${genrePills(w)}</div>
+        <div class="rwatch${hold}>${watchBtns(w)}</div>
         <div class="ractions">
           <button type="button" class="btn-replay" id="rReplay">🎲 Rejouer</button>
           <button type="button" class="btn-ok" id="rInfo">ⓘ Voir la fiche</button>
@@ -2153,14 +2162,14 @@ window.BB_BOOT=(function(){ try{
     const base = tab==='discover' ? filtered : homePool();   // depuis l'Accueil : tout le catalogue choisi
     const pool=base.length>1 ? base.filter(x=>x!==lastPick) : base.slice();
     if(!pool.length) return;
-    const tok=++spinTok;
+    const tok=++spinTok, pick=pool[Math.floor(Math.random()*pool.length)];   // gagnant tiré d'avance : la dernière image du tirage le montre déjà
     openOv('roul');
     let i=0, delay=55; const n=REDUCED?0:16;
     (function step(){
       if(tok!==spinTok || !isOpen('roul')) return;   // un nouveau tirage a commencé, ou la fenêtre est fermée
-      const m=pool[Math.floor(Math.random()*pool.length)];
+      const m=i>=n-1 ? pick : pool[Math.floor(Math.random()*pool.length)];
       const last = i>=n;
-      $('roulBox').innerHTML = rouletteCard(m,!last);
+      $('roulBox').innerHTML = rouletteCard(m,!last,pick);   // résultat = même mise en page que la dernière image : rien ne bouge (puces, boutons)
       $('rClose').onclick=()=>closeOv('roul');
       if(!last){ i++; delay*=1.13; setTimeout(step,delay); return; }
       lastPick=m;
@@ -3001,7 +3010,7 @@ window.BB_BOOT=(function(){ try{
   const dayOf = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/864e5);
   const today = () => dayOf(new Date());
   const isoDay = s => Math.floor(Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10))/864e5);
-  var arrRec=null, arrRead=false, arrBusy=false, arrAgain=false, arrSum, arrNew=new Map(), arrVer=0, arrSrc={key:null}, arrFbList={data:null};   // var : utilisés par les cartes, peut-être avant cette ligne
+  var arrRec=null, arrRead=false, arrTries=0, arrBusy=false, arrAgain=false, arrSum, arrNew=new Map(), arrVer=0, arrSrc={key:null}, arrFbList={data:null};   // var : utilisés par les cartes, peut-être avant cette ligne
   function arrLoad(){   // résumé localStorage -> arrNew (fk -> jour de 1re vue, nouveaux seulement)
     arrSum=null; try{ const o=JSON.parse(localStorage.getItem(ARRSUM)||'null'); if(o && o.n && typeof o.n==='object' && o.t0>0) arrSum=o; }catch(e){}
     arrSetNew(arrSum ? arrSum.n : null);
@@ -3036,8 +3045,13 @@ window.BB_BOOT=(function(){ try{
     requestAnimationFrame(()=>idle(()=>arrUpdate().catch(()=>{}).finally(()=>{ arrBusy=false; if(arrAgain){ arrAgain=false; scheduleArr(); } })));   // après la 1re image
   }
   async function arrUpdate(){
-    if(!arrRead){ const r=await cacheGet(ARRKEY); arrRead=true;
-      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0) arrRec=r; }
+    if(!arrRead){ const t1=performance.now(), r=await cacheGet(ARRKEY);
+      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0) arrRec=r;
+      else if(arrSum && performance.now()-t1>2500){   // IndexedDB muet (lecture abandonnée au bout de 3 s) alors qu'un relevé existe (résumé) :
+        if(++arrTries<=6) setTimeout(scheduleArr, 5000);   // il est sûrement dans IndexedDB -> pas de nouvelle référence (elle l'écraserait), nouvel essai plus tard
+        return;
+      }
+      arrRead=true; }
     const t0=performance.now(), D=today(), full=liveRecent.length>0 && !recentProv && !recentPartial;
     let rec=arrRec, ch=false;
     if(!rec){
@@ -3092,8 +3106,9 @@ window.BB_BOOT=(function(){ try{
     root.querySelectorAll('.rcard[data-uid],.tile[data-uid],.card[data-uid]').forEach(el=>{
       const m=byUid.get(el.dataset.uid), on=!!m && isNew(m), b=el.querySelector('.nbadge');
       if(on && !b){ const host=el.querySelector('.rposter')||el.querySelector('.tl')||el, r=host.querySelector(':scope>.badge-rate');
-        if(r) r.insertAdjacentHTML('afterend', NBADGE); else host.insertAdjacentHTML('beforeend', NBADGE); }
-      else if(!on && b) b.remove();
+        if(r) r.insertAdjacentHTML('afterend', NBADGE); else host.insertAdjacentHTML('beforeend', NBADGE);
+        if(el.classList.contains('tile')) el.setAttribute('aria-label', `${m.t}, nouveau`); }   // tuile : son nom accessible remplace son contenu
+      else if(!on && b){ b.remove(); if(el.classList.contains('tile')) el.setAttribute('aria-label', el.dataset.t); }
     });
   }
   /* données d'arrivée changées (relevé, rafraîchissement du catalogue) : rangée remplacée sur place, sans saut de défilement */
@@ -3154,7 +3169,7 @@ window.BB_BOOT=(function(){ try{
     html+=forYouHTML(pool, used, fyBoot); fyBoot=false;   // « ✨ Pour toi » (ou l'invitation), en haut des rangées
     html+=arrHTML();   // « 🆕 Arrivés cette semaine » (rien si moins de 3 titres)
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
-    if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
+    if(homeMode!=='new') html+=rail('new','📅 Nouveautés',fresh(sorted('year')));   // 📅 : les plus récentes sorties (🆕 = « Arrivés cette semaine »)
     { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
         .sort((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0));
       html+=rail('classics','🎞️ Grands classiques',fresh(cl),true); }
@@ -3542,7 +3557,7 @@ window.BB_BOOT=(function(){ try{
     if(!taken.has(n)) return n;
     for(let i=2;;i++){ const sf=` (${i})`, c=n.slice(0,30-sf.length).trim()+sf; if(!taken.has(c)) return c; }
   }
-  /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés */
+  /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés ; prénom et année : jamais touchés ici */
   function xfWrite(id, d, mode){
     const k=suf=>`orq_p_${id}_${suf}`;
     let f=d.f, h=d.h, added=f.length;
@@ -3572,7 +3587,7 @@ window.BB_BOOT=(function(){ try{
       xfErr('');
       const cur=curProfile(), N=d.f.length, M=d.h.length, full=profiles.length>=4;
       const choices=[];
-      if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer ${esc(cur.name)}`});
+      if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer la liste et les réglages de ${esc(cur.name)}`});   // le prénom et l'année restent
       if(!full) choices.push({v:'new', label:cur?'Nouveau profil':`Créer le profil ${esc(uniqName(d.n))}`, main:!cur});
       const v=await ask({title:"📦 Importer des données",
         msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}, réglages.`
@@ -3586,8 +3601,7 @@ window.BB_BOOT=(function(){ try{
         r=xfWrite(id, d, 'new');
         curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
       } else {
-        if(v==='replace'){ cur.name=uniqName(d.n, cur.id); if(d.y) cur.year=d.y; saveProfiles(); }
-        name=cur.name; r=xfWrite(curProf, d, v);
+        name=cur.name; r=xfWrite(curProf, d, v);   // remplacement : Ma liste, masqués et réglages seulement (prénom et année du profil gardés)
       }
       loadUserData(); render();
       if(isOpen('login')) closeOv('login');
@@ -3595,7 +3609,7 @@ window.BB_BOOT=(function(){ try{
       const pl=x=>x>1?'s':'';
       toast(!r.ok ? "⚠️ Import incomplet : mémoire du navigateur pleine"
         : v==='merge' ? `✅ Fusion faite : ${r.added} titre${pl(r.added)} ajouté${pl(r.added)} à Ma liste`
-        : v==='replace' ? `✅ ${esc(name)} remplacé : ${r.f} titre${pl(r.f)} dans Ma liste`
+        : v==='replace' ? `✅ Données de ${esc(name)} remplacées : ${r.f} titre${pl(r.f)} dans Ma liste`
         : `✅ Profil ${esc(name)} créé : ${r.f} titre${pl(r.f)} dans Ma liste`, null, null, 3500);
       return true;
     } finally {

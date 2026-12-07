@@ -76,7 +76,8 @@ function trimImgs() {   // plafond : on supprime les plus anciennes (keys() suit
       let max = IMG_MAX;
       try {   // stockage presque plein (catalogue, autre app…) : on fait de la place en priorité dans les affiches
         const q = await navigator.storage.estimate();
-        if (q.quota && q.usage > q.quota * 0.8) max = Math.min(max, keys.length >> 1);
+        // plancher fixe : si la place est prise par autre chose, on ne vide pas tout à force de diviser par deux
+        if (q.quota && q.usage > q.quota * 0.8) max = IMG_MAX >> 2;
       } catch (e) {}
       if (keys.length > max) await Promise.all(keys.slice(0, keys.length - max).map(k => c.delete(k)));
     } while (retrim);

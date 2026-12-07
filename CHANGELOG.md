@@ -8,6 +8,27 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.5.0 — 7 décembre 2026
+Personnalisation, nouveautés, transfert et hors ligne.
+- **Rangée « ✨ Pour toi »** en tête de l'Accueil : profil de goût tiré de Ma liste et des masqués (genres, langue, film/série,
+  époque, plateforme, comparés à leur part dans le catalogue), score goûts + note pondérée + popularité, genres variés
+  (jamais 3 du même genre à la suite). 18 titres, ligne « Parce que tu as aimé… ». Sous 3 titres aimés : carte d'invitation
+  qui ouvre le Swipe. Mise à jour sur place après un ♥ ; recalcul en ~7 ms (processeur ×4).
+- **« 🆕 Arrivés cette semaine »** : l'app note le jour où elle voit chaque titre de l'étage récent pour la 1re fois (IndexedDB).
+  Rangée après « Pour toi », badge « Nouveau » (rangées, Découvrir, fiche, annoncé aux lecteurs d'écran), « Voir tout » filtré.
+  Le 1er lancement sert de référence (repli sur les sorties des 14 derniers jours) ; les classiques ajoutés en arrière-plan,
+  un étage qui s'agrandit et un titre revenu après une courte absence ne comptent pas. Relevé en temps libre, démarrage inchangé.
+- **📦 Transférer mes données** (Profil) : Ma liste, masqués et réglages du profil en code compressé (≈ 4 100 caractères pour
+  300 titres), partagé par lien `#import=…`, copié, ou enregistré en fichier `.json`. Import par lien, code collé ou fichier,
+  toujours avec confirmation : fusionner, remplacer la liste et les réglages (prénom gardé), ou nouveau profil.
+  Validation stricte (tailles, types, valeurs connues), tout ce qui est importé est échappé. Aucun serveur.
+- **🖼️ Affiches hors ligne** : cache d'images dédié dans le service worker (~500 affiches, gardé d'une version à l'autre,
+  réponses CORS uniquement pour ne pas gonfler le quota) ; sans réseau, une autre taille de la même affiche sert de secours.
+- **Roulette** : le gagnant est tiré d'avance ; puces et boutons gardent leur place pendant le tirage, plus de saut au résultat.
+- L'ancienne rangée « Nouveautés » (triée par année) prend l'emoji 📅 pour ne pas se confondre avec « Arrivés cette semaine ».
+- Corrigé : relevé des nouveautés perdu si IndexedDB répondait après plus de 3 s ; prénom long qui élargissait la carte du Profil ;
+  « undefined » affiché pour un profil sans année.
+
 ## 3.4.0 — 6 décembre 2026
 Expérience et performance sur mobile. Mesures avec processeur ralenti ×4 (téléphone milieu de gamme), environ 4 200 titres.
 - **Ouverture** : emplacements animés (squelettes) à la forme de l'Accueil pendant le chargement, au lieu de la sélection
