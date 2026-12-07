@@ -365,6 +365,8 @@ window.BB_BOOT=(function(){ try{
   .dactions .ghost{background:var(--bg3);color:var(--txt);border:1px solid var(--border);}
   .dactions .primary{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;}
   .dactions .danger{background:#e5354f;color:#fff;}
+  .dactions.dstack{flex-direction:column;}   /* choix multiples (import) : un bouton par ligne */
+  .dactions.dstack button{flex:none;min-height:48px;line-height:1.3;overflow-wrap:anywhere;}
 
   /* toast (retour discret + Annuler) */
   .toast{position:fixed;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(18px + var(--sb));z-index:120;transform:translateY(140%);opacity:0;
@@ -728,7 +730,8 @@ window.BB_BOOT=(function(){ try{
   .pcard{display:flex;align-items:center;gap:14px;margin:6px 16px 0;padding:16px;border-radius:20px;border:1px solid var(--border);
     background:linear-gradient(135deg,color-mix(in srgb,var(--accent2) 18%,var(--bg2)),var(--bg2));}
   .pcard .avatar{width:56px;height:56px;font-size:22px;}
-  .pcard .pn{font-size:18px;font-weight:800;}
+  .pcard .pn{font-size:18px;font-weight:800;overflow-wrap:anywhere;}
+  .pcard>div{min-width:0;}   /* prénom long (30 caractères, import) : passe à la ligne au lieu d'élargir la page */
   .pcard .py{font-size:12.5px;color:var(--dim);}
   .pcard .pillbtn{margin-left:auto;padding:10px 14px;font-size:13px;}
   .sgroup{margin:22px 16px 0;}
@@ -751,6 +754,16 @@ window.BB_BOOT=(function(){ try{
   .seg{display:flex;background:var(--bg3);border-radius:12px;padding:3px;flex:none;}
   .seg button{border:none;background:none;color:var(--dim);font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:9px;cursor:pointer;min-height:36px;}
   .seg button[aria-pressed="true"]{background:var(--bg2);color:var(--txt);box-shadow:0 2px 8px -3px rgba(0,0,0,.6);}
+  /* tiroir « Transférer mes données » */
+  #xfer .sgroup{margin:16px 0 0;}
+  .xfnote{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--dim);}
+  .xfnote b{color:var(--txt);}
+  .xfpaste{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px;}
+  .xfpaste[hidden]{display:none;}
+  .xfpaste textarea{resize:vertical;min-height:84px;margin:0;font:inherit;font-size:16px;line-height:1.35;word-break:break-all;background:var(--bg);}
+  .xfpaste .pillbtn{min-height:48px;}
+  #xfErr{margin:12px 2px 0;}
+  body.pucinette #xfErr{color:#c8102e;}   /* rouge foncé lisible sur le fond clair */
   .pfoot{text-align:center;color:var(--dim);font-size:11.5px;line-height:1.6;padding:22px 24px 8px;}
   .stat{font-size:12px;color:var(--dim);display:inline-flex;align-items:center;gap:7px;}
 
@@ -962,6 +975,11 @@ window.BB_BOOT=(function(){ try{
     <div class="back" data-close></div>
     <div class="box" id="exclBox"></div>
   </div>
+  <!-- Transférer mes données -->
+  <div class="ov bs" id="xfer" role="dialog" aria-modal="true" aria-label="Transférer mes données">
+    <div class="back" data-close></div>
+    <div class="box" id="xferBox"></div>
+  </div>
   <!-- Filtres -->
   <div class="ov bs" id="filters" role="dialog" aria-modal="true" aria-label="Filtres">
     <div class="back" data-close></div>
@@ -1153,21 +1171,23 @@ window.BB_BOOT=(function(){ try{
   /* ---- boîte de dialogue maison (Promise) : remplace alert / confirm / prompt ---- */
   let dlgDone=null;
   let dlgChecked=false;   // état de la case à cocher du dernier dialogue validé
-  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null, check=""}){
+  function ask({title="", msg="", ok="OK", cancel="Annuler", danger=false, inputs=null, check="", choices=null}){   // choices : [{v, label, main}] -> résout v (Annuler : false)
     return new Promise(resolve=>{
       if(dlgDone) dlgDone(undefined);
       const fail = inputs ? null : false;
       $('dlgBox').innerHTML = `${title?`<h3>${title}</h3>`:''}${msg?`<p>${msg}</p>`:''}
         ${(inputs||[]).map((f,i)=>`${f.label?`<label for="dlgIn${i}">${f.label}</label>`:''}<input class="lginput" id="dlgIn${i}" type="text" placeholder="${esc(f.placeholder||'')}" value="${esc(f.value||'')}" autocomplete="off" autocapitalize="off" spellcheck="false">`).join("")}
         ${check?`<label class="dcheck"><input type="checkbox" id="dlgChk"><span>${check}</span></label>`:''}
-        <div class="dactions">${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}<button type="button" class="${danger?'danger':'primary'}" id="dlgOk">${ok}</button></div>`;
+        ${choices?`<div class="dactions dstack">${choices.map((c,i)=>`<button type="button" class="${c.main?'primary':'ghost'}" data-choice="${i}">${c.label}</button>`).join("")}${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}</div>`
+        :`<div class="dactions">${cancel?`<button type="button" class="ghost" id="dlgNo">${cancel}</button>`:''}<button type="button" class="${danger?'danger':'primary'}" id="dlgOk">${ok}</button></div>`}`;
       dlgChecked=false;
       dlgDone = v => { dlgDone=null; if(isOpen('dlg')) closeOv('dlg'); resolve(v===undefined?fail:v); };
       if(cancel) $('dlgNo').onclick=()=>dlgDone(fail);
-      $('dlgOk').onclick=()=>{ if(check) dlgChecked=$('dlgChk').checked; dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true); };
+      if(choices) $('dlgBox').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>dlgDone(choices[+b.dataset.choice].v));
+      else $('dlgOk').onclick=()=>{ if(check) dlgChecked=$('dlgChk').checked; dlgDone(inputs ? inputs.map((_,i)=>$('dlgIn'+i).value) : true); };
       $('dlgBox').querySelectorAll('input.lginput').forEach(inp=>inp.addEventListener('keydown',e=>{ if(e.key==='Enter') $('dlgOk').click(); }));
       openOv('dlg');
-      if(!inputs) setTimeout(()=>{ try{ $('dlgOk').focus({preventScroll:true}); }catch(e){} }, 50);
+      if(!inputs) setTimeout(()=>{ try{ ($('dlgOk')||$('dlgBox').querySelector('[data-choice]')).focus({preventScroll:true}); }catch(e){} }, 50);
     });
   }
   ON_CLOSE.dlg = () => { if(dlgDone) dlgDone(undefined); };
@@ -1200,6 +1220,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
+  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
   /* clés « type|titre » : un film et une série du même nom ne sont plus confondus.
@@ -2727,7 +2748,7 @@ window.BB_BOOT=(function(){ try{
     const p=profiles.find(x=>x.id===id); if(!p) return;
     if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
-    try{ ['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'].forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
+    try{ PROF_SUFS.forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
   }
@@ -2738,7 +2759,7 @@ window.BB_BOOT=(function(){ try{
       <div class="setup">
         ${profiles.length?`<div class="lbl">Profils</div><div class="proflist">${profiles.map(p=>`
           <button class="profbtn ${p.id===curProf?'cur':''}" data-id="${p.id}">
-            <span class="pavatar">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)} · ${p.year}
+            <span class="pavatar">${esc(p.name[0].toUpperCase())}</span>${esc(p.name)}${p.year?` · ${p.year}`:''}
             <span class="pdel" data-del="${p.id}" title="Supprimer ce profil">✕</span>
           </button>`).join("")}</div>`:''}
         ${canAdd?`
@@ -3153,7 +3174,7 @@ window.BB_BOOT=(function(){ try{
     const cnt=pl=>DATA.filter(m=>m.plats.includes(pl) && !blocked(m)).length;   // hors masqués et filtres permanents
     $('profileBody').innerHTML=`
       <div class="pcard"><span class="avatar">${p?esc(p.name[0].toUpperCase()):'👤'}</span>
-        <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`Né·e en ${p.year} · ${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
+        <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`${p.year?`Né·e en ${p.year} · `:''}${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
         <button type="button" class="pillbtn" data-act="switch">Changer</button></div>
       <section class="sgroup"><h4>Catalogues à afficher</h4><div class="slist">
         ${Object.entries(PLAT).map(([k,l])=>`<div class="srowx"><span class="plogo ${k}">${l[0]}</span><span class="tx"><b>${l}</b><small>${cnt(k)} titres</small></span>
@@ -3174,6 +3195,9 @@ window.BB_BOOT=(function(){ try{
         ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou masques un titre</small></span>
           <button type="button" class="switch" role="switch" data-pref="vibe" aria-checked="${vibePref}" aria-label="Vibrations"></button></div>`:''}
         ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
+      </div></section>
+      <section class="sgroup"><h4>Mes données</h4><div class="slist">
+        ${row('📦','Transférer mes données','Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${(!isStandalone() && !installedNow) ? row('📲','Installer l\'app', installEvt ? 'Ajoute BingeBuddy à ton écran d\'accueil, comme une vraie app' : isIOSDevice() ? 'Sur ton écran d\'accueil, en 3 étapes' : 'Depuis le menu de ton navigateur','<span class="chev">›</span>','data-act="install"') : ''}
@@ -3208,6 +3232,7 @@ window.BB_BOOT=(function(){ try{
     else if(k==='unhide') openHidden();
     else if(k==='excl') openExcl();
     else if(k==='install') installApp();
+    else if(k==='xfer') openXfer();
   });
 
   /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
@@ -3277,6 +3302,233 @@ window.BB_BOOT=(function(){ try{
   });
   dragToClose('excl','.swtop,.grab');
 
+  /* ====================== TRANSFÉRER MES DONNÉES (profil -> autre téléphone, ou sauvegarde) ======================
+     Profil courant -> JSON court {v:1,…} -> deflate (CompressionStream) -> base64url, préfixe « z. » (compressé) ou « j. » (brut).
+     Aucun serveur : le code voyage dans le lien après « # » (jamais envoyé au site), dans le presse-papiers ou dans un fichier.
+     Le code vient de l'extérieur : validation stricte, rien n'est écrit sans confirmation, noms et titres toujours échappés. */
+  const XF_MAXCODE=300000, XF_MAXRAW=200000, XF_MAXN=5000, XF_MAXK=200;   // code, JSON décompressé (octets), titres par liste, longueur d'une clé
+  const XF_HS=[0,1000,1500,2500,4000];   // délais connus du synopsis sur l'affiche
+  const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[]}, c:true, d:1500, b:true};   // réglages d'un nouveau profil
+  // clés courtes : n prénom, y année, f Ma liste, h masqués, s réglages (p plateformes, t thème, w vue, x filtres permanents,
+  // c confirmation avant de masquer, d délai du synopsis, b vibrations)
+  function xfPayload(){
+    const p=curProfile(), o={v:1, n:p.name};
+    if(p.year) o.y=p.year;
+    o.f=[...favs]; o.h=[...hidden];
+    o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice()}, c:confirmHidePref?1:0, d:heroSynDelay, b:vibePref?1:0};
+    return o;
+  }
+  const b64u = u8 => { let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null, u8.subarray(i,i+0x8000));
+    return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+  function unb64u(s){
+    if(!/^[A-Za-z0-9_-]+$/.test(s) || s.length%4===1) throw new Error('base64');
+    const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)), u=new Uint8Array(b.length);
+    for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i);
+    return u;
+  }
+  async function xfPipe(u8, ts, max){   // octets -> (dé)compression ; s'arrête dès que max octets sont dépassés (bombe de décompression)
+    const r=new Blob([u8]).stream().pipeThrough(ts).getReader(), parts=[]; let n=0;
+    for(;;){ const {done,value}=await r.read(); if(done) break;
+      n+=value.length; if(max && n>max){ r.cancel().catch(()=>{}); throw new Error('trop gros'); }
+      parts.push(value); }
+    const out=new Uint8Array(n); let o=0; for(const x of parts){ out.set(x,o); o+=x.length; }
+    return out;
+  }
+  async function xfEncode(obj){
+    const raw=new TextEncoder().encode(JSON.stringify(obj));
+    if(typeof CompressionStream==='function'){ try{ return 'z.'+b64u(await xfPipe(raw, new CompressionStream('deflate-raw'))); }catch(e){} }
+    return 'j.'+b64u(raw);   // navigateur sans CompressionStream : non compressé (le préfixe le dit)
+  }
+  /* code seul, lien entier ou contenu d'un fichier .json -> données validées ; exception si quoi que ce soit cloche */
+  async function xfDecode(input){
+    let s=String(input==null?'':input).trim();
+    if(!s || s.length>XF_MAXCODE) throw new Error('taille');
+    let txt;
+    if(s[0]==='{'){ if(s.length>XF_MAXRAW) throw new Error('taille'); txt=s; }   // fichier de sauvegarde (JSON lisible)
+    else {
+      s=s.replace(/\s+/g,'');   // code coupé sur plusieurs lignes par une messagerie
+      const m=s.match(/#import=([^&#]+)/); if(m) s=m[1];
+      const kind=s.slice(0,2), bytes=unb64u(s.slice(2));
+      let raw;
+      if(kind==='z.'){ if(typeof DecompressionStream!=='function') throw new Error('navigateur'); raw=await xfPipe(bytes, new DecompressionStream('deflate-raw'), XF_MAXRAW); }
+      else if(kind==='j.'){ if(bytes.length>XF_MAXRAW) throw new Error('taille'); raw=bytes; }
+      else throw new Error('préfixe');
+      txt=new TextDecoder('utf-8',{fatal:true}).decode(raw);
+    }
+    return xfValidate(JSON.parse(txt));
+  }
+  function xfValidate(o){
+    const bad=()=>{ throw new Error('format'); };
+    const isO=v=>v!==null && typeof v==='object' && !Array.isArray(v);
+    const strs=(a,max)=>{ if(!Array.isArray(a) || a.length>max) bad(); for(const x of a) if(typeof x!=='string') bad(); return a; };
+    if(!isO(o) || o.v!==1 || typeof o.n!=='string' || o.n.length>200) bad();
+    const n=normName(o.n.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g,'')).slice(0,30).trim();   // sans caractères de contrôle
+    if(!n) bad();
+    let y=null;
+    if(o.y!=null){ if(!Number.isInteger(o.y)) bad(); if(o.y>=1920 && o.y<=CUR_Y) y=o.y; }
+    const keys=a=>{ if(a==null) return []; strs(a,XF_MAXN);
+      for(const k of a) if(k.length>XF_MAXK || !/^(film|serie|\?)\|\S/.test(k)) bad();
+      return [...new Set(a)]; };
+    const f=keys(o.f), fs=new Set(f), h=keys(o.h).filter(k=>!fs.has(k));   // aimé ET masqué : il reste aimé
+    const s={}, si=o.s;
+    if(si!=null){
+      if(!isO(si)) bad();
+      if(si.p!=null){ const v=strs(si.p,10).filter(x=>Object.prototype.hasOwnProperty.call(PLAT,x)); if(v.length) s.p=[...new Set(v)]; }
+      if(si.t!=null){ if(typeof si.t!=='string') bad(); if(Object.prototype.hasOwnProperty.call(THEMES,si.t)) s.t=si.t; }
+      if(si.w!=null){ if(typeof si.w!=='string') bad(); if(si.w==='grid'||si.w==='list') s.w=si.w; }
+      if(si.x!=null){ if(!isO(si.x)) bad();
+        const g=si.x.g==null?[]:strs(si.x.g,50), l=si.x.l==null?[]:strs(si.x.l,300);
+        s.x={g:[...new Set(g.filter(x=>EXCL_GENRES.some(e=>e[0]===x)))], l:[...new Set(l.filter(x=>/^[a-z]{2,3}$/.test(x)))]}; }
+      for(const k of ['c','b']) if(si[k]!=null){ if(si[k]!==0 && si[k]!==1 && typeof si[k]!=='boolean') bad(); s[k]=!!si[k]; }
+      if(si.d!=null){ if(typeof si.d!=='number') bad(); if(XF_HS.includes(si.d)) s.d=si.d; }
+    }
+    return {n, y, f, h, s};
+  }
+  function uniqName(n, except){   // « KEVIN » existe déjà -> « KEVIN (2) » (30 caractères max)
+    const taken=new Set(profiles.filter(p=>p.id!==except).map(p=>p.name));
+    if(!taken.has(n)) return n;
+    for(let i=2;;i++){ const sf=` (${i})`, c=n.slice(0,30-sf.length).trim()+sf; if(!taken.has(c)) return c; }
+  }
+  /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés */
+  function xfWrite(id, d, mode){
+    const k=suf=>`orq_p_${id}_${suf}`;
+    let f=d.f, h=d.h, added=f.length;
+    if(mode==='merge'){
+      const F=new Set([...favs, ...d.f]), H=new Set([...hidden, ...d.h]);
+      for(const x of F) H.delete(x);   // masqué d'un côté, aimé de l'autre : il reste aimé
+      added=F.size-favs.size; f=[...F]; h=[...H];
+    }
+    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h));
+    if(mode!=='merge'){ const s={...XF_DEF, ...d.s};
+      ok &= store(k('plats'),JSON.stringify(s.p)) & store(k('theme'),s.t) & store(k('view'),s.w) & store(k('excl'),JSON.stringify(s.x))
+        & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0');
+    }
+    return {f:f.length, h:h.length, added, ok:!!ok};
+  }
+  let xfBusy=false;
+  /* import : décodage + validation, confirmation (fusion / remplacement / nouveau profil / annulation), écriture, redessin */
+  async function xfImport(input, from){   // from : 'hash' (lien), 'paste', 'file'
+    if(xfBusy) return false; xfBusy=true;
+    try{
+      let d=null; try{ d=await xfDecode(input); }catch(e){}
+      if(!d){
+        if(from==='hash'){ await ask({title:"Ce code n'est pas valide", msg:"Le lien est peut-être incomplet (coupé pendant la copie). Demande un nouveau lien, ou passe par « Enregistrer un fichier ».", ok:"OK", cancel:""}); }
+        else xfErr(from==='file' ? "Ce fichier n'est pas valide" : "Ce code n'est pas valide");
+        return false;
+      }
+      xfErr('');
+      const cur=curProfile(), N=d.f.length, M=d.h.length, full=profiles.length>=4;
+      const choices=[];
+      if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer ${esc(cur.name)}`});
+      if(!full) choices.push({v:'new', label:cur?'Nouveau profil':`Créer le profil ${esc(uniqName(d.n))}`, main:!cur});
+      const v=await ask({title:"📦 Importer des données",
+        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}, réglages.`
+          +(full?`<br><small>4 profils maximum sur cet appareil : pas de nouveau profil possible.</small>`:''),
+        choices, cancel:"Annuler"});
+      if(!v || !choices.some(c=>c.v===v)) return false;
+      let r, name;
+      if(v==='new'){
+        const id=Date.now().toString(36); name=uniqName(d.n);
+        profiles.push(d.y ? {id, name, year:d.y} : {id, name}); saveProfiles();
+        r=xfWrite(id, d, 'new');
+        curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
+      } else {
+        if(v==='replace'){ cur.name=uniqName(d.n, cur.id); if(d.y) cur.year=d.y; saveProfiles(); }
+        name=cur.name; r=xfWrite(curProf, d, v);
+      }
+      loadUserData(); render();
+      if(isOpen('login')) closeOv('login');
+      if(isOpen('xfer')) closeOv('xfer');
+      const pl=x=>x>1?'s':'';
+      toast(!r.ok ? "⚠️ Import incomplet : mémoire du navigateur pleine"
+        : v==='merge' ? `✅ Fusion faite : ${r.added} titre${pl(r.added)} ajouté${pl(r.added)} à Ma liste`
+        : v==='replace' ? `✅ ${esc(name)} remplacé : ${r.f} titre${pl(r.f)} dans Ma liste`
+        : `✅ Profil ${esc(name)} créé : ${r.f} titre${pl(r.f)} dans Ma liste`, null, null, 3500);
+      return true;
+    } finally {
+      xfBusy=false;
+      if(!curProf && !isOpen('login')){ renderLogin(); openOv('login'); }   // 1er lancement, import annulé ou invalide : création de profil
+    }
+  }
+  /* lien « …#import=<code> » : on lit le code puis on le retire de l'adresse, sans nouvelle entrée d'historique */
+  function takeHashImport(){
+    const h=location.hash||'';
+    if(!/^#import=/.test(h)) return null;
+    try{ history.replaceState(history.state, '', location.href.split('#')[0]); }catch(e){}
+    return h.slice(8);
+  }
+  window.addEventListener('hashchange',()=>{ const c=takeHashImport(); if(c) xfImport(c,'hash'); });   // lien ouvert dans l'app déjà ouverte
+
+  /* ---- tiroir « Transférer mes données » ---- */
+  let xfCode=null;   // code du profil, préparé à l'ouverture (la feuille de partage doit s'ouvrir tout de suite après l'appui)
+  function xfErr(t){ const e=$('xfErr'); if(!e) return; e.textContent=t; e.hidden=!t;
+    if(t) try{ e.scrollIntoView({block:'nearest', behavior:REDUCED?'auto':'smooth'}); }catch(_){} }
+  const xfFileName = () => { const p=curProfile(), d=new Date(), z=x=>String(x).padStart(2,'0');
+    const slug=(p?p.name:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'profil';
+    return `bingebuddy-${slug}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`; };
+  function renderXfer(){
+    const p=curProfile(), N=favs.size, M=hidden.size;
+    const row=(ic,title,sub,act)=>`<button type="button" class="srowx" data-xf="${act}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
+    $('xferBox').innerHTML=`<span class="grab"></span>
+      <div class="swtop"><h2>📦 Transférer mes données</h2><button class="close" id="xfClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">
+        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M}) et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
+        ${p?`<section class="sgroup"><h4>Envoyer</h4><div class="slist">
+          ${row('🔗','Partager le lien',"À ouvrir sur l'autre téléphone",'share')}
+          ${row('📋','Copier le code','À coller dans « Coller un code » sur l\'autre téléphone','copy')}
+          ${row('💾','Enregistrer un fichier',esc(xfFileName()),'save')}
+        </div></section>`:''}
+        <section class="sgroup"><h4>Recevoir</h4><div class="slist">
+          ${row('📥','Coller un code','Le code seul ou le lien entier','paste')}
+          <div class="xfpaste" id="xfPaste" hidden>
+            <textarea id="xfCode" class="lginput" rows="3" placeholder="Colle ici le code ou le lien" aria-label="Code ou lien à importer" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+            <button type="button" class="pillbtn" id="xfGo">Importer ce code</button>
+          </div>
+          ${row('📂','Ouvrir un fichier','Une sauvegarde .json','open')}
+        </div><div class="lgerr" id="xfErr" role="alert" hidden></div></section>
+        <input type="file" id="xfFile" accept=".json,application/json,text/plain" hidden>
+      </div>`;
+    $('xfFile').addEventListener('change',async e=>{
+      const fl=e.target.files && e.target.files[0]; e.target.value=''; if(!fl) return;
+      if(fl.size>XF_MAXCODE){ xfErr("Ce fichier n'est pas valide"); return; }
+      let t=''; try{ t=await fl.text(); }catch(_){ xfErr("Ce fichier n'est pas valide"); return; }
+      xfImport(t,'file');
+    });
+  }
+  function openXfer(){
+    renderXfer(); openOv('xfer');
+    xfCode = curProfile() ? xfEncode(xfPayload()) : null;
+  }
+  async function xfShare(){
+    const url=location.href.split('#')[0]+'#import='+await xfCode;
+    if(navigator.share){
+      try{ await navigator.share({title:"BingeBuddy · mes données", text:`Profil BingeBuddy de ${curProfile().name} : ouvre ce lien pour l'importer`, url}); return; }
+      catch(e){ if(e && e.name==='AbortError') return; }   // annulé : rien à dire ; autre échec -> copie
+    }
+    try{ await copyText(url); toast("🔗 Lien copié : colle-le sur l'autre téléphone"); }
+    catch(e){ toast("Impossible de copier le lien"); }
+  }
+  function xfSave(){
+    const blob=new Blob([JSON.stringify({app:"BingeBuddy", ...xfPayload()})], {type:'application/json'});
+    const a=document.createElement('a'), u=URL.createObjectURL(blob);
+    a.href=u; a.download=xfFileName(); a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u), 30000);
+    toast("💾 Fichier enregistré");
+  }
+  let xfSharing=false;
+  $('xferBox').addEventListener('click',async e=>{
+    if(e.target.closest('#xfClose')){ closeOv('xfer'); return; }
+    if(e.target.closest('#xfGo')){ xfImport($('xfCode').value,'paste'); return; }
+    const b=e.target.closest('[data-xf]'); if(!b) return;
+    const k=b.dataset.xf;
+    if(k==='share'){ if(xfSharing) return; xfSharing=true; try{ await xfShare(); } finally { xfSharing=false; } }
+    else if(k==='copy'){ try{ await copyText(await xfCode); toast("📋 Code copié"); }catch(_){ toast("Impossible de copier le code"); } }
+    else if(k==='save') xfSave();
+    else if(k==='paste'){ const box=$('xfPaste'); box.hidden=!box.hidden; xfErr(''); if(!box.hidden) setTimeout(()=>{ try{ $('xfCode').focus(); }catch(_){} },30); }
+    else if(k==='open'){ xfErr(''); $('xfFile').click(); }
+  });
+  dragToClose('xfer','.swtop,.grab');
+
   /* ---- init ---- */
   document.body.classList.toggle('tmdb', !!tmdbKey);
   reindex();
@@ -3288,7 +3540,9 @@ window.BB_BOOT=(function(){ try{
   else { applyTheme(''); updateFavChip(); pressPlats(); updateProfBtn(); }
   render();   // Découvrir + Accueil (squelettes si le catalogue live arrive) ; showTab ne redessine pas l'Accueil une 2e fois
   showTab('home',{force:true,fromHistory:true});
-  if(!curProf){ renderLogin(); openOv('login'); }
+  const hashImp=takeHashImport();   // lien « #import=… » : l'import (confirmé) passe avant l'écran de création de profil
+  if(!curProf && !hashImp){ renderLogin(); openOv('login'); }
+  if(hashImp) xfImport(hashImp,'hash');
   if(tmdbKey) goLive(false).then(ok=>{   // 1er lancement raté : on le dit (avant, seul l'onglet Profil l'indiquait)
       if(!ok && !isLive) toast("⚠️ Catalogue live indisponible — sélection curée", "Réessayer", manualRefresh, 7000);
     }).catch(()=>{}).finally(()=>endBoot(true));   // filet : aucun squelette ne reste affiché
