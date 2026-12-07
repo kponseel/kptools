@@ -18,6 +18,8 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur,
   `transformers-cache`) n'est jamais touchée.
 - **Code retiré** : reprise des données d'avant les profils, anciennes clés de titres (`?|titre`, titre seul), Horreur + Animation
   exclus d'office pour les profils d'avant la 3.1.0, migration des prénoms, ménage d'anciennes clés de cache.
+- **« Surprends-moi » retiré** (bouton de l'Accueil, tirage au sort et sa fenêtre) : le bouton « Mode Swipe » occupe
+  toute la largeur. Le Swipe devient l'entrée unique pour choisir quoi regarder.
 - Un réglage de langues sans mode (profil ou code de transfert d'avant la 3.6.0) prend le défaut « Afficher seulement ».
   Le transfert n'accepte plus que des titres `film|…` ou `serie|…`.
 

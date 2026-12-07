@@ -83,11 +83,9 @@ window.BB_BOOT=(function(){ try{
   body.pucinette .chip[aria-pressed="true"]{background:linear-gradient(120deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;}
   body.pucinette .viewtg button[aria-pressed="true"]{background:linear-gradient(120deg,var(--accent),var(--accent2));}
   body.pucinette .grab{background:rgba(122,17,71,.32);}
-  body.pucinette .surprise{box-shadow:0 8px 22px -10px rgba(255,31,142,.75);}
   body.pucinette .swipebtn{background:linear-gradient(100deg,#ff8fc7,var(--accent2));box-shadow:0 8px 22px -10px rgba(255,31,142,.75);}
   body.pucinette .search input,body.pucinette .controls select,body.pucinette .card,body.pucinette .upd{box-shadow:0 2px 10px -6px rgba(255,31,142,.5);}
   body.pucinette .pill:not(.plat){border-color:var(--accent);color:var(--accent2);}
-  body.pucinette .rtags .pill:not(.plat),body.pucinette .rkicker{color:#c2006b;}   /* textes roses sur fond clair (Roulette) : rose profond lisible */
   /* notes dorées posées sur fond clair : or foncé (lisibilité) */
   body.pucinette .hchip.gold,body.pucinette .card .rt,body.pucinette .drate .big .st,body.pucinette .swbtn.undo{color:var(--goldtxt);}
   /* ---- Thème « Noir & or » 🎩 : anthracite, accents dorés, texte noir sur l'or (lisibilité) ---- */
@@ -98,11 +96,11 @@ window.BB_BOOT=(function(){ try{
     background:radial-gradient(120% 55% at 50% -12%, #2b2416 0%, #141210 45%, #0c0c0e 72%) fixed #0c0c0e;
   }
   body.noir .brand h1{background:linear-gradient(90deg,#f4efe4 10%,#e3c27d);-webkit-background-clip:text;background-clip:text;color:transparent;}
-  body.noir .swipebtn,body.noir .surprise{background:linear-gradient(100deg,#b8914a,#e3c27d);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px -14px rgba(227,194,125,.7);}
+  body.noir .swipebtn{background:linear-gradient(100deg,#b8914a,#e3c27d);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px -14px rgba(227,194,125,.7);}
   body.noir .swipebtn{background:linear-gradient(100deg,#2a2722,#3a352c);color:var(--txt);border:1px solid #4a4234;}
   /* texte foncé sur les surfaces dorées */
-  body.noir .surprise, body.noir .pillbtn:not(.ghost), body.noir .fbar .primary, body.noir .dactions .primary, body.noir .setup .start,
-  body.noir .btn-ok, body.noir .swend .primary, body.noir .fchip[aria-pressed="true"], body.noir .viewtg button[aria-pressed="true"],
+  body.noir .pillbtn:not(.ghost), body.noir .fbar .primary, body.noir .dactions .primary, body.noir .setup .start,
+  body.noir .swend .primary, body.noir .fchip[aria-pressed="true"], body.noir .viewtg button[aria-pressed="true"],
   body.noir .avatar, body.noir .pavatar, body.noir .tbadge, body.noir .filterbig .fb, body.noir .chip .fb, body.noir .swtop .fb,
   body.noir .empty button, body.noir .installbar, body.noir .installbar .ib-x, body.noir .chip.fav[aria-pressed="true"]{color:#17130b;}
   body.noir .fchip[aria-pressed="true"] .n{background:rgba(0,0,0,.18);color:#17130b;}
@@ -189,13 +187,11 @@ window.BB_BOOT=(function(){ try{
   .chip.filterchip{color:var(--txt);font-weight:700;display:inline-flex;align-items:center;gap:6px;}
 
   .bigactions{display:flex;gap:10px;margin:14px 16px 0;}
-  .surprise,.swipebtn{flex:1;border:none;cursor:pointer;color:#fff;font-size:15px;font-weight:800;
+  .swipebtn{flex:1;border:none;cursor:pointer;color:#fff;font-size:15px;font-weight:800;
     padding:15px 10px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,opacity .2s;}
-  .surprise{background:linear-gradient(100deg,var(--accent),var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 24px -12px rgba(124,92,255,.9);}
   .swipebtn{background:linear-gradient(100deg,#ff7a45,var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 24px -12px rgba(255,77,141,.9);}
-  .surprise:active,.swipebtn:active{transform:scale(.97);}
-  .surprise:disabled,.swipebtn:disabled{opacity:.45;cursor:default;transform:none;}
-  .surprise .dice{font-size:19px;}
+  .swipebtn:active{transform:scale(.97);}
+  .swipebtn:disabled{opacity:.45;cursor:default;transform:none;}
 
   .controls{display:flex;align-items:center;gap:8px;padding:13px 16px 2px;}
   .controls.tight{padding-top:8px;}
@@ -243,7 +239,7 @@ window.BB_BOOT=(function(){ try{
   /* reflet animé tant que l'affiche charge (.ld = chargement lancé : les affiches jamais approchées de l'écran restent immobiles) */
   body.tmdb [data-poster].ld:not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);background-size:220% 100%;animation:shimmer 1.5s linear infinite;}
-  .swcard:has(>.pimg):not(.haspim):not(.noposter)::after,.rhead:has(>.pimg):not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
+  .swcard:has(>.pimg):not(.haspim):not(.noposter)::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.09) 50%,transparent 70%);background-size:220% 100%;animation:shimmer 1.5s linear infinite;}   /* Swipe, roulette : pendant le chargement de l'image */
   @keyframes shimmer{from{background-position:120% 0;}to{background-position:-120% 0;}}
   /* squelettes de chargement (1er lancement) : emplacements gris aux formes du carrousel, des rangées et de la grille */
@@ -333,8 +329,8 @@ window.BB_BOOT=(function(){ try{
   .ov.full.show{animation:fullIn .26s cubic-bezier(.2,.8,.25,1) both;}
   .ov.full.leaving{animation:fadeOut .18s ease both;}
   .ov.dragged.leaving .box{animation:none;}
-  #roul.show .box,#dlg.show .dbox{animation:popIn .28s cubic-bezier(.2,.9,.3,1.15) both;}
-  #roul.leaving .box,#dlg.leaving .dbox{animation:popOut .18s ease-in both;}
+  #dlg.show .dbox{animation:popIn .28s cubic-bezier(.2,.9,.3,1.15) both;}
+  #dlg.leaving .dbox{animation:popOut .18s ease-in both;}
   #zoom.show .zimg{animation:zoomIn .26s cubic-bezier(.2,.9,.3,1) both;}
   @keyframes fadeIn{from{opacity:0;}}
   @keyframes fadeOut{to{opacity:0;}}
@@ -346,7 +342,7 @@ window.BB_BOOT=(function(){ try{
   @keyframes zoomIn{from{opacity:0;transform:scale(.9);}}
   @media (prefers-reduced-motion:reduce){ *,*::before,*::after{animation:none!important;transition:none!important;} }
   @media (prefers-reduced-motion:reduce){   /* pas de reflet figé : juste le fond uni */
-    .sk::after, body.tmdb [data-poster]:not(.dhero):not(.haspim):not(.noposter)::after, .swcard:has(>.pimg):not(.haspim):not(.noposter)::after, .rhead:has(>.pimg):not(.haspim):not(.noposter)::after{display:none;} }
+    .sk::after, body.tmdb [data-poster]:not(.dhero):not(.haspim):not(.noposter)::after, .swcard:has(>.pimg):not(.haspim):not(.noposter)::after{display:none;} }
 
   /* ---- tiroirs du bas (Filtres, Mes goûts) : fermeture par ✕, tap sur le fond, ou glisser vers le bas ---- */
   .ov.bs .back{background:rgba(0,0,0,.5);}
@@ -409,29 +405,6 @@ window.BB_BOOT=(function(){ try{
   body.ib .toast{bottom:calc(84px + var(--sb));}
   body.noscroll .toast{bottom:auto;top:calc(14px + var(--st));transform:translateY(-160%);}   /* fenêtre ouverte : en haut, loin des boutons (prioritaire sur la règle ci-dessus) */
   body.noscroll .toast.show{transform:none;}
-
-  /* roulette */
-  #roul .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);max-height:92vh;overflow-y:auto;
-    background:var(--bg2);border:1px solid var(--border);border-radius:22px;box-shadow:0 20px 60px -12px #000;}
-  .rhead{height:190px;background:var(--g);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:22px 22px 0 0;}
-  .rhead .pimg{object-position:center 22%;}
-  .rclose{position:absolute;top:10px;left:10px;z-index:2;width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
-    background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);color:#fff;font-size:14px;}
-  .rwatch{display:flex;flex-direction:column;gap:8px;margin-bottom:10px;}
-  .rbody .rhold{visibility:hidden;}   /* pendant le tirage : puces et boutons du titre gagnant, invisibles, gardent leur place (rien ne bouge au résultat) */
-  .rbody h3.rclamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}   /* titres qui défilent : une seule ligne (pas de saut) */
-  .rhead .wm{font-size:62px;font-weight:900;color:rgba(255,255,255,.18);}
-  .rhead .rrate{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.6);color:var(--gold);font-weight:800;font-size:14px;padding:4px 9px;border-radius:9px;}
-  .rbody{padding:15px 16px 16px;}
-  .rkicker{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);}
-  .rbody h3{margin:5px 0 4px;font-size:20px;font-weight:800;line-height:1.2;}
-  .rmeta{font-size:13px;color:var(--dim);margin-bottom:6px;}
-  .rtags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
-  .ractions{display:flex;gap:9px;}
-  .ractions button{flex:1;border:none;cursor:pointer;font-weight:800;font-size:14px;padding:12px;border-radius:12px;}
-  .btn-replay{background:var(--bg3);color:var(--txt);border:1px solid var(--border)!important;}
-  .btn-ok{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;}
-  .spinning .ractions{opacity:.35;pointer-events:none;}
 
   /* bottom sheet détail */
   .grab{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:42px;height:5px;border-radius:3px;background:rgba(255,255,255,.5);z-index:2;}
@@ -918,7 +891,7 @@ window.BB_BOOT=(function(){ try{
   .ltools .clearfav::after{inset:-5px 0;}        /* 36 -> 44 px (bordure de 1 px comprise) */
 
   /* corrections de priorité (doivent rester en fin de feuille) */
-  .hcard.haspim>.wm,.rposter.haspim>.wm,.dhero.haspim>.wm,.swcard.haspim>.wm,.rhead.haspim>.wm,.tile.haspim>.wm,.mini.haspim>.wm{display:none;}   /* initiales masquées une fois l'affiche chargée */
+  .hcard.haspim>.wm,.rposter.haspim>.wm,.dhero.haspim>.wm,.swcard.haspim>.wm,.tile.haspim>.wm,.mini.haspim>.wm{display:none;}   /* initiales masquées une fois l'affiche chargée */
   .rposter,.rcard .rm{display:block;}
   .avatar{display:inline-flex;align-items:center;justify-content:center;}
   body.noscroll .toast{bottom:auto;top:calc(66px + var(--st));transform:translateY(-220%);}   /* fenêtre ouverte : en haut, sous les boutons ‹ ✕ ♡ */
@@ -942,7 +915,6 @@ window.BB_BOOT=(function(){ try{
     </nav>
     <div class="hero" id="hero"></div>
     <div class="bigactions">
-      <button class="surprise" id="surprise"><span class="dice">🎲</span> Surprends-moi</button>
       <button class="swipebtn" id="swipeBtn">💘 Mode Swipe</button>
     </div>
     <div id="rails"></div>
@@ -992,11 +964,6 @@ window.BB_BOOT=(function(){ try{
     <button type="button" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
   </nav>
 
-  <!-- Roulette -->
-  <div class="ov" id="roul" role="dialog" aria-modal="true" aria-label="Tirage au sort">
-    <div class="back" data-close></div>
-    <div class="box" id="roulBox"></div>
-  </div>
   <!-- Détail -->
   <div class="ov page" id="sheet" role="dialog" aria-modal="true" aria-label="Détail du titre">
     <div class="box" id="sheetBox"></div>
@@ -1064,6 +1031,7 @@ window.BB_BOOT=(function(){ try{
   const APP_VERSION = "3.7.0", APP_DATE = "2026-12-07";
   const CHANGELOG = [
     ["3.7.0","2026-12-07",["On repart propre : profils, listes et réglages de cet appareil ont été remis à zéro, une seule fois (clés API gardées)",
+      "« Surprends-moi » est retiré : le Mode Swipe prend toute la largeur de l'Accueil",
       "Nouveau profil : aucun filtre, langues en mode « Afficher seulement »",
       "Code allégé : fin de la compatibilité avec les très anciennes versions"]],
     ["3.6.0","2026-12-07",["Filtres permanents : langues originales à afficher seulement (par exemple Français et Anglais), ou à exclure comme avant",
@@ -1504,7 +1472,7 @@ window.BB_BOOT=(function(){ try{
     if(c.contains('rposter')) return [el.closest('.wide')?150:124,342];
     if(c.contains('tile')){ const n=vw>=1180?6:vw>=900?5:vw>=620?4:3, g=n>3?14:11; return [(Math.min(vw,1240)-32-g*(n-1))/n,342]; }   // calqué sur .results.grid
     if(c.contains('hcard')) return [Math.min(vw*.58,280), bigCap(2.5)];
-    if(c.contains('swcard')||c.contains('rhead'))   // grande carte : largeur passée par l'appelant (mesurée une fois), sinon lue ici
+    if(c.contains('swcard'))   // grande carte : largeur passée par l'appelant (mesurée une fois), sinon lue ici
       return [w||Math.max(el.clientWidth, el.clientHeight/1.5)||360, bigCap(2)];
     return null;   // fiche : affiche d'attente sous l'image de fond (souvent déjà en cache)
   }
@@ -1515,7 +1483,7 @@ window.BB_BOOT=(function(){ try{
     c.add('ld');   // reflet animé seulement pendant ce chargement
     if(heroTop) img.fetchPriority='high';   // 1re affiche visible du carrousel
     else if(o.prio) img.fetchPriority=o.prio;   // Swipe : carte du dessus d'abord
-    else if(!c.contains('swcard') && !c.contains('rhead') && !c.contains('dhero')) img.loading='lazy';
+    else if(!c.contains('swcard') && !c.contains('dhero')) img.loading='lazy';
     const sp=TMDB_IMG.test(url) && posterSpec(el,o.w);
     if(sp){ const [w,cap]=sp, set=[];   // 1x / 2x / 3x : le navigateur prend celle de l'écran
       [1,2,3].forEach(x=>{ const u=tmdbSz(url,pickW(w*x,cap)); if(!set.some(z=>z[0]===u)) set.push([u,x]); });
@@ -2153,49 +2121,6 @@ window.BB_BOOT=(function(){ try{
   }
   dragToClose('sheet','.dhero'); dragToClose('filters','.swtop,.grab');
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
-
-  /* ---- roulette ---- */
-  function rouletteCard(m,spinning,pick){   // pick : titre gagnant (ses puces et boutons « Regarder sur… » gardent leur place, invisibles, pendant le tirage)
-    const w=spinning&&pick||m, hold=spinning?' rhold" aria-hidden="true" inert':'"';
-    return `<div class="${spinning?'spinning':''}">
-      <div class="rhead" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
-        <button type="button" class="rclose" id="rClose" aria-label="Fermer">✕</button>
-        ${m.rating>0?`<span class="rrate">★ ${m.rating.toFixed(1)}</span>`:''}</div>
-      <div class="rbody">
-        <div class="rkicker">${spinning?'On tire au sort…':'Ce soir, vous regardez'}</div>
-        <h3${spinning&&m!==pick?' class="rclamp"':''}>${esc(m.t)}</h3>
-        <div class="rmeta">${metaLine(m)}</div>
-        <div class="rtags${hold}>${platPills(w)}${genrePills(w)}</div>
-        <div class="rwatch${hold}>${watchBtns(w)}</div>
-        <div class="ractions">
-          <button type="button" class="btn-replay" id="rReplay">🎲 Rejouer</button>
-          <button type="button" class="btn-ok" id="rInfo">ⓘ Voir la fiche</button>
-        </div>
-      </div></div>`;
-  }
-  let spinTok=0, lastPick=null;
-  ON_CLOSE.roul = () => { spinTok++; };   // fermer pendant le tirage arrête l'animation
-  function spin(){
-    const base = tab==='discover' ? filtered : homePool();   // depuis l'Accueil : tout le catalogue choisi
-    const pool=base.length>1 ? base.filter(x=>x!==lastPick) : base.slice();
-    if(!pool.length) return;
-    const tok=++spinTok, pick=pool[Math.floor(Math.random()*pool.length)];   // gagnant tiré d'avance : la dernière image du tirage le montre déjà
-    openOv('roul');
-    let i=0, delay=55; const n=REDUCED?0:16;
-    (function step(){
-      if(tok!==spinTok || !isOpen('roul')) return;   // un nouveau tirage a commencé, ou la fenêtre est fermée
-      const m=i>=n-1 ? pick : pool[Math.floor(Math.random()*pool.length)];
-      const last = i>=n;
-      $('roulBox').innerHTML = rouletteCard(m,!last,pick);   // résultat = même mise en page que la dernière image : rien ne bouge (puces, boutons)
-      $('rClose').onclick=()=>closeOv('roul');
-      if(!last){ i++; delay*=1.13; setTimeout(step,delay); return; }
-      lastPick=m;
-      $('rReplay').onclick=spin;
-      $('rInfo').onclick=()=>openSheet(m);
-      loadHeadPoster($('roulBox').querySelector('.rhead'), m);
-    })();
-  }
-  $('surprise').addEventListener('click',spin);
 
   /* ====================== MODE SWIPE (Tinder) ====================== */
   const sw = {plats:[], type:"all", cats:[], period:"", lang:[], minRating:0, skipFav:false,
@@ -3152,12 +3077,11 @@ window.BB_BOOT=(function(){ try{
     if(booting && platSel.size){   // 1er lancement : squelette du carrousel et des rangées
       heroItems=[]; heroIdx=0; clearTimeout(heroSynT);
       $('hero').innerHTML=SK_HERO; $('rails').innerHTML=SK_RAILS; $('vHome').setAttribute('aria-busy','true');
-      $('surprise').disabled=$('swipeBtn').disabled=true; return;
+      $('swipeBtn').disabled=true; return;
     }
     $('vHome').removeAttribute('aria-busy'); $('swipeBtn').disabled=false;
     const prevHero=heroItems[heroIdx];
     heroItems=(homeMode==='new'?sorted('year'):sorted('pop')).slice(0,10);
-    $('surprise').disabled = !pool.length;
     if(!heroItems.length){
       $('hero').innerHTML=`<div class="lempty"><span class="big">🎬</span><h3>Rien à afficher</h3>Active au moins une plateforme dans <b>Profil</b>.</div>`;
       $('rails').innerHTML=""; return;
@@ -3459,7 +3383,7 @@ window.BB_BOOT=(function(){ try{
     $('exclBox').innerHTML=`<span class="grab"></span>
       <div class="swtop"><h2>🚫 Filtres permanents</h2><button class="close" id="xClose" aria-label="Fermer">✕</button></div>
       <div class="setup">
-        <p class="hint" style="margin:6px 0 0">S'applique partout : Accueil, Découvrir, Swipe et Surprends-moi. Réglage propre à ton profil.</p>
+        <p class="hint" style="margin:6px 0 0">S'applique partout : Accueil, Découvrir et Swipe. Réglage propre à ton profil.</p>
         <section class="fsec"><div class="fhead"><span class="lbl">Genres à ne jamais afficher</span></div>
           <div class="chips wrapchips">${EXCL_GENRES.map(([id,e,l])=>chip('g',id,`${e} ${l}`,excl.g.includes(id),gc[id])).join("")}</div></section>
         ${langs.length?`<section class="fsec"><div class="fhead xmode"><span class="lbl">Langues originales</span>
@@ -3821,7 +3745,7 @@ window.BB_BOOT=(function(){ try{
     if(isStandalone()) return;   // déjà installé : rien à proposer
     let dismissed=false;   // bannière fermée il y a moins de 7 jours : on capte quand même l'événement pour la ligne Profil
     try{ const t=+localStorage.getItem(INSTKEY)||0; dismissed = Date.now()-t < 7*24*3600*1000; }catch(e){}
-    let waitFn=null;   // Accueil en haut de page : la bannière attend le 1er défilement ou changement d'onglet (elle cacherait « Surprends-moi » et « Mode Swipe »)
+    let waitFn=null;   // Accueil en haut de page : la bannière attend le 1er défilement ou changement d'onglet (elle cacherait le bouton « Mode Swipe »)
     const show = (text, withBtn) => { $('installTxt').textContent=text; $('installBtn').hidden=!withBtn;
       if(waitFn){ removeEventListener('scroll',waitFn); waitFn=null; }
       if(tab==='home' && scrollY<80){
