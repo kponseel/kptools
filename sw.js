@@ -23,21 +23,39 @@ self.addEventListener("install", e => {
     .then(() => self.skipWaiting()));
 });
 
+// uniquement nos anciens caches (le cache d'affiches actuel est gardé, ceux de Vocaux jamais touchés).
+// Jamais celui d'une version plus récente : l'ancien service worker tourne encore quelques secondes après une mise à jour.
+const verNum = v => /^\d+(\.\d+)*$/.test(v) ? v.split(".").map(Number) : null;
+const isOlder = v => {   // v plus ancienne que VERSION ? (« dev », « v1 »… : ancienne si VERSION est numérotée)
+  const a = verNum(v), b = verNum(VERSION);
+  if (!b) return true; if (!a) return true;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d < 0; }
+  return false;
+};
+const cleanOld = () => caches.keys()
+  .then(keys => Promise.all(keys.filter(k => (k.startsWith(PREFIX) && k !== CACHE && isOlder(k.slice(PREFIX.length)))
+                                          || (k.startsWith("orq-img-") && k !== IMG_CACHE))
+                                .map(k => caches.delete(k))));
+
 self.addEventListener("activate", e => {
-  e.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => ((k.startsWith(PREFIX) || k === "orq-shell-v1" || k === "orq-shell-v2") && k !== CACHE)
-                                              || (k.startsWith("orq-img-") && k !== IMG_CACHE))
-                                    .map(k => caches.delete(k))))   // uniquement nos anciens caches (le cache d'affiches actuel est gardé)
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil(cleanOld().then(() => self.clients.claim()));
+});
+
+// caches.open() recrée un cache effacé : une fois remplacé par une version plus récente (qui a supprimé
+// notre cache), ce service worker, encore actif quelques secondes, ne doit pas le faire renaître.
+// Il répond alors depuis le réseau, sans rien garder.
+const NOCACHE = { match: () => Promise.resolve(undefined), put: () => Promise.resolve() };
+const shell = () => caches.has(CACHE).then(async h => {
+  if (h) return caches.open(CACHE);
+  const newer = (await caches.keys()).some(k => k.startsWith(PREFIX) && k !== CACHE && !isOlder(k.slice(PREFIX.length)));
+  return newer ? NOCACHE : caches.open(CACHE);   // pas de version plus récente : cache perdu autrement, on le recrée
 });
 
 /* Réponse « propre » : une réponse suivie de redirection ne peut pas servir une navigation telle quelle */
 const clean = res => res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
 
 function networkFirst(req) {
-  return caches.open(CACHE).then(c => {
+  return shell().then(c => {
     // cache:"no-cache" : on redemande toujours au serveur (simple vérification, réponse 304 si rien n'a changé),
     // au lieu de reprendre la copie du cache HTTP du navigateur (GitHub Pages la garde 10 min → ancienne version)
     const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
@@ -50,7 +68,7 @@ function networkFirst(req) {
 }
 
 function cacheFirst(req) {
-  return caches.open(CACHE).then(async c => {
+  return shell().then(async c => {
     const cached = await c.match(req);
     const net = fetch(req).then(res => { if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; }).catch(() => cached);
     return cached || net;
@@ -103,6 +121,13 @@ async function otherSize(key) {   // même fichier, autre /wNNN/ : la plus petit
   return c.match(alts[0][0]);
 }
 
+// Délai maximal d'une affiche : une connexion bloquée garderait sinon ce service worker occupé
+// et empêcherait la version suivante de s'activer (elle attend la fin des requêtes en cours).
+const IMG_TIMEOUT = 12000;
+const fetchT = (r, opts) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), IMG_TIMEOUT);
+  return fetch(r, Object.assign({ signal: ac.signal }, opts)).finally(() => clearTimeout(t)); };
+const capped = p => Promise.race([p, new Promise(r => setTimeout(r, 2 * IMG_TIMEOUT))]);   // travail d'arrière-plan borné
+
 let corsKO = 0;   // le serveur d'images a refusé le CORS : on n'insiste pas pendant 10 min (une seule requête par image)
 
 async function serveImg(req, keep) {   // keep(promesse) : travail d'arrière-plan à laisser finir (waitUntil)
@@ -111,19 +136,19 @@ async function serveImg(req, keep) {   // keep(promesse) : travail d'arrière-pl
   try {
     try { const hit = await (await caches.open(IMG_CACHE)).match(key); if (hit) return hit; } catch (e) {}
     if (!upgrade || Date.now() - corsKO > 6e5) try {
-      const res = await fetch(upgrade ? new Request(key, { mode: "cors", credentials: "omit" }) : req);
+      const res = await fetchT(upgrade ? new Request(key, { mode: "cors", credentials: "omit" }) : req);
       if (res.ok) bg = storeImg(key, res.clone());
       return res;
     } catch (e) {}
     if (upgrade) try {   // CORS refusé (ancienne copie du cache HTTP) ou hors ligne : demande d'origine
-      const res = await fetch(req);
+      const res = await fetchT(req);
       if (Date.now() - corsKO > 6e5)   // en ligne : on remplace la copie sans CORS du cache HTTP, puis on la garde
-        bg = fetch(new Request(key, { mode: "cors", credentials: "omit", cache: "reload" })).then(r => storeImg(key, r)).catch(() => { corsKO = Date.now(); });
+        bg = fetchT(new Request(key, { mode: "cors", credentials: "omit", cache: "reload" })).then(r => storeImg(key, r)).catch(() => { corsKO = Date.now(); });
       return res;
     } catch (e) {}
     try { const alt = await otherSize(key); if (alt) return alt; } catch (e) {}   // hors ligne : autre taille déjà vue
     return Response.error();   // l'app affiche son repli (dégradé + initiales)
-  } finally { keep(bg); }
+  } finally { keep(bg && capped(bg)); }
 }
 
 self.addEventListener("fetch", e => {
