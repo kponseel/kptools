@@ -20,6 +20,7 @@ window.BB_BOOT=(function(){ try{
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://image.tmdb.org">
+<link rel="preconnect" href="https://image.tmdb.org" crossorigin><!-- le service worker recharge les affiches en CORS (cache hors ligne) -->
 <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
 <link rel="dns-prefetch" href="https://www.omdbapi.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -241,6 +242,7 @@ window.BB_BOOT=(function(){ try{
   .skscroll{display:flex;gap:12px;padding:0 16px 4px;overflow:hidden;}
   .skrc{flex:0 0 124px;} .skrail.wide .skrc{flex-basis:150px;}
   .skposter{aspect-ratio:2/3;border-radius:16px;}
+  .skrail .sksub{display:block;height:12px;width:200px;margin:-6px 16px 16.7px;border-radius:5px;}   /* « Pour toi » : ligne « Parce que… » */
   .skrc .skl{height:11px;width:86%;margin-top:9px;border-radius:5px;} .skrc .skl+.skl{width:52%;margin-top:6px;}
   .sktile{aspect-ratio:2/3;border-radius:14px;}
   .skcardl{height:106px;flex:none;border-radius:14px;}
@@ -662,6 +664,18 @@ window.BB_BOOT=(function(){ try{
   .rcard .rt2{display:block;margin-top:7px;font-size:12.5px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
   .rcard .rm{display:block;margin-top:2px;font-size:11px;color:var(--dim);}
   .rail.wide .rcard{flex-basis:150px;}
+  .rsub{margin:-8px 0 10px;padding:0 16px;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rsub b{color:var(--txt);font-weight:700;}
+  /* invitation « Pour toi » (moins de 3 titres aimés) : discrète, ouvre le Swipe */
+  .fyinv{margin-top:22px;}
+  .fyinvite{display:flex;align-items:center;gap:12px;width:calc(100% - 32px);margin:0 16px;min-height:56px;padding:12px 14px;text-align:left;cursor:pointer;
+    font:inherit;color:var(--txt);background:var(--bg2);background:color-mix(in srgb,var(--accent) 8%,var(--bg2));border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:16px;}
+  .fyinvite .fyico{flex:0 0 auto;font-size:22px;}
+  .fyinvite .fytxt{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--dim);}
+  .fyinvite .fytxt b{display:block;font-size:14px;font-weight:800;color:var(--txt);margin-bottom:1px;}
+  .fyinvite .fygo{flex:0 0 auto;font-size:13px;font-weight:800;color:var(--txt);white-space:nowrap;}
+  .fyinvite:active{transform:scale(.99);}
+  @media (hover:hover){ .fyinvite:hover{border-style:solid;} }
 
   /* barre d'onglets du bas */
   .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;
@@ -1193,9 +1207,9 @@ window.BB_BOOT=(function(){ try{
   const fk = m => `${m.type}|${m.t}`, lk = m => `?|${m.t}`;
   const keyTitle = k => k.replace(/^(film|serie|\?)\|/,'');
   /* favoris (par profil) */
-  let favs = new Set();
+  let favs = new Set(), tasteVer=0, hidVer=0;   // tasteVer : change à chaque modif. de Ma liste / des masqués (rangée « Pour toi »)
   const isFav = m => favs.size>0 && (favs.has(fk(m)) || favs.has(lk(m)));
-  const saveFavs = () => store(pkey('fav'),JSON.stringify([...favs]));
+  const saveFavs = () => { tasteVer++; return store(pkey('fav'),JSON.stringify([...favs])); };
   function toggleFav(m){ if(isFav(m)){ favs.delete(fk(m)); favs.delete(lk(m)); } else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
   let sheetFavSync=null;   // posé par la fiche ouverte
   /* met à jour TOUS les cœurs de ce titre (grille, liste, carrousel, fiche), quelle que soit la vue d'où vient le changement */
@@ -1204,7 +1218,7 @@ window.BB_BOOT=(function(){ try{
     document.querySelectorAll(`[data-fav="${sel}"]`).forEach(b=>{ b.classList.toggle('on',on); b.textContent=on?'♥':'♡'; b.setAttribute('aria-pressed',on); });
     if(sheetFavSync) sheetFavSync(k);
   }
-  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; }
+  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; tasteVer++; scheduleFY(); }
 
   /* ---- FILTRES PERMANENTS (par profil) : genres et langues originales à ne jamais afficher ----
      Nouveau profil : aucun filtre. Profils existant avant la 3.1.0 : Horreur + Animation, qu'ils excluaient déjà. */
@@ -1241,7 +1255,7 @@ window.BB_BOOT=(function(){ try{
     if(ok && dlgChecked){ setConfirmHide(false); hideNoteOnce=true; }   // signalé DANS la notification « masqué / Annuler » (qui reste 5 s)
     return ok;
   }
-  const saveHidden = () => store(pkey('hide'),JSON.stringify([...hidden]));
+  const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])); };
   function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
   function removeHidden(m){ hidden.delete(fk(m)); hidden.delete(lk(m)); saveHidden(); }
   /* migration : anciennes clés (titre seul) -> « ?|titre », puis « type|titre » quand le titre est dans le catalogue */
@@ -2816,12 +2830,123 @@ window.BB_BOOT=(function(){ try{
       <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}</span>
       <span class="rt2">${esc(m.t)}</span><span class="rm">${metaLine(m)}</span></button>`;
   }
-  function rail(key,title,items,wide){
+  function rail(key,title,items,wide,x){   // x : {id, sub} (facultatif : identifiant de la section, ligne sous le titre)
     if(items.length<3) return "";
-    return `<section class="rail${wide?' wide':''}"><div class="rhd"><h3>${title}</h3><button type="button" data-more="${esc(key)}">Voir tout ›</button></div>
+    return `<section class="rail${wide?' wide':''}"${x&&x.id?` id="${x.id}"`:''}><div class="rhd"><h3>${title}</h3><button type="button" data-more="${esc(key)}">Voir tout ›</button></div>${x&&x.sub?`<p class="rsub">${x.sub}</p>`:''}
       <div class="rwrap"><button type="button" class="navarrow prev" data-scroll="-1" aria-label="Défiler vers la gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="rscroll">${items.slice(0,18).map(railCard).join("")}</div>
         <button type="button" class="navarrow next" data-scroll="1" aria-label="Défiler vers la droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`;
+  }
+  /* ---- « ✨ Pour toi » : suggestions d'après les goûts du profil ----
+     Signaux : ♥ = Ma liste (Swipe compris), ✕ = masqués (le ✕ du Swipe masque). Profil de goût par genre, langue VO, film/série,
+     époque, plateforme : « lift » lissé (part chez tes ♥ / part dans le catalogue), donc un gros genre (Drame) ne domine pas.
+     Masqués : poids négatifs plus faibles. Score = affinité + note fiable + un peu de popularité, puis diversité (plafond par genre principal).
+     Mémorisé : recalculé seulement quand Ma liste, les masqués, les filtres permanents, les plateformes ou le catalogue changent. */
+  const FY_N=18, FY_MIN=3;
+  const eraOf = y => !y ? 'u' : y>=2020 ? 'e20' : y>=2010 ? 'e10' : y>=2000 ? 'e00' : y>=1990 ? 'e90' : y>=1980 ? 'e80' : 'old';
+  const FY_DW=[1, .7, .35, .35, .15];   // poids : genres, langue VO, film/série, époque, plateformes
+  const fyLang = m => m.lang||'?';
+  var fyMemo={key:null, out:null}, fyBase={key:null}, fyRaf=0, fyShown=null, fyBoot=true;   // var : scheduleFY peut être appelé avant cette ligne (chargement du profil)
+  function fyKey(){ return [tasteVer, favs.size, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.l.join(), homeMode, DATA.length, liveClassics.length]; }
+  const fyFresh = key => !!fyMemo.out && fyMemo.data===DATA && fyMemo.favs===favs && fyMemo.hidden===hidden && key.every((v,i)=>v===fyMemo.key[i]);
+  function forYou(pool){
+    const key=fyKey();
+    if(fyFresh(key)) return fyMemo.out;
+    const t0=performance.now(), out=computeForYou(pool); fyMemo={key, data:DATA, favs, hidden, out};
+    try{ performance.measure('bb-pourtoi',{start:t0}); }catch(e){}   // durée du calcul (outils de dév., tests)
+    return out;
+  }
+  function computeForYou(pool){
+    const seen=new Set(), take=keys=>{ const r=[]; for(const k of keys){ const m=byKey(k); if(m && !seen.has(m)){ seen.add(m); r.push(m); } } return r; };
+    const liked=take(favs), disliked=take(hidden);
+    if(liked.length<FY_MIN || !pool.length) return {liked, items:[], top:[]};
+    const N=pool.length, L=liked.length, H=disliked.length, A=1.5;   // A : lissage (quelques ♥ ne donnent pas des poids extrêmes)
+    // parts : chaque titre compte 1, réparti entre ses valeurs (un titre à 2 genres = ½ + ½) ; 0 genre, 1 langue, 2 type, 3 époque, 4 plateformes
+    const add1=(mp,x)=>mp.set(x,(mp.get(x)||0)+1);
+    const addN=(mp,v)=>{ const w=1/v.length; for(let i=0;i<v.length;i++) mp.set(v[i],(mp.get(v[i])||0)+w); };
+    const count=list=>{ const c=[new Map(),new Map(),new Map(),new Map(),new Map()];
+      for(const m of list){ const g=catsOf(m); if(g.length) addN(c[0],g); add1(c[1],fyLang(m)); add1(c[2],m.type); add1(c[3],eraOf(m.year)); if(m.plats.length) addN(c[4],m.plats); }
+      return c; };
+    // parts du catalogue : inchangées quand seule Ma liste change (♥ / retrait : on ne refait que le score)
+    const bk=[DATA, hidden, hidVer, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.l.join(), homeMode, N];
+    if(!fyBase.key || bk.some((v,i)=>v!==fyBase.key[i])) fyBase={key:bk, c:count(pool)};
+    const base=fyBase.c, lc=count(liked), hc=H?count(disliked):null;
+    const W=base.map((bm,d)=>{ const w=new Map(), dw=FY_DW[d];
+      for(const x of new Set([...bm.keys(), ...lc[d].keys(), ...(hc?hc[d].keys():[])])){
+        const p=Math.max(bm.get(x)||0, 1)/N;
+        let v=Math.log(((lc[d].get(x)||0)+A*p)/(L+A)/p);   // > 0 : plus présent chez tes ♥ que dans le catalogue
+        if(hc){ const n=Math.log(((hc[d].get(x)||0)+A*p)/(H+A)/p); if(n>0) v-=0.4*n*Math.min(1,H/3); }   // masqués : pénalité plus faible
+        w.set(x, Math.max(-1.5, Math.min(2, v))*dw);
+      }
+      return w; });
+    const miss=FY_DW.map(dw=>Math.log(A/(L+A))*dw);   // valeur absente de tes ♥ (et du catalogue)
+    const [wG,wL,wT,wE,wP]=W, get=(w,x,d)=>{ const y=w.get(x); return y===undefined?miss[d]:y; };
+    let maxPop=1; for(const m of pool) if((m.pop||0)>maxPop) maxPop=m.pop;
+    const lmp=Math.log1p(maxPop), C=6.5, M=150, sc=new Float64Array(N);
+    const favT=new Set(); for(const k of favs) favT.add(keyTitle(k));   // test rapide par titre avant isFav (qui fabrique des clés)
+    for(let j=0;j<N;j++){ const m=pool[j];
+      if(favT.has(m.t) && isFav(m)){ sc[j]=-1e9; continue; }   // (masqués et filtres permanents : déjà hors de homePool)
+      let a=0; const g=catsOf(m);
+      if(g.length){ let mx=-9, sum=0; for(let i=0;i<g.length;i++){ const y=get(wG,g[i],0); sum+=y; if(y>mx) mx=y; } a+=0.65*mx+0.35*sum/g.length; }   // le meilleur genre compte plus
+      a+=get(wL,fyLang(m),1)+get(wT,m.type,2)+get(wE,eraOf(m.year),3);
+      let mp=miss[4]; for(let i=0;i<m.plats.length;i++){ const y=get(wP,m.plats[i],4); if(y>mp) mp=y; } a+=mp;
+      const r=m.rating||0, q=m.votes!=null ? (m.votes*r+M*C)/(m.votes+M) : (r||C-1);   // note pondérée par le nombre de votes
+      sc[j]=a+0.8*Math.max(0,Math.min(1.2,(q-5.5)/3))+0.3*Math.log1p(m.pop||0)/lmp;
+    }
+    // les 160 meilleurs seulement (seuil par tri numérique, sans tout trier en objets)
+    const K=Math.min(160,N), th=sc.slice().sort()[N-K], cand=[];
+    for(let j=0;j<N;j++) if(sc[j]>=th && sc[j]>-1e8) cand.push({m:pool[j], s:sc[j], g:catsOf(pool[j])[0]||'?'});
+    cand.sort((x,y)=>y.s-x.s);
+    // diversité : malus par titre déjà choisi du même genre principal, plafond, pas 3 de suite
+    const pick=[], cnt={}, CAP=Math.ceil(FY_N*0.45), used=new Set(), OUT=FY_N+12;
+    while(pick.length<OUT && used.size<cand.length){
+      let best=-1, bs=-1e9; const l1=pick.length?pick[pick.length-1].g:null, l2=pick.length>1?pick[pick.length-2].g:null;
+      for(let i=0;i<cand.length;i++){ if(used.has(i)) continue; const c=cand[i], n=cnt[c.g]||0;
+        if(n>=CAP) continue;
+        const s=c.s-0.15*n-(c.g===l1&&c.g===l2?1:0);
+        if(s>bs){ bs=s; best=i; } }
+      if(best<0) break;
+      used.add(best); const c=cand[best]; cnt[c.g]=(cnt[c.g]||0)+1; pick.push(c);
+    }
+    const top=[...wG.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,2).map(e=>e[0]);
+    return {liked, items:pick.map(c=>c.m), top};
+  }
+  /* titre aimé le plus proche d'une suggestion (genres, langue, type, époque, plateforme) ; à égalité, le plus récemment ajouté */
+  function closestLiked(m, liked){
+    const cm=catsOf(m); let best=null, bs=-1;
+    for(const l of liked){ const cl=catsOf(l), inter=cl.filter(c=>cm.includes(c)).length, uni=new Set([...cl,...cm]).size||1;
+      const s=2*inter/uni + (l.lang===m.lang?1:0) + (l.type===m.type?.5:0) + (eraOf(l.year)===eraOf(m.year)?.4:0) + (l.plats.some(p=>m.plats.includes(p))?.2:0);
+      if(s>=bs){ bs=s; best=l; } }
+    return best;
+  }
+  function forYouHTML(pool, used, defer){
+    if(defer && favs.size>=FY_MIN && !fyFresh(fyKey())){   // démarrage : calcul pendant un temps libre, emplacement gris de même taille en attendant
+      requestAnimationFrame(()=>(window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>refreshFY(), {timeout:400}));   // après la 1re image
+      return `<div class="skrail wide" id="fyBox" data-fysk aria-hidden="true"><span class="sk skhd"></span><span class="sk sksub"></span><div class="skscroll">${skN(6,'<div class="skrc"><span class="sk skposter"></span><span class="sk skl"></span><span class="sk skl"></span></div>')}</div></div>`;
+    }
+    const fy=forYou(pool); fyShown=fy;
+    if(fy.liked.length<FY_MIN){   // pas assez de goûts : petite invitation (ouvre le Swipe)
+      const n=fy.liked.length;
+      return `<section class="fyinv" id="fyBox"><button type="button" class="fyinvite" data-fyswipe>
+        <span class="fyico" aria-hidden="true">✨</span><span class="fytxt"><b>Pour toi${n?` · ${n}/${FY_MIN}`:''}</b>Ajoute ${FY_MIN} titres à Ma liste ou essaie le Swipe pour recevoir des suggestions</span>
+        <span class="fygo" aria-hidden="true">💘 ›</span></button></section>`;
+    }
+    const items=fy.items.filter(m=>!used.has(uidOf(m))).slice(0,FY_N);
+    if(items.length<3) return `<div id="fyBox" hidden></div>`;   // garde la place pour la mise à jour sur place
+    const why=closestLiked(items[0], fy.liked);
+    return rail('foryou','✨ Pour toi',items,true,{id:'fyBox', sub:why?`Parce que tu as aimé <b>${esc(why.t)}</b>`:''});
+  }
+  /* Ma liste ou masqués modifiés : seule la rangée « Pour toi » est redessinée (Accueil visible) ; sinon l'Accueil le sera à son ouverture */
+  function scheduleFY(){ if(!fyRaf) fyRaf=requestAnimationFrame(()=>{ fyRaf=0; refreshFY(); }); }
+  function refreshFY(){
+    const box=document.getElementById('fyBox'), sk=!!(box && box.hasAttribute('data-fysk'));
+    if(booting || !box || (!sk && (tab!=='home' || isOpen('swipe')))) return;   // Swipe : redessin complet à sa fermeture ; emplacement gris : toujours rempli
+    const pool=homePool(), fy=forYou(pool); if(fy===fyShown && !sk) return;   // déjà à jour (ex. render() vient de passer)
+    const sc=box.querySelector('.rscroll'), x=sc?sc.scrollLeft:0;
+    const t=document.createElement('div'); t.innerHTML=forYouHTML(pool, new Set(heroItems.map(uidOf)));
+    const nb=t.firstElementChild; box.replaceWith(nb);
+    const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x;
+    bindRailArrows(); observePosters('home', nb, true);
   }
   let heroItems=[], heroIdx=0, heroKeepIdx=null;
   function renderHome(){
@@ -2854,14 +2979,7 @@ window.BB_BOOT=(function(){ try{
     // rangées
     const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m)));
     let html="";
-    const favItems=[...favs].map(byKey).filter(Boolean);
-    if(favItems.length){   // « Pour toi » : les genres de ta liste, sans ce qui y est déjà
-      const gc={}; favItems.forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
-      const top=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
-      const score=m=>catsOf(m).filter(c=>top.includes(c)).length;
-      const fy=pool.filter(m=>!isFav(m) && score(m)>0).sort((a,b)=>score(b)-score(a)||SORTERS.pop(a,b));
-      html+=rail('foryou','✨ Pour toi',fresh(fy),true);
-    }
+    html+=forYouHTML(pool, used, fyBoot); fyBoot=false;   // « ✨ Pour toi » (ou l'invitation), en haut des rangées
     html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
     if(homeMode!=='new') html+=rail('new','🆕 Nouveautés',fresh(sorted('year')));
     { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
@@ -2969,6 +3087,7 @@ window.BB_BOOT=(function(){ try{
   window.addEventListener('resize',debounce(()=>{ if(tab==='home' && arrowMQ.matches) $('rails').querySelectorAll('.rwrap').forEach(syncRailArrows); },150));
   $('rails').addEventListener('click',e=>{
     const more=e.target.closest('[data-more]'); if(more){ seeAll(more.dataset.more); return; }
+    if(e.target.closest('[data-fyswipe]')){ openSwipeMode(); return; }
     const ar=e.target.closest('[data-scroll]');
     if(ar){ const sc=ar.parentElement.querySelector('.rscroll'); sc.scrollBy({left:+ar.dataset.scroll*sc.clientWidth*0.85,behavior:REDUCED?'auto':'smooth'}); return; }
     const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
@@ -2980,8 +3099,7 @@ window.BB_BOOT=(function(){ try{
     if(key==='top') state.sort="rating";
     else if(key==='new') state.sort="year";
     else if(key==='classics'){ state.period=CLASS_PERIOD; state.sort="rating"; }
-    else if(key==='foryou'){ const gc={}; [...favs].map(byKey).filter(Boolean).forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));
-      state.cats=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]); }
+    else if(key==='foryou'){ state.cats=(fyShown&&fyShown.top)||[]; }   // tes genres préférés (profil de goût)
     else if(key.startsWith('cat:')) state.cats=[key.slice(4)];
     updateFilterBtn(); renderDiscover(); showTab('discover',{top:true});
   }
