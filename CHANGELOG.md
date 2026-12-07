@@ -8,6 +8,16 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.6.0 — 7 décembre 2026
+Filtres permanents : les langues originales ont deux modes.
+- **Afficher seulement** : seules les langues cochées apparaissent partout (Accueil, Découvrir, Swipe, Surprends-moi,
+  Pour toi, Arrivés cette semaine). Langues cochées en couleur d'accent. C'est le mode d'un nouveau profil.
+- **Exclure** : les langues cochées n'apparaissent jamais, comme avant (en rouge).
+- Dans les deux modes, rien de coché = toutes les langues. Changer de mode convertit la liste en son complément
+  (langues du catalogue) : le résultat reste le même.
+- Profils existants : mode « Exclure », exclusions gardées telles quelles. Les codes de transfert d'avant la 3.6.0
+  s'importent en mode « Exclure » ; les nouveaux codes emportent le mode.
+
 ## 3.5.0 — 7 décembre 2026
 Personnalisation, nouveautés, transfert et hors ligne.
 - **Rangée « ✨ Pour toi »** en tête de l'Accueil : profil de goût tiré de Ma liste et des masqués (genres, langue, film/série,
