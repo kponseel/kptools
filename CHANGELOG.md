@@ -8,6 +8,33 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.8.0 — 8 décembre 2026
+« Swipe guidé » : trois questions, puis les cartes. Pensé pour le pouce (réponses dans la moitié basse de l'écran).
+- **Accueil** : le bouton devient « 💘 Trouve ton film ou ta série de ce soir / en 30 secondes → ». Sur un écran peu haut,
+  l'affiche du carrousel rétrécit (`--hcw`) et le bouton reste collé au-dessus des onglets : il est toujours visible sans défiler.
+- **Trois questions, une par écran** (points de progression, retour, « Passer », nombre de titres restants en direct) :
+  1. *Humeur* (plusieurs choix) : Rire, Me poser, Frissonner, Réfléchir, M'évader, Émotion, En famille, Peu importe. Chaque humeur
+     regroupe des genres ; plusieurs humeurs = union. Titre selon l'heure, humeur la plus probable en premier, humeur sans titre
+     grisée. Lien « Choisir les genres moi-même ».
+  2. *Film ou série* : un tap fait avancer.
+  3. *Période* : roulette à crans (doigt, tap, clavier), « 24 derniers mois » par défaut, puis 5 dernières années, décennies,
+     Peu importe. Lien « Plus de critères » (plateformes, note, langue).
+- **Dates au mois près** : nouveau champ compact `ym` (AAAAMM) sur les titres venus de TMDB. Un titre sans mois (catalogue de
+  secours, cache enregistré avant la 3.8.0) est compté au milieu de son année, jusqu'au prochain rafraîchissement.
+- **Passer n'est pas masquer** : glisser à gauche / ✕ = « Pas ce soir ». Le titre rejoint la liste des *passés* du profil
+  (clé `pass`, 2000 titres au plus) : il reste visible sur l'Accueil et dans Découvrir, mais ne revient plus dans le Swipe.
+  Nouveau bouton 🚫 « Ne plus jamais proposer » = le masquage définitif (avec la confirmation habituelle). ↩ annule les trois gestes.
+  Les titres de Ma liste ne sont jamais proposés (l'ancienne case à cocher disparaît).
+- **Écran de fin**, jamais vide : « Revoir les N titres passés » (les plus anciens d'abord), « Élargir : … +N » (le relâchement
+  unique qui ajoute le plus de titres) et « Changer mes réponses ».
+- **Comme la dernière fois** : les réponses sont gardées par profil (clé `swq`) ; une carte les relance en un geste.
+- Au 1er ❤️ : barre « Ajouté · ▶ Regarder maintenant » (ouvre la fiche). Aide des gestes à la 1re utilisation seulement.
+- **Pour toi** : un titre passé compte comme un petit signal négatif (4 fois plus faible qu'un masquage).
+- **Profil** : ligne « Titres passés · N » avec « Remettre à zéro ». **Transférer mes données** : les passés et les dernières
+  réponses voyagent dans le code (champs facultatifs, les anciens codes restent valables).
+- Un même titre présent deux fois dans le catalogue ne donne plus qu'une carte.
+- Retour Android / Échap pendant les questions : question précédente, puis fermeture.
+
 ## 3.7.0 — 7 décembre 2026
 « On repart propre » : remise à zéro unique et fin de la compatibilité avec les anciennes versions.
 - **Effacement unique** à la 1re ouverture de la 3.7.0 (marqueur `orq_reset`) : toutes les clés localStorage `orq_…`

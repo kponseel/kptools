@@ -69,7 +69,10 @@ window.BB_BOOT=(function(){ try{
     --tabh:64px;
     --netflix:#e50914; --prime:#00a8e1; --disney:#1f6cff;
     --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+    /* affiche du carrousel : réduite sur un écran peu haut, pour que le bouton « Trouve ton film… » reste visible au-dessus des onglets */
+    --hcw:min(58vw,280px,max(140px,calc((100vh - 430px - var(--st) - var(--sb)) / 1.5)));
   }
+  @supports (height:100dvh){ :root{ --hcw:min(58vw,280px,max(140px,calc((100dvh - 430px - var(--st) - var(--sb)) / 1.5))); } }   /* hauteur réellement visible (barre du navigateur) */
   /* ---- Thème Pucinette 🎀💕 (rose bonbon, pour Titia) ---- */
   body.pucinette{
     --bg:#ffd9ee; --bg2:#fff3fb; --bg3:#ffd0ec;
@@ -187,9 +190,13 @@ window.BB_BOOT=(function(){ try{
   .chip.filterchip{color:var(--txt);font-weight:700;display:inline-flex;align-items:center;gap:6px;}
 
   .bigactions{display:flex;gap:10px;margin:14px 16px 0;}
+  /* écran très peu haut : le bouton reste collé au-dessus des onglets tant qu'on n'a pas fait défiler jusqu'à lui */
+  .bigactions{position:sticky;bottom:calc(var(--tabh) + var(--sb) + 10px);z-index:5;}
   .swipebtn{flex:1;border:none;cursor:pointer;color:#fff;font-size:15px;font-weight:800;
     padding:15px 10px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,opacity .2s;}
   .swipebtn{background:linear-gradient(100deg,#ff7a45,var(--accent2));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 10px 24px -12px rgba(255,77,141,.9);}
+  .swipebtn{flex-direction:column;gap:3px;padding:12px 10px;line-height:1.2;text-align:center;font-size:clamp(13.5px,4vw,15.5px);}   /* deux lignes */
+  .swipebtn .sbs{font-size:12.5px;font-weight:700;opacity:.92;}
   .swipebtn:active{transform:scale(.97);}
   .swipebtn:disabled{opacity:.45;cursor:default;transform:none;}
 
@@ -252,7 +259,7 @@ window.BB_BOOT=(function(){ try{
   }
   .skhero{overflow:hidden;}   /* #hero (.hero) porte déjà les marges */
   .skrow{display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 0 10px;overflow:hidden;}
-  .skcard{flex:0 0 min(58vw,280px);height:calc(min(58vw,280px) * 1.5);border-radius:24px;transform:scale(.86);opacity:.55;}
+  .skcard{flex:0 0 var(--hcw);height:calc(var(--hcw) * 1.5);border-radius:24px;transform:scale(.86);opacity:.55;}
   .skcard.on{transform:none;opacity:1;}
   .skinfo{padding:8px 20px 0;min-height:104px;display:flex;flex-direction:column;align-items:center;}
   .skinfo .sk{border-radius:7px;}
@@ -357,6 +364,7 @@ window.BB_BOOT=(function(){ try{
   .setup .swend{position:static;padding:36px 12px 20px;}   /* état vide dans un panneau : ne recouvre plus le ✕ */
   #filters .fbar,#swipe .fbar{position:static;background:transparent;padding:12px 0 0;}
   #swipe .setup{flex:1;min-height:0;}
+  #swSetup{display:flex;flex-direction:column;} #swSetup>:first-child{margin-top:auto;}   /* « Plus de critères » : calé en bas, sous le pouce */
   .fsec{padding:14px 0 2px;}
   .fsec+.fsec{border-top:1px solid var(--border);margin-top:12px;}
   .fhead{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;}
@@ -526,7 +534,7 @@ window.BB_BOOT=(function(){ try{
   .statbar .fill{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));}
   .statbar .val{flex:0 0 auto;color:var(--dim);font-weight:700;min-width:18px;text-align:right;}
 
-  /* ---- Mode Swipe (Tinder) ---- */
+  /* ---- Mode Swipe (cartes à la Tinder) ---- */
   .ov.full{background:var(--bg);}
   .ov.full .box{position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(12px + var(--st)) 16px calc(14px + var(--sb));}
   .swtop{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
@@ -586,6 +594,100 @@ window.BB_BOOT=(function(){ try{
   .swend .primary{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#fff;}
   .swend .ghost{background:var(--bg2);color:var(--txt);border:1px solid var(--border);}
 
+  /* ---- Swipe guidé : 3 questions, une par écran ; tout ce qu'on touche est dans la moitié basse (pouce) ---- */
+  .qtop,.qbody,.qfoot,.qend{width:100%;max-width:520px;margin-left:auto;margin-right:auto;}
+  .qtop{margin-bottom:6px;min-height:44px;}
+  .qdots{flex:1;display:flex;justify-content:center;align-items:center;gap:9px;}
+  .qdots i{width:9px;height:9px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);}
+  .qdots i.done{background:var(--dim);border-color:var(--dim);}
+  .qdots i.on{background:var(--accent2);border-color:var(--accent2);transform:scale(1.3);}
+  .qskip{flex:none;min-width:48px;min-height:44px;padding:0 4px 0 12px;background:none;border:none;color:var(--dim);font:inherit;font-size:14.5px;font-weight:800;cursor:pointer;}
+  .qbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;}
+  .qart{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;font-size:clamp(44px,9vh,80px);line-height:1;}
+  .qrecap{margin:0;font-size:13px;font-weight:700;line-height:1.3;color:var(--dim);text-align:center;padding:0 8px;}
+  .qtitle{margin:0 0 10px;font-size:clamp(21px,6vw,26px);font-weight:900;letter-spacing:-.4px;line-height:1.15;outline:none;}
+  .qtitle .h{display:block;font-size:13.5px;font-weight:800;letter-spacing:0;color:var(--dim);margin-bottom:3px;}
+  .qtitle small{display:block;margin-top:5px;font-size:13px;font-weight:600;letter-spacing:0;color:var(--dim);}
+  .qlast{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin:0 0 8px;padding:7px 12px 7px 14px;border-radius:16px;
+    border:1px solid var(--accent);background:var(--bg2);color:var(--txt);font:inherit;text-align:left;cursor:pointer;}
+  .qlast .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .qlast small{font-size:11.5px;font-weight:700;color:var(--dim);}
+  .qlast b{font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .qlast .n{flex:none;font-size:13px;font-weight:800;white-space:nowrap;padding:7px 10px;border-radius:999px;background:var(--bg3);}
+  .qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .qcard{display:flex;align-items:center;gap:9px;min-width:0;min-height:clamp(50px,8vh,68px);padding:5px 12px;border-radius:16px;border:1px solid var(--border);
+    background:var(--bg2);color:var(--txt);font:inherit;font-size:15px;font-weight:800;line-height:1.15;text-align:left;cursor:pointer;transition:transform .08s;}
+  .qcard .e{flex:none;font-size:22px;line-height:1;}
+  .qcard .l{flex:1;min-width:0;}
+  .qcard .n{flex:none;font-size:12.5px;font-weight:800;color:var(--dim);background:var(--bg3);border-radius:999px;padding:3px 9px;}
+  .qcard[aria-pressed="true"]{background:linear-gradient(120deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;}
+  .qcard[aria-pressed="true"] .n{background:rgba(255,255,255,.24);color:inherit;}
+  .qcard:active:not(:disabled){transform:scale(.97);}
+  .qcard:disabled{opacity:.34;cursor:default;}
+  .qgenres .qcard{min-height:clamp(48px,6.6vh,58px);font-size:14px;padding:4px 10px;gap:7px;}
+  .qgenres .qcard .e{font-size:19px;}
+  @media (max-width:359px){   /* petit écran : chaque libellé tient sur sa carte */
+    .qcard{padding:5px 9px;gap:7px;font-size:14.5px;} .qcard .e{font-size:20px;}
+    .qgenres .qcard{padding:4px 8px;gap:6px;font-size:13px;} .qgenres .qcard .e{font-size:17px;}
+  }
+  .qtypes{display:flex;flex-direction:column;gap:10px;}
+  .qtypes .qcard{min-height:clamp(60px,10vh,84px);padding:8px 16px;font-size:17px;gap:12px;}
+  .qtypes .qcard .e{font-size:28px;}
+  .qfoot{display:flex;flex-direction:column;}
+  .qwarn{margin:8px 0 0;font-size:13px;font-weight:700;line-height:1.35;text-align:center;color:var(--goldtxt,var(--gold));}
+  .qwarn:empty{display:none;}
+  .qlink{align-self:center;min-height:44px;padding:0 14px;background:none;border:none;color:var(--dim);font:inherit;font-size:13.5px;font-weight:700;
+    text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+  .qgo{margin-top:10px;} .qlink+.qgo{margin-top:0;}
+  .qgo,.qbtn{width:100%;min-height:54px;padding:8px 14px;border-radius:16px;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;}
+  .qgo,.qbtn.primary{border:none;color:#fff;background:linear-gradient(100deg,var(--accent),var(--accent2));}
+  .qgo:disabled{opacity:.45;cursor:default;}
+  .qbtn{border:1px solid var(--border);background:var(--bg2);color:var(--txt);font-size:15.5px;}
+  body.noir .qgo, body.noir .qbtn.primary, body.noir .qcard[aria-pressed="true"]{color:#17130b;}
+  /* roulette de la période : défilement à crans, la ligne du milieu est le choix */
+  .qwheelbox{position:relative;--wh:clamp(48px,6.6vh,58px);height:calc(var(--wh)*5);}
+  .qwband{position:absolute;left:0;right:0;top:calc(var(--wh)*2);height:var(--wh);border-radius:16px;background:var(--bg2);border:1px solid var(--accent);pointer-events:none;}
+  .qwheel{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;outline:none;
+    -webkit-mask-image:linear-gradient(to bottom,transparent,#000 32%,#000 68%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 32%,#000 68%,transparent);}
+  .qwheel::-webkit-scrollbar{display:none;}
+  .qwheel::before,.qwheel::after{content:"";display:block;height:calc(var(--wh)*2);}
+  .qwi{display:flex;align-items:center;justify-content:center;width:100%;height:var(--wh);scroll-snap-align:center;background:none;border:none;
+    color:var(--dim);font:inherit;font-size:17px;font-weight:700;cursor:pointer;transition:color .15s;}
+  .qwi span{transition:transform .15s;}
+  .qwi.on{color:var(--txt);font-weight:800;}
+  .qwi.on span{transform:scale(1.14);}
+  .qwi.zero{opacity:.5;}
+  .qwheelbox:has(.qwheel:focus-visible) .qwband{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent2) 55%,transparent);}
+  /* cartes : compteur, aide du 1er usage, légendes des 5 boutons */
+  .swcount{flex:none;font-size:13px;font-weight:800;color:var(--dim);white-space:nowrap;}
+  .swhelp{margin:-2px 0 10px;padding:9px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);font-size:12.5px;font-weight:600;line-height:1.4;}
+  .swcontrols{align-items:flex-start;gap:clamp(8px,3.4vw,18px);}
+  .swctl{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;}
+  .swctl .bw{height:62px;display:flex;align-items:center;}
+  .swctl small{font-size:10.5px;font-weight:700;color:var(--dim);white-space:nowrap;}
+  .swbtn.hide{width:46px;height:46px;font-size:18px;}
+  .stamp.nope{font-size:23px;}
+  .stamp.hide{left:50%;right:auto;top:38%;transform:translateX(-50%) rotate(-8deg);font-size:22px;white-space:nowrap;color:#fff;border-color:#fff;background:rgba(0,0,0,.5);}
+  @media (max-width:359px){
+    .swbtn.nope,.swbtn.like{width:58px;height:58px;} .swbtn.info{width:48px;height:48px;} .swbtn.undo,.swbtn.hide{width:44px;height:44px;}
+    .swctl .bw{height:58px;} .swcontrols{gap:8px;}
+  }
+  /* écran de fin : résumé en haut, sorties empilées en bas (la plus utile tout en bas) */
+  .qend{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;}
+  .qendtop{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 8px 14px;}
+  .qendtop .big{font-size:clamp(40px,8vh,58px);line-height:1.1;margin-bottom:6px;}
+  .qendtop h3{margin:0 0 6px;font-size:22px;font-weight:800;}
+  .qendtop p{margin:0 0 6px;font-size:14px;line-height:1.45;color:var(--dim);}
+  .qendtop p b{color:var(--txt);}
+  .qendtop .recap{font-weight:700;color:var(--txt);}
+  .qendlinks{display:flex;flex-wrap:wrap;justify-content:center;}
+  .qendbtns{display:flex;flex-direction:column;gap:10px;}
+  .qbtn b{font-weight:900;white-space:nowrap;}
+  /* barre du 1er ❤️ (toast avec un bouton large) */
+  .toast.cta{padding:0 4px 0 16px;}
+  .toast.cta button{min-height:48px;padding:0 12px;font-size:14px;}
+  @media (max-height:719px){ .qart{font-size:0;gap:0;} .qart .qrecap{font-size:13px;} }
+
   .verbtn{display:inline-block;margin-top:12px;background:none;border:1px solid var(--border);color:var(--dim);font-size:11px;font-weight:700;
     padding:8px 12px;border-radius:999px;cursor:pointer;font-family:inherit;}
   .changelog{max-height:52vh;overflow-y:auto;margin:0 -4px 12px;padding:0 4px;}
@@ -620,16 +722,16 @@ window.BB_BOOT=(function(){ try{
   .hero .glow{position:absolute;inset:-10% -20% 30%;background-image:var(--hbg);background-size:cover;background-position:center;
     filter:blur(48px) saturate(1.6);opacity:.45;transition:background-image .5s;pointer-events:none;}
   .hscroll{position:relative;display:flex;align-items:center;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
-    padding:6px calc(50% - min(29vw,140px)) 10px;-webkit-overflow-scrolling:touch;}
+    padding:6px calc(50% - var(--hcw) / 2) 10px;-webkit-overflow-scrolling:touch;}
   .hscroll::-webkit-scrollbar{display:none;}
-  .hcard{position:relative;flex:0 0 min(58vw,280px);height:calc(min(58vw,280px) * 1.5);border:none;padding:0;border-radius:24px;overflow:hidden;cursor:pointer;
+  .hcard{position:relative;flex:0 0 var(--hcw);height:calc(var(--hcw) * 1.5);border:none;padding:0;border-radius:24px;overflow:hidden;cursor:pointer;
     background:var(--g);scroll-snap-align:center;transform:scale(.86);opacity:.55;transition:transform .35s cubic-bezier(.2,.8,.25,1),opacity .35s;
     box-shadow:0 24px 50px -22px rgba(0,0,0,.9);color:#fff;}
   .hcard.active{transform:none;opacity:1;}
   .hbadge{position:absolute;top:10px;z-index:2;font-size:12px;font-weight:800;padding:5px 9px;border-radius:10px;color:#fff;line-height:1.2;
     background:rgba(10,6,24,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}
   .hbadge.y{left:10px;}
-  .hbadge.vo{right:10px;max-width:62%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;}
+  .hbadge.vo{right:10px;max-width:min(62%,calc(100% - 76px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;}
   .hbadge.vo b{font-weight:900;margin-right:2px;}
   .hact{position:absolute;bottom:10px;z-index:3;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);cursor:pointer;
     display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;line-height:1;
@@ -853,7 +955,7 @@ window.BB_BOOT=(function(){ try{
     .navarrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;}
     .navarrow:hover{background:color-mix(in srgb,var(--accent) 45%,var(--bg));transform:translateY(-50%) scale(1.06);}
     .navarrow.off{opacity:0;pointer-events:none;}
-    .hprev,.hnext{top:calc(20px + min(58vw,280px) * .75);}
+    .hprev,.hnext{top:calc(20px + var(--hcw) * .75);}
     .hprev{left:max(16px, calc(50% - min(29vw,140px) - 76px));} .hnext{right:max(16px, calc(50% - min(29vw,140px) - 76px));}
     .rwrap{position:relative;}
     .rwrap .navarrow{top:calc(var(--rw,124px) * .75);width:42px;height:42px;opacity:0;}
@@ -883,11 +985,11 @@ window.BB_BOOT=(function(){ try{
   .vhead .iconbtn::after,.vhead .avatar::after,.swtop .close::after{inset:-4px;}
   .toptabs{position:relative;z-index:1;padding-bottom:4px;margin-bottom:-4px;}   /* place pour la zone sous les onglets (le défilement horizontal la couperait) */
   .toptabs button::before{inset:-4px -11px;}
-  .installbar .ib-x,.installbar .ib-btn,.pcard .pillbtn,#profRefresh,.ltools .clearfav{position:relative;}
-  .installbar .ib-x::after,.installbar .ib-btn::after,.pcard .pillbtn::after,#profRefresh::after,.ltools .clearfav::after{content:"";position:absolute;}
+  .installbar .ib-x,.installbar .ib-btn,.pcard .pillbtn,#profRefresh,#passReset,.ltools .clearfav{position:relative;}
+  .installbar .ib-x::after,.installbar .ib-btn::after,.pcard .pillbtn::after,#profRefresh::after,#passReset::after,.ltools .clearfav::after{content:"";position:absolute;}
   .installbar .ib-x::after{inset:-7px;}          /* 30 -> 44 px */
   .installbar .ib-btn::after{inset:-6px -3px;}   /* 32 -> 44 px de haut, sans empiéter sur le ✕ (écart de 10 px) */
-  .pcard .pillbtn::after,#profRefresh::after{inset:-4px 0;}   /* 38 -> 46 px */
+  .pcard .pillbtn::after,#profRefresh::after,#passReset::after{inset:-4px 0;}   /* 38 -> 46 px */
   .ltools .clearfav::after{inset:-5px 0;}        /* 36 -> 44 px (bordure de 1 px comprise) */
 
   /* corrections de priorité (doivent rester en fin de feuille) */
@@ -915,7 +1017,7 @@ window.BB_BOOT=(function(){ try{
     </nav>
     <div class="hero" id="hero"></div>
     <div class="bigactions">
-      <button class="swipebtn" id="swipeBtn">💘 Mode Swipe</button>
+      <button class="swipebtn" id="swipeBtn"><span class="sbl">💘 Trouve ton film ou ta série de ce soir</span><span class="sbs">en 30 secondes →</span></button>
     </div>
     <div id="rails"></div>
   </section>
@@ -1028,8 +1130,13 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.7.0", APP_DATE = "2026-12-07";
+  const APP_VERSION = "3.8.0", APP_DATE = "2026-12-08";
   const CHANGELOG = [
+    ["3.8.0","2026-12-08",["💘 Swipe guidé : « Trouve ton film ou ta série de ce soir », trois questions simples (humeur, film ou série, période) puis les cartes",
+      "Passer n'est plus masquer : ✕ veut dire « pas ce soir », le titre reste visible ailleurs ; 🚫 pour ne plus jamais le voir",
+      "Un titre passé ne revient pas dans le Swipe ; quand tout est vu, tu peux revoir les titres passés ou élargir la recherche",
+      "« Comme la dernière fois » relance tes dernières réponses en un geste",
+      "Petits écrans : le bouton de l'Accueil reste visible au-dessus des onglets"]],
     ["3.7.0","2026-12-07",["On repart propre : profils, listes et réglages de cet appareil ont été remis à zéro, une seule fois (clés API gardées)",
       "« Surprends-moi » est retiré : le Mode Swipe prend toute la largeur de l'Accueil",
       "Nouveau profil : aucun filtre, langues en mode « Afficher seulement »",
@@ -1118,7 +1225,7 @@ window.BB_BOOT=(function(){ try{
 
   /* ---- overlays : pile (le dernier ouvert est au-dessus), animations, bouton retour Android ----
      Une seule entrée d'historique tant qu'au moins une fenêtre est ouverte : « retour » ferme celle du dessus. */
-  const ovStack=[], ovTimers={}, ovFocus={}, ON_CLOSE={};
+  const ovStack=[], ovTimers={}, ovFocus={}, ON_CLOSE={}, ON_BACK={};   // ON_BACK[id]() : true = « retour » a défait une étape, la fenêtre reste
   let armed=false, ignorePop=false;
   const isOpen = id => ovStack.includes(id);
   const topOv = () => ovStack[ovStack.length-1]||null;
@@ -1159,6 +1266,7 @@ window.BB_BOOT=(function(){ try{
   function closeTop(viaHistory){
     const id=topOv(); if(!id) return false;
     if(id==='login' && !curProf) return false;   // pas de fermeture tant qu'aucun profil n'est choisi
+    if(ON_BACK[id] && ON_BACK[id]()) return true;   // Swipe guidé : question précédente d'abord (retour Android, Échap)
     closeOv(id, viaHistory); return true;
   }
   window.addEventListener('popstate',e=>{
@@ -1179,8 +1287,8 @@ window.BB_BOOT=(function(){ try{
 
   /* ---- toast : retour discret, avec action « Annuler » éventuelle ---- */
   let toastT=null;
-  function toast(html, action, onAction, ms){
-    const el=$('toast');
+  function toast(html, action, onAction, ms, cls){   // cls 'cta' : bouton d'action large (barre du 1er ❤️ en Swipe)
+    const el=$('toast'); el.classList.toggle('cta', cls==='cta');
     el.innerHTML=`<span>${html}</span>${action?`<button type="button" id="toastAct">${action}</button>`:''}`;
     el.classList.add('show');
     clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'), ms||(action?5000:2200));
@@ -1235,7 +1343,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
-  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe'];   // tout ce qui est rangé par profil (suppression, transfert)
+  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
   /* clés « type|titre » : un film et une série du même nom ne sont pas confondus */
@@ -1290,12 +1398,28 @@ window.BB_BOOT=(function(){ try{
     return ok;
   }
   const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])); };
+  /* titres « passés » en Swipe (✕ = pas ce soir, par profil) : clé -> jour. PAS masqués : visibles partout, mais plus proposés dans le Swipe.
+     Liste bornée : au-delà de PASS_MAX, les plus anciens reviennent en jeu. */
+  let passed = new Map(); const PASS_MAX=2000;
+  const isPassed = m => passed.size>0 && passed.has(fk(m));
+  const dayNow = () => { const d=new Date(); return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5); };   // jours depuis 1970, heure locale
+  const savePassed = () => { tasteVer++; dirty.home=dirty.profile=true; return store(pkey('pass'),JSON.stringify([...passed])); };
+  function addPassed(m){ const k=fk(m); passed.delete(k); passed.set(k,dayNow());
+    while(passed.size>PASS_MAX) passed.delete(passed.keys().next().value); savePassed(); }
+  function removePassed(m){ if(passed.delete(fk(m))) savePassed(); }
+  async function resetPassed(){
+    if(!passed.size) return;
+    const n=passed.size, pl=n>1?'s':'', old=passed;
+    if(!await ask({title:`Remettre à zéro ${n} titre${pl} passé${pl} ?`, msg:"Le Swipe pourra de nouveau te les proposer. Ta liste et tes titres masqués ne changent pas.", ok:"Remettre à zéro"})) return;
+    passed=new Map(); savePassed(); if(tab==='profile') renderProfile();
+    toast(`🔁 ${n} titre${pl} de nouveau proposé${pl} en Swipe`, "Annuler", ()=>{ passed=old; savePassed(); if(tab==='profile') renderProfile(); });
+  }
   function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
   function removeHidden(m){ hidden.delete(fk(m)); saveHidden(); }
   async function unhideAll(){
     if(!hidden.size) return;
     const n=hidden.size, pl=n>1?'s':'';
-    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres masqués (bouton 👎 ou ✕ en Swipe) réapparaîtront dans le catalogue.`, ok:"Réafficher"})) return;
+    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres masqués (bouton 👎, ou 🚫 en Swipe) réapparaîtront dans le catalogue.`, ok:"Réafficher"})) return;
     hidden.clear(); saveHidden(); render();
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
@@ -1400,6 +1524,7 @@ window.BB_BOOT=(function(){ try{
         if(!ex.bd && m.bd) ex.bd=m.bd;
         if((m.votes||0)>(ex.votes||0)) ex.votes=m.votes;
         if(!ex.rd && m.rd) ex.rd=m.rd;
+        if(!ex.ym && m.ym) ex.ym=m.ym;
       } else { map.set(key, {...m, plats:[m.plat]}); }
     }
     const out=[...map.values()];
@@ -1540,7 +1665,7 @@ window.BB_BOOT=(function(){ try{
   function buildGenres(){
     const ps=new Set(periodOptions().map(o=>o[0]));
     if(state.period && !ps.has(state.period)) state.period="";
-    if(sw.period && !ps.has(sw.period)) sw.period="";
+    if(isOpen('swipe') && sw.view==='q' && topOv()==='swipe') renderQ();   // questions du Swipe ouvertes : compteurs à jour
   }
 
   /* ---- moteur de filtres commun (page principale + Mode Swipe) ----
@@ -1589,7 +1714,8 @@ window.BB_BOOT=(function(){ try{
 
   /* sections du panneau, avec le nombre de titres de chaque puce (en tenant compte des autres filtres) */
   const ui={moreLang:false};
-  function filterSectionsHTML(f, pool, withSort){
+  function filterSectionsHTML(f, pool, withSort, only){   // only : sections à afficher (défaut : toutes)
+    const has=k=>!only || only.includes(k);
     const cnt=(skip,fn)=>{ const c={}; pool.forEach(m=>{ if(matchF(m,f,skip)) fn(m,c); }); return c; };
     const tc=cnt('type',(m,c)=>{ c[m.type]=(c[m.type]||0)+1; c.all=(c.all||0)+1; });
     const cc=cnt('cats',(m,c)=>catsOf(m).forEach(k=>c[k]=(c[k]||0)+1));
@@ -1608,11 +1734,11 @@ window.BB_BOOT=(function(){ try{
     const shown = ui.moreLang ? langs : langs.slice(0,6).concat(f.lang.filter(l=>langs.indexOf(l)>=6));
     const moreN = langs.length-shown.length;
     return `
-      ${sec("Type","",TYPE_OPTS.map(([v,l])=>chip('type',v,l,f.type===v,tc[v]||0)).join(""))}
-      ${sec("Genres","plusieurs possibles",cats.map(([id,e,l])=>chip('cats',id,`${e} ${l}`,f.cats.includes(id),cc[id]||0)).join(""), f.cats.length?'cats':'')}
-      ${sec("Note minimale","",RATING_OPTS.map(([v,l])=>chip('rating',v,l,f.minRating===v)).join(""))}
-      ${periods.length>1?sec("Sortie","",periods.map(([v,l])=>chip('period',v,l,f.period===v,pc[v]||0)).join(""), f.period?'period':''):''}
-      ${langs.length>1?sec("Langue originale","plusieurs possibles",shown.map(l=>chip('lang',l,langLabel(l),f.lang.includes(l),lc[l]||0)).join("")
+      ${has('type')?sec("Type","",TYPE_OPTS.map(([v,l])=>chip('type',v,l,f.type===v,tc[v]||0)).join("")):''}
+      ${has('cats')?sec("Genres","plusieurs possibles",cats.map(([id,e,l])=>chip('cats',id,`${e} ${l}`,f.cats.includes(id),cc[id]||0)).join(""), f.cats.length?'cats':''):''}
+      ${has('rating')?sec("Note minimale","",RATING_OPTS.map(([v,l])=>chip('rating',v,l,f.minRating===v)).join("")):''}
+      ${has('period')&&periods.length>1?sec("Sortie","",periods.map(([v,l])=>chip('period',v,l,f.period===v,pc[v]||0)).join(""), f.period?'period':''):''}
+      ${has('lang')&&langs.length>1?sec("Langue originale","plusieurs possibles",shown.map(l=>chip('lang',l,langLabel(l),f.lang.includes(l),lc[l]||0)).join("")
           +(moreN>0?`<button type="button" class="chip morechip" data-f="morelang" data-v="1">+ ${moreN} langue${moreN>1?'s':''}</button>`:'')
           +(ui.moreLang&&langs.length>6?`<button type="button" class="chip morechip" data-f="morelang" data-v="0">Moins</button>`:''), f.lang.length?'lang':''):''}
       ${withSort?sec("Trier par","",SORT_OPTS.map(([v,l])=>chip('sort',v,l,f.sort===v)).join("")):''}`;
@@ -1862,7 +1988,7 @@ window.BB_BOOT=(function(){ try{
   }
 
   /* ---- overlays : fermeture (fond, Échap, flèches en Swipe) ---- */
-  ON_CLOSE.swipe = () => { updateFavChip(); render(); };   // resync grille/cœurs au retour du Swipe
+  ON_CLOSE.swipe = () => { clearTimeout(swAdvT); clearTimeout(flyT); swBarOff(); updateFavChip(); render(); };   // resync grille/cœurs au retour du Swipe
   document.querySelectorAll('.ov .back[data-close]').forEach(b=>b.addEventListener('click',e=>closeOv(e.target.closest('.ov').id)));
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){ if(closeTop(false)) e.preventDefault(); return; }
@@ -2038,7 +2164,7 @@ window.BB_BOOT=(function(){ try{
         <section class="dsec" id="sCastSec" hidden><h4>Distribution</h4><div class="dcast" id="sCast"></div><p class="dcrew" id="sCrew"></p></section>
         ${fromSwipe?'':'<button type="button" class="againbtn" id="sAgain">🎲 Une autre idée</button>'}
       </div>
-      ${fromSwipe?`<div class="sdecide"><button type="button" class="sdn" id="sdNope">✕ Passer</button><button type="button" class="sdl" id="sdLike">♥ J'aime</button></div>`:''}
+      ${fromSwipe?`<div class="sdecide"><button type="button" class="sdn" id="sdNope">✕ Pas ce soir</button><button type="button" class="sdl" id="sdLike">♥ J'aime</button></div>`:''}
       </div>`;
     box.scrollTop=0;
     const hero=$('sHero');
@@ -2092,7 +2218,7 @@ window.BB_BOOT=(function(){ try{
       const wasFav=isFav(m), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
       if(wasFav) toggleFav(m);
       closeOv('sheet');
-      if(fromSwipe){ fly('nope',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi
+      if(fromSwipe){ fly('hide',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi (masquée, pas seulement passée)
       addHidden(m); buzz(12); render();
       toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav && !isFav(m)) toggleFav(m); render(); });
     };
@@ -2122,29 +2248,239 @@ window.BB_BOOT=(function(){ try{
   dragToClose('sheet','.dhero'); dragToClose('filters','.swtop,.grab');
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
 
-  /* ====================== MODE SWIPE (Tinder) ====================== */
-  const sw = {plats:[], type:"all", cats:[], period:"", lang:[], minRating:0, skipFav:false,
-              seeded:false, deck:[], idx:0, history:[]};   // plats=[] / lang=[] = toutes
+  /* ====================== SWIPE GUIDÉ : 3 questions puis les cartes ======================
+     Réponses (objet sw) : humeurs OU genres choisis à la main, type, période, + « Plus de critères » (plateformes, langue, note).
+     Jamais proposés : masqués / filtres permanents, titres de Ma liste, titres « passés » (✕ = pas ce soir). */
+  const SW_MOODS=[["rire","😂","Rire",["comedie"]],["poser","😌","Me poser",["comedie","docu"]],["frisson","😱","Frissonner",["thriller","horreur","policier"]],
+    ["reflechir","🧠","Réfléchir",["docu","drame","histoire"]],["evader","🚀","M'évader",["sf","action"]],["emotion","❤️","Émotion",["romance","drame"]],
+    ["famille","👨‍👩‍👧","En famille",["famille","animation"]],["any","🎲","Peu importe",[]]];   // ids de genres : ceux de EXCL_GENRES (10 catégories + Horreur, Animation)
+  const SW_NEAR={rire:["poser","famille"],poser:["rire","emotion"],frisson:["evader","reflechir"],reflechir:["emotion","frisson"],
+    evader:["frisson","famille"],emotion:["reflechir","poser"],famille:["rire","evader"]};   // humeurs voisines (« Élargir »)
+  const SW_PERIODS=[["m24","24 derniers mois","24 mois"],["y5","5 dernières années","5 ans"],["d2010","Années 2010","Années 2010"],["d2000","Années 2000","Années 2000"],
+    ["d1990","Années 90","Années 90"],["d1980","Années 80","Années 80"],["","Peu importe","Toutes années"]];   // [id, libellé de la roulette, libellé court]
+  const SW_TYPES=[["film","🎬","Un film"],["serie","📺","Une série"],["all","🤷","Les deux"]];
+  const SWG=Object.fromEntries(EXCL_GENRES.map(([id,,,gs])=>[id,gs]));   // id de genre -> genres bruts du catalogue
+  const swMoodOf = id => SW_MOODS.find(e=>e[0]===id);
+  const sw = {moods:[], cats:[], gm:'mood', type:"", per:"m24", plats:[], lang:[], minRating:0,   // type "" = pas encore répondu (= les deux) ; plats=[] / lang=[] = toutes
+              step:1, view:'q', deck:[], idx:0, history:[], liked1:false, barOn:false, perC:null};
+  const SW_TOUCH = (()=>{ try{ return matchMedia('(any-pointer: coarse)').matches; }catch(e){ return false; } })();
+  let swLast=null, swHintSeen=false, swAdvT=0, swBarT=0;   // dernières réponses du profil ; aide des gestes déjà vue
 
-  function swPool(){
-    return DATA.filter(m=>{
-      if(blocked(m)) return false;
-      if(sw.plats.length && !m.plats.some(p=>sw.plats.includes(p))) return false;
-      if(sw.skipFav && isFav(m)) return false;
-      return true;
-    });
+  /* dates : année-mois (ym = AAAAMM) quand le catalogue la donne, sinon l'année seule, comptée comme un milieu d'année (juillet) */
+  const ymOf = m => (m.ym>0 && m.ym%100>=1 && m.ym%100<=12) ? m.ym : m.year ? m.year*100+7 : 0;
+  function ymAgo(months){ const d=new Date(), t=d.getFullYear()*12+d.getMonth()-months; return Math.floor(t/12)*100+(t%12)+1; }
+  function swPeriodTest(per){
+    if(!per) return null;
+    if(per==='m24' || per==='y5'){ const c=ymAgo(per==='m24'?24:60); return m=>ymOf(m)>=c; }
+    const a=+per.slice(1); return m=>m.year>=a && m.year<=a+9;
   }
-  const swMatches = () => swPool().filter(m=>matchF(m,sw));
-  const swFilterCount = () => activeCount(sw) + (sw.skipFav?1:0);
+  function swGenreSet(a){   // humeurs = union de leurs genres ; rien de choisi (ou « Peu importe ») = pas de contrainte
+    const ids = a.gm==='cats' ? a.cats : [].concat(...a.moods.map(id=>(swMoodOf(id)||[,,,[]])[3]));
+    if(!ids.length) return null;
+    const s=new Set(); ids.forEach(id=>(SWG[id]||[]).forEach(g=>s.add(g))); return s;
+  }
+  const swPlatsCustom = a => !(a.plats.length===platSel.size && a.plats.every(p=>platSel.has(p)));
+  const swExtraN = a => (a.lang.length?1:0) + (a.minRating?1:0) + (swPlatsCustom(a)?1:0);
+  /* titres proposables : ni masqués, ni dans Ma liste, sur les plateformes choisies (les « passés » y sont encore : comptés à part) */
+  function swBase(a){ const pl=a.plats.length?a.plats:null; return DATA.filter(m=>!blocked(m) && !isFav(m) && (!pl || m.plats.some(p=>pl.includes(p)))); }
+  /* upto : entonnoir des questions (1 = humeur seule, 2 = + type, 3 = + période) ; noExtra : sans langue ni note */
+  function swTests(a, upto, noExtra){
+    const t=[], gs=swGenreSet(a);
+    if(gs) t.push(m=>genresOf(m).some(g=>gs.has(g)));
+    if(upto>=2 && (a.type==='film' || a.type==='serie')) t.push(m=>m.type===a.type);
+    if(upto>=3){ const pt=swPeriodTest(a.per); if(pt) t.push(pt); }
+    if(!noExtra){ if(a.lang.length) t.push(m=>a.lang.includes(m.lang)); if(a.minRating) t.push(m=>m.rating>=a.minRating); }
+    return m=>{ for(let i=0;i<t.length;i++) if(!t[i](m)) return false; return true; };
+  }
+  /* un titre = une carte : deux fiches du catalogue peuvent porter le même titre (même clé fk), on n'en garde qu'une */
+  const swOne = list => { const seen=new Set(); return list.filter(m=>{ const k=fk(m); if(seen.has(k)) return false; seen.add(k); return true; }); };
+  const swList = (a, upto=3, raw) => { const l=swBase(a).filter(swTests(a,upto)); return raw ? l : swOne(l); };
+  const swTally = list => { let n=0, np=0; for(const m of list){ if(isPassed(m)) np++; else n++; } return {n, np}; };   // n : jamais vus ; np : déjà passés
+  const swUnseen = a => swTally(swList(a)).n;
+  function swPassedList(a){   // titres passés qui correspondent aux réponses, les plus anciens d'abord
+    const ord=new Map(); let i=0; for(const k of passed.keys()) ord.set(k,i++);
+    return swList(a).filter(isPassed).sort((x,y)=>(passed.get(fk(x))-passed.get(fk(y))) || (ord.get(fk(x))-ord.get(fk(y))));
+  }
+  const pl_ = n => n>1?'s':'';
+  function swSummary(a){   // « Me poser · Film · 24 mois »
+    const gl = a.gm==='cats' ? (a.cats.length ? a.cats.map(id=>(EXCL_GENRES.find(e=>e[0]===id)||[,, id])[2]).join(', ') : 'Tous genres')
+      : (()=>{ const ms=a.moods.filter(x=>x!=='any'); return ms.length ? ms.map(id=>swMoodOf(id)[2]).join(' + ') : 'Peu importe'; })();
+    const x=swExtraN(a);
+    return [gl, a.type==='film'?'Film':a.type==='serie'?'Série':'Film ou série', (SW_PERIODS.find(p=>p[0]===a.per)||SW_PERIODS[0])[2]].join(' · ')
+      + (x?` · +${x} critère${pl_(x)}`:'');
+  }
+  /* réponses gardées par profil (suffixe swq) : lecture stricte, valeur inconnue = ignorée ; strict (code importé) : mauvais type = exception */
+  function swClean(o, strict){
+    const bad=()=>{ throw new Error('format'); };
+    try{
+      if(o===null || typeof o!=='object' || Array.isArray(o)) bad();
+      const arr=(v,max)=>{ if(v==null) return []; if(!Array.isArray(v) || v.length>max) bad(); for(const x of v) if(typeof x!=='string') bad(); return [...new Set(v)]; };
+      const own=(t,x)=>Object.prototype.hasOwnProperty.call(t,x);
+      let m=arr(o.m,20).filter(x=>!!swMoodOf(x)); if(m.includes('any')) m=['any'];
+      const g=arr(o.g,50).filter(x=>own(SWG,x));
+      if(o.t!=null && typeof o.t!=='string') bad();
+      if(o.p!=null && typeof o.p!=='string') bad();
+      if(o.r!=null && typeof o.r!=='number') bad();
+      const out={m, g, t:o.t==='film'||o.t==='serie'?o.t:'all', p:SW_PERIODS.some(e=>e[0]===o.p)?o.p:'m24',
+                 l:arr(o.l,300).filter(x=>/^[a-z]{2,3}$/.test(x)), r:RATING_OPTS.some(e=>e[0]===o.r)?o.r:0};
+      if(o.pl!=null) out.pl=arr(o.pl,10).filter(x=>own(PLAT,x));   // absent = les catalogues du profil
+      return out;
+    }catch(e){ if(strict) throw e; return null; }
+  }
+  const swFromLast = o => ({gm:o.g.length?'cats':'mood', moods:o.m.slice(), cats:o.g.slice(), type:o.t, per:o.p,
+                            plats:o.pl?o.pl.slice():[...platSel], lang:o.l.slice(), minRating:o.r});
+  function swSaveAnswers(){
+    const o={m:sw.gm==='cats'?[]:sw.moods.slice(), g:sw.gm==='cats'?sw.cats.slice():[], t:sw.type||'all', p:sw.per, l:sw.lang.slice(), r:sw.minRating};
+    if(swPlatsCustom(sw)) o.pl=sw.plats.slice();
+    swLast=o; store(pkey('swq'),JSON.stringify(o));
+  }
+  function swGreeting(){   // titre selon l'heure + humeur la plus probable (placée en premier)
+    const d=new Date(), h=d.getHours(), t=`Il est ${h}h${String(d.getMinutes()).padStart(2,'0')}.`;
+    if(h>=5 && h<12)  return {t, q:"Envie de quoi ce matin ?", art:"☀️", first:"famille"};
+    if(h>=12 && h<18) return {t, q:"Envie de quoi cet après-midi ?", art:"🌤️", first:"evader"};
+    if(h>=18 && h<22) return {t, q:"Envie de quoi ce soir ?", art:"🍿", first:"rire"};
+    return {t, q:"Envie de quoi ?", art:"🌙", first:"poser"};   // fin de soirée et nuit
+  }
 
-  function renderSetup(){
-    topCard=null; dragging=false; clearTimeout(flyT);
-    const n = swMatches().length;
-    const nf = swFilterCount();
-    const prev = $('swipeBox').querySelector('.setup');
-    const scroll = prev ? prev.scrollTop : 0;   // on ne perd pas sa place en changeant un filtre
+  /* ---- les 3 questions (une par écran) ---- */
+  function renderQ(){
+    topCard=null; dragging=false; clearTimeout(flyT); clearTimeout(swAdvT);
+    sw.view='q';
+    const s=sw.step, byCats = s===1 && sw.gm==='cats';
+    let art="", title="", sub="", body="", link="", recap="";
+    const sm=swSummary(sw).split(' · ');   // [humeur, type, période]
+    if(s===1){
+      const pool=swList({...sw, moods:[], cats:[], gm:'mood'},1), live=new Set();   // genres encore présents (filtres permanents, plateformes, critères)
+      for(const m of pool){ const gs=genresOf(m); for(const id in SWG){ if(!live.has(id) && gs.some(g=>SWG[id].includes(g))) live.add(id); } }
+      if(byCats){
+        title="Quels genres ?"; sub="Plusieurs choix possibles"; art="🎭";
+        body=`<div class="qgrid qgenres" id="swGrid">${EXCL_GENRES.map(([id,e,l])=>{ const on=sw.cats.includes(id);
+          return `<button type="button" class="qcard" data-cat="${id}" aria-pressed="${on}" ${!on&&!live.has(id)?'disabled':''}><span class="e" aria-hidden="true">${e}</span><span class="l">${l}</span></button>`; }).join("")}</div>`;
+        link=`<button type="button" class="qlink" id="swMoods">Revenir aux humeurs</button>`;
+      } else {
+        const g=swGreeting(); art=g.art; title=`<span class="h">${g.t}</span> ${g.q}`; sub="Plusieurs choix possibles";
+        const order=[swMoodOf(g.first), ...SW_MOODS.filter(e=>e[0]!==g.first)];
+        let last="";
+        if(swLast){ const la=swFromLast(swLast), n=swUnseen(la), sm=swSummary(la);
+          last=`<button type="button" class="qlast" id="swLast" aria-label="Comme la dernière fois : ${esc(sm)}, ${n} titre${pl_(n)}"><span class="t"><small>Comme la dernière fois</small><b>${esc(sm)}</b></span><span class="n">${n} titre${pl_(n)} →</span></button>`; }
+        body=`${last}<div class="qgrid" id="swGrid">${order.map(([id,e,l,gs])=>{ const on=sw.moods.includes(id), dead=id!=='any' && !gs.some(x=>live.has(x));
+          return `<button type="button" class="qcard" data-mood="${id}" aria-pressed="${on}" ${!on&&dead?'disabled':''}><span class="e" aria-hidden="true">${e}</span><span class="l">${l}</span></button>`; }).join("")}</div>`;
+        link=`<button type="button" class="qlink" id="swGenres">Choisir les genres moi-même</button>`;
+      }
+    } else if(s===2){
+      title="Un film ou une série ?"; art="🛋️"; recap=sm[0];
+      body=`<div class="qtypes" id="swGrid">${SW_TYPES.map(([v,e,l])=>{ const c=swTally(swList({...sw,type:v},2)), on=sw.type===v;
+        return `<button type="button" class="qcard" data-type="${v}" aria-pressed="${on}" ${!on&&!c.n&&!c.np?'disabled':''}><span class="e" aria-hidden="true">${e}</span><span class="l">${l}</span><span class="n">${c.n}</span></button>`; }).join("")}</div>`;
+    } else {
+      title="Sorti quand ?"; sub="Fais tourner la roulette, ou touche une ligne"; art="🗓️"; recap=`${sm[0]} · ${sm[1]}`;
+      const pre=swList({...sw, per:""},3,true); sw.perC={};
+      SW_PERIODS.forEach(([id])=>{ const pt=swPeriodTest(id); sw.perC[id]=swTally(swOne(pt?pre.filter(pt):pre)); });
+      const x=swExtraN(sw);
+      body=`<div class="qwheelbox"><div class="qwband" aria-hidden="true"></div>
+        <div class="qwheel" id="swWheel" role="listbox" tabindex="0" aria-label="Période de sortie" aria-activedescendant="swW${Math.max(0,SW_PERIODS.findIndex(p=>p[0]===sw.per))}">
+          ${SW_PERIODS.map(([id,l],i)=>{ const c=sw.perC[id], on=id===sw.per;
+            return `<button type="button" class="qwi${on?' on':''}${c.n||c.np?'':' zero'}" role="option" id="swW${i}" data-i="${i}" aria-selected="${on}" tabindex="-1"><span>${l}</span></button>`; }).join("")}
+        </div></div>`;
+      link=`<button type="button" class="qlink" id="swMore">Plus de critères${x?` · ${x}`:''}</button>`;
+    }
     $('swipeBox').innerHTML = `
-      <div class="swtop"><h2>💘 Mode Swipe${nf?` <span class="fb">${nf}</span>`:''}</h2><button class="close" id="swClose" aria-label="Fermer">✕</button></div>
+      <div class="swtop qtop">${s===1&&!byCats?`<button class="close" id="swClose" aria-label="Fermer">✕</button>`:`<button class="close" id="swBack" aria-label="Retour">‹</button>`}
+        <span class="qdots" role="img" aria-label="Question ${s} sur 3">${[1,2,3].map(i=>`<i${i===s?' class="on"':i<s?' class="done"':''}></i>`).join("")}</span>
+        <button type="button" class="qskip" id="swSkip">Passer</button></div>
+      <div class="qbody" id="swQ" data-step="${s}">
+        <div class="qart"><span aria-hidden="true">${art}</span>${recap?`<p class="qrecap" id="swRecap">${esc(recap)}</p>`:''}</div>
+        <h2 class="qtitle" id="swQTitle" tabindex="-1">${title}${sub?`<small>${sub}</small>`:''}</h2>
+        ${body}
+      </div>
+      <div class="qfoot"><p class="qwarn" id="swWarn" role="status"></p>${link}
+        <button type="button" class="qgo" id="swNext"></button></div>`;
+    swQFoot();
+    const c=$('swClose'); if(c) c.onclick=()=>closeOv('swipe');
+    const b=$('swBack'); if(b) b.onclick=swBackStep;
+    $('swSkip').onclick=()=>{
+      if(s===1){ sw.moods=[]; sw.cats=[]; sw.gm='mood'; swGo(2); }
+      else if(s===2){ sw.type=""; swGo(3); }
+      else { sw.per=""; startDeck(); }
+    };
+    $('swNext').onclick=()=>{ if(s<3) swGo(s+1); else startDeck(); };
+    const on=(id,fn)=>{ const el=$(id); if(el) el.onclick=fn; };
+    on('swGenres',()=>{ sw.gm='cats'; renderQ(); });
+    on('swMoods',()=>{ sw.gm='mood'; renderQ(); });
+    on('swMore',()=>{ ui.moreLang=false; renderMore(); });
+    on('swLast',()=>{ Object.assign(sw, swFromLast(swLast)); startDeck(); });
+    const grid=$('swGrid'); if(grid) grid.onclick=e=>{
+      const k=e.target.closest('.qcard'); if(!k || k.disabled) return;
+      if(k.dataset.mood){ const id=k.dataset.mood, i=sw.moods.indexOf(id);
+        if(i>=0) sw.moods.splice(i,1);
+        else if(id==='any') sw.moods=['any'];                       // « Peu importe » : exclusif
+        else { sw.moods=sw.moods.filter(x=>x!=='any'); sw.moods.push(id); }
+      } else if(k.dataset.cat){ const id=k.dataset.cat, i=sw.cats.indexOf(id); if(i>=0) sw.cats.splice(i,1); else sw.cats.push(id); }
+      else if(k.dataset.type){ sw.type=k.dataset.type;                // choix unique : on avance tout seul
+        clearTimeout(swAdvT); swAdvT=setTimeout(()=>{ if(isOpen('swipe') && sw.view==='q' && sw.step===2) swGo(3); }, REDUCED?0:170); }
+      const sel = s===2 ? [sw.type] : sw.gm==='cats' ? sw.cats : sw.moods;
+      grid.querySelectorAll('.qcard').forEach(x=>x.setAttribute('aria-pressed', sel.includes(x.dataset.mood||x.dataset.cat||x.dataset.type)));
+      swQFoot();
+    };
+    if(s===3) swWheel();
+    if(isOpen('swipe')){ try{ $('swQTitle').focus({preventScroll:true}); }catch(e){} }   // lecteur d'écran / clavier : on repart du titre
+  }
+  function swGo(step){ sw.step=step; renderQ(); }
+  function swBackStep(){   // bouton ‹, retour Android, Échap : étape précédente (false = plus rien à défaire, on ferme)
+    if(sw.view==='more'){ renderQ(); return true; }
+    if(sw.view!=='q') return false;
+    if(sw.step>1){ swGo(sw.step-1); return true; }
+    if(sw.gm==='cats'){ sw.gm='mood'; renderQ(); return true; }
+    return false;
+  }
+  ON_BACK.swipe = swBackStep;
+  /* bouton principal : nombre de titres restants, en direct ; aucun titre : désactivé + quoi relâcher */
+  function swQFoot(){
+    const b=$('swNext'); if(!b) return;
+    const s=sw.step, last=s===3, verb=last?"C'est parti":"Continuer";
+    const {n, np} = last && sw.perC ? sw.perC[sw.per] : swTally(swList(sw,s));
+    b.disabled = !n && !np; b.dataset.n=n;
+    b.textContent = n ? `${verb} · ${n} titre${pl_(n)}` : np ? `${verb} · tout est déjà vu` : "Aucun titre";
+    let w="";
+    if(!n && np) w=`Tu as déjà passé ${np>1?`les ${np} titres`:'le seul titre'} de ce choix : tu pourras ${np>1?'les':'le'} revoir.`;
+    else if(!n){
+      if(s===1) w = sw.gm==='cats' ? "Aucun titre pour ces genres. Ajoute un genre, ou touche « Passer »." : "Aucun titre pour ce choix. Essaie une autre humeur, ou « Peu importe ».";
+      else if(s===2) w="Aucun titre de ce type. Essaie « Les deux ».";
+      else { const alt=SW_PERIODS.find(([id])=>id!==sw.per && (sw.perC[id].n || sw.perC[id].np));
+        w = alt ? `Aucun titre sur cette période. Essaie « ${alt[1]} ».` : swExtraN(sw) ? "Aucun titre. Allège « Plus de critères »." : "Aucun titre. Reviens en arrière et change une réponse."; }
+    }
+    $('swWarn').textContent=w;
+  }
+  /* roulette verticale : défilement à crans (scroll-snap), ligne du milieu = choix ; aussi au tap et au clavier */
+  function swWheel(){
+    const w=$('swWheel'); if(!w) return;
+    const items=[...w.querySelectorAll('.qwi')], H=items[0].offsetHeight||52, N=items.length;
+    let cur=Math.max(0,SW_PERIODS.findIndex(p=>p[0]===sw.per)), lock=-1, lockT=0, raf=0;
+    const pick=(i,scroll)=>{ i=Math.max(0,Math.min(N-1,i));
+      if(i!==cur){ cur=i; sw.per=SW_PERIODS[i][0];
+        items.forEach((x,k)=>{ x.classList.toggle('on',k===i); x.setAttribute('aria-selected',k===i); });
+        w.setAttribute('aria-activedescendant','swW'+i); swQFoot(); }
+      if(scroll){ lock=i; clearTimeout(lockT); lockT=setTimeout(()=>{ lock=-1; },700);   // défilement lancé par nous : on ignore les positions intermédiaires
+        w.scrollTo({top:i*H, behavior:REDUCED?'auto':'smooth'}); } };
+    w.scrollTop=cur*H;
+    w.addEventListener('scroll',()=>{ if(raf) return; raf=requestAnimationFrame(()=>{ raf=0;
+      if(lock>=0){ if(Math.abs(w.scrollTop-lock*H)<2) lock=-1; return; }
+      pick(Math.round(w.scrollTop/H), false); }); },{passive:true});
+    const free=()=>{ lock=-1; };
+    w.addEventListener('pointerdown',free,{passive:true}); w.addEventListener('wheel',free,{passive:true}); w.addEventListener('touchstart',free,{passive:true});
+    w.addEventListener('click',e=>{ const x=e.target.closest('.qwi'); if(x) pick(+x.dataset.i,true); });
+    w.addEventListener('keydown',e=>{ const k=e.key; let i=cur;
+      if(k==='ArrowDown') i++; else if(k==='ArrowUp') i--; else if(k==='Home') i=0; else if(k==='End') i=N-1; else if(k==='PageDown') i+=3; else if(k==='PageUp') i-=3;
+      else if(k==='Enter'){ e.preventDefault(); $('swNext').click(); return; } else return;
+      e.preventDefault(); pick(i,true); });
+  }
+  /* « Plus de critères » : les filtres d'avant (plateformes, note, langue), pour ne rien perdre */
+  function renderMore(){
+    sw.view='more';
+    const prev=$('swipeBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;   // on ne perd pas sa place en changeant un filtre
+    const pool=swOne(swBase(sw).filter(swTests(sw,3,true)).filter(m=>!isPassed(m)));
+    const {n, np}=swTally(swList(sw)), x=swExtraN(sw);
+    $('swipeBox').innerHTML = `
+      <div class="swtop"><button class="close" id="swBack" aria-label="Retour">‹</button><h2>Plus de critères${x?` <span class="fb">${x}</span>`:''}</h2></div>
       <div class="setup" id="swSetup">
         <section class="fsec"><div class="fhead"><span class="lbl">Plateformes</span><span class="hint">plusieurs possibles</span></div>
         <div class="chips wrapchips">
@@ -2153,45 +2489,39 @@ window.BB_BOOT=(function(){ try{
             return `<button type="button" class="chip fchip" data-f="plat" data-v="${v}" aria-pressed="${on}">${l}</button>`;
           }).join("")}
         </div></section>
-        ${filterSectionsHTML(sw, swPool(), false)}
-        <label class="swtoggle"><input type="checkbox" id="swSkipFav" ${sw.skipFav?'checked':''}>
-          <span>Ignorer les titres déjà dans ma liste ❤️</span></label>
-        <div class="hint" style="margin-top:14px">Glisse à droite ❤️ pour garder, à gauche ✕ pour passer (un titre passé est masqué), vers le haut pour les détails.<br>Sur ordinateur : flèches ← → ↑ du clavier, molette pour les détails.</div>
+        ${filterSectionsHTML({type:"all",cats:[],period:"",lang:sw.lang,minRating:sw.minRating}, pool, false, ['rating','lang'])}
       </div>
       <div class="fbar">
-        ${nf?`<button class="ghost" id="swReset">Tout effacer</button>`:''}
-        <button class="primary" id="swStart" ${n?'':'disabled'}>${n?`Commencer · ${n} titre${n>1?'s':''} →`:'Aucun titre'}</button>
+        ${x?`<button class="ghost" id="swReset">Tout effacer</button>`:''}
+        <button class="primary" id="swMoreOk" ${n||np?'':'disabled'}>${n?`OK · ${n} titre${pl_(n)}`:np?'OK · tout est déjà vu':'Aucun titre'}</button>
       </div>`;
-    const box = $('swipeBox').querySelector('.setup'); if(box) box.scrollTop = scroll;
-    $('swClose').onclick=()=>closeOv('swipe');
+    const box=$('swipeBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
+    $('swBack').onclick=$('swMoreOk').onclick=()=>renderQ();
     $('swSetup').onclick=e=>{
       const b=e.target.closest('[data-f="plat"]');
       if(b){ const v=b.dataset.v;
         if(v==="all") sw.plats=[];
         else { const i=sw.plats.indexOf(v); if(i>=0) sw.plats.splice(i,1); else sw.plats.push(v); }
-        renderSetup(); return; }
-      if(applyFilterClick(e,sw)) renderSetup();
+        renderMore(); return; }
+      if(applyFilterClick(e,sw)) renderMore();
     };
-    $('swSkipFav').onchange=e=>{sw.skipFav=e.target.checked;renderSetup();};
-    $('swStart').onclick=startDeck;
-    const rs=$('swReset'); if(rs) rs.onclick=()=>{
-      Object.assign(sw,{type:"all",cats:[],period:"",lang:[],minRating:0,skipFav:false});
-      renderSetup();
-    };
+    const rs=$('swReset'); if(rs) rs.onclick=()=>{ Object.assign(sw,{plats:[...platSel], lang:[], minRating:0}); renderMore(); };
   }
 
   function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
-  function startDeck(){
-    sw.deck = shuffle(swMatches().slice());
-    sw.idx = 0; sw.history = [];
+  function startDeck(list){   // list : titres imposés, dans l'ordre (« Revoir les titres passés ») ; sinon les non vus, mélangés
+    clearTimeout(swAdvT);
+    swSaveAnswers();
+    sw.deck = Array.isArray(list) ? list : shuffle(swList(sw).filter(m=>!isPassed(m)));
+    sw.idx = 0; sw.history = []; sw.view='deck';
     renderDeck();
   }
 
   function swCardHTML(m){
     return `<div class="swcard" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
-      <div class="stamp like">J'AIME</div><div class="stamp nope">PASSER</div>
+      <div class="stamp like">J'AIME</div><div class="stamp nope">PAS CE SOIR</div><div class="stamp hide">🚫 PLUS JAMAIS</div>
       <div class="top"><span class="plats">${platPills(m)}</span>
         <span class="rates">${m.rating>0?`<span class="rate">★ ${m.rating.toFixed(1)}</span>`:''}<span class="rate tom" data-rt hidden></span></span></div>
       <div class="cap">
@@ -2220,24 +2550,29 @@ window.BB_BOOT=(function(){ try{
   function renderDeck(){
     const remaining = sw.deck.length - sw.idx;
     if(remaining<=0){ renderEnd(); return; }
+    sw.view='deck';
     const stack = [];
     for(let k=Math.min(sw.idx+2, sw.deck.length-1); k>=sw.idx; k--){
       const scale = 1 - (k-sw.idx)*0.04, ty=(k-sw.idx)*10;
       stack.push(`<div class="swslot" data-k="${k}" style="position:absolute;inset:0;transform:translateY(${ty}px) scale(${scale});">${swCardHTML(sw.deck[k])}</div>`);
     }
+    const ctl=(cls,id,ic,lbl,cap,dis)=>`<div class="swctl"><span class="bw"><button class="swbtn ${cls}" id="${id}" ${dis?'disabled':''} title="${lbl}" aria-label="${lbl}">${ic}</button></span><small aria-hidden="true">${cap}</small></div>`;
     $('swipeBox').innerHTML = `
-      <div class="swtop"><h2>💘 Swipe</h2><button class="close" id="swClose" aria-label="Fermer">✕</button></div>
+      <div class="swtop"><h2>💘 Swipe</h2><span class="swcount" id="swCount">${remaining} restant${pl_(remaining)}</span><button class="close" id="swClose" aria-label="Fermer">✕</button></div>
+      ${swHintSeen?'':`<p class="swhelp" id="swHelp">👉 Glisse à droite pour garder ❤️, à gauche pour « pas ce soir » ✕, vers le haut pour les détails.${SW_TOUCH?'':' Au clavier : flèches ← → ↑.'}</p>`}
       <div class="deck" id="deck">${stack.join("")}</div>
       <div class="swcontrols">
-        <button class="swbtn undo" id="swUndo" ${sw.history.length?'':'disabled'} title="Annuler" aria-label="Annuler">↩</button>
-        <button class="swbtn nope" id="swNope" title="Passer" aria-label="Passer">✕</button>
-        <button class="swbtn info" id="swInfo" title="Détails" aria-label="Détails">ⓘ</button>
-        <button class="swbtn like" id="swLike" title="J'aime" aria-label="J'aime">♥</button>
+        ${ctl('undo','swUndo','↩','Annuler','Annuler',!sw.history.length)}
+        ${ctl('nope','swNope','✕','Pas ce soir','Pas ce soir')}
+        ${ctl('info','swInfo','ⓘ','Détails','Détails')}
+        ${ctl('like','swLike','♥',"J'aime",'Je garde')}
+        ${ctl('hide','swHide','🚫','Ne plus jamais proposer','Jamais')}
       </div>`;
     $('swClose').onclick=()=>closeOv('swipe');
     $('swUndo').onclick=undo;
     $('swNope').onclick=()=>trigger('nope');
     $('swLike').onclick=()=>trigger('like');
+    $('swHide').onclick=swHide;
     $('swInfo').onclick=()=>{ if(sw.idx<sw.deck.length) openSheet(sw.deck[sw.idx]); };
     let wheelAcc=0, wheelT=0;
     $('deck').addEventListener('wheel',e=>{   // ordinateur : molette vers le bas = détails
@@ -2269,6 +2604,7 @@ window.BB_BOOT=(function(){ try{
     slot.addEventListener('pointercancel',onUp);
     slot.addEventListener('touchmove',e=>{ if(dragging && e.cancelable) e.preventDefault(); },{passive:false});   // pas de défilement fantôme qui mangerait l'appui suivant
   }
+  const stampsOff = () => topCard.querySelectorAll('.stamp').forEach(s=>{ s.style.opacity=0; });
   function onDown(e){ if(!topCard || dragging) return;
     dragging=true; sx=e.clientX; sy=e.clientY; dx=0; dy=0; t0=Date.now();   // remise à zéro : un tap après un glisser n'envoie plus la carte
     topCard.style.transition='none';
@@ -2277,7 +2613,7 @@ window.BB_BOOT=(function(){ try{
   function onMove(e){ if(!dragging||!topCard)return; dx=e.clientX-sx; dy=e.clientY-sy;
     if(dy<-20 && Math.abs(dy)>Math.abs(dx)*1.3){   // geste vers le haut : aperçu « détails »
       topCard.style.transform=`translateY(${Math.max(dy,-140)*0.6}px) scale(.98)`;
-      topCard.querySelector('.stamp.like').style.opacity=0; topCard.querySelector('.stamp.nope').style.opacity=0; return;
+      stampsOff(); return;
     }
     topCard.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/18}deg)`;
     topCard.querySelector('.stamp.like').style.opacity=Math.max(0,Math.min(1,dx/110));
@@ -2292,78 +2628,124 @@ window.BB_BOOT=(function(){ try{
     // glisser vers le haut (à la Tinder) -> détails
     if(dy<-80 && Math.abs(dy)>Math.abs(dx)*1.3){
       topCard.style.transition='transform .25s'; topCard.style.transform='';
-      topCard.querySelector('.stamp.like').style.opacity=0; topCard.querySelector('.stamp.nope').style.opacity=0;
+      stampsOff();
       openSheet(sw.deck[sw.idx]); return;
     }
     if(dx>105) fly('like'); else if(dx<-105) fly('nope');
-    else { topCard.style.transition='transform .25s'; topCard.style.transform='';
-      topCard.querySelector('.stamp.like').style.opacity=0; topCard.querySelector('.stamp.nope').style.opacity=0; }
+    else { topCard.style.transition='transform .25s'; topCard.style.transform=''; stampsOff(); }
   }
   function trigger(action){ if(!topCard||dragging)return; dy=0; fly(action); }
+  /* 🚫 : masquage définitif (même confirmation que 👎 ailleurs dans l'app) */
+  async function swHide(){
+    if(!topCard || dragging) return;
+    const m=sw.deck[sw.idx];
+    if(!await confirmHide(m)) return;
+    if(!isOpen('swipe') || sw.view!=='deck' || sw.deck[sw.idx]!==m || !topCard) return;
+    dy=0; fly('hide');
+    toast(`🚫 « ${esc(m.t)} » masqué · ↩ pour annuler`);
+  }
   let flyT=null;
-  function fly(action, extra){
+  function fly(action, extra){   // like : à droite (Ma liste) ; nope : à gauche (passé, « pas ce soir ») ; hide : vers le bas (masqué)
     if(!topCard)return;
+    const m=sw.deck[sw.idx];
     buzz(action==='like'?15:12);                 // seul point de vibration du Swipe (boutons, geste, flèches, fiche)
-    const dir = action==='like'?1:-1;
+    const dir = action==='like'?1:action==='nope'?-1:0;
     topCard.style.transition='transform .32s ease-out, opacity .32s';
-    topCard.style.transform=`translate(${dir*(window.innerWidth+200)}px,${dy}px) rotate(${dir*22}deg)`;
+    topCard.style.transform = dir ? `translate(${dir*(window.innerWidth+200)}px,${dy}px) rotate(${dir*22}deg)` : `translateY(${window.innerHeight}px) scale(.9)`;
     topCard.style.opacity='0';
     topCard.querySelector('.stamp.'+action).style.opacity=1;
     topCard=null;
     decide(action, extra);                       // état mis à jour immédiatement (Annuler / ✕ / ⓘ restent justes)
+    swLikeBar(action, m);
     clearTimeout(flyT); flyT=setTimeout(()=>{ flyT=null; if(isOpen('swipe')) renderDeck(); },190);   // l'affichage suit l'animation
+  }
+  /* 1er ❤️ depuis l'ouverture du Swipe : barre discrète quelques secondes (en haut, hors du geste) ; elle s'efface au geste suivant */
+  function swBarOff(){ if(!sw.barOn) return; sw.barOn=false; clearTimeout(swBarT); $('toast').classList.remove('show'); }
+  function swLikeBar(action, m){
+    swBarOff();
+    if(action!=='like' || sw.liked1) return;
+    sw.liked1=true; sw.barOn=true;
+    toast("❤️ Ajouté","▶ Regarder maintenant",()=>{ sw.barOn=false; openSheet(m); },5000,'cta');   // fiche du titre, avec ses boutons « Regarder sur… »
+    clearTimeout(swBarT); swBarT=setTimeout(()=>{ sw.barOn=false; },5000);
   }
   function decide(action, extra){
     const m=sw.deck[sw.idx];
-    let addedFav=false, addedHide=false;
-    if(action==='like' && !isFav(m)){ toggleFav(m); addedFav=true; }
-    let removedFav=!!(extra&&extra.removedFav);
-    if(action==='nope'){
-      if(!isHidden(m)){ addHidden(m); addedHide=true; }   // passer = masquer définitivement
-      if(isFav(m)){ toggleFav(m); removedFav=true; }      // … et retirer de Ma liste (comme « Masquer »)
+    const h={action, addedFav:false, addedPass:false, addedHide:false, removedFav:!!(extra&&extra.removedFav)};
+    if(action==='like'){ if(!isFav(m)){ toggleFav(m); h.addedFav=true; } }
+    else if(action==='nope'){ if(!isPassed(m)){ addPassed(m); h.addedPass=true; } }   // passer n'est pas masquer : le titre reste visible partout ailleurs
+    else if(action==='hide'){
+      if(!isHidden(m)){ addHidden(m); h.addedHide=true; }
+      if(isFav(m)){ toggleFav(m); h.removedFav=true; }      // masquer retire aussi de Ma liste
     }
-    sw.history.push({action, addedFav, addedHide, removedFav});
+    sw.history.push(h);
     sw.idx++;
+    if(!swHintSeen){ swHintSeen=true; store(pkey('swhint'),'1'); }   // l'aide des gestes ne s'affiche qu'à la 1re utilisation
   }
   function undo(){
     if(!sw.history.length)return;
-    clearTimeout(flyT); flyT=null;
+    clearTimeout(flyT); flyT=null; swBarOff();
     const last=sw.history.pop(); sw.idx--;
     const m=sw.deck[sw.idx];
     if(last.addedFav && isFav(m)) toggleFav(m);
+    if(last.addedPass) removePassed(m);
     if(last.addedHide && isHidden(m)) removeHidden(m);
-    if(last.removedFav && !isFav(m)) toggleFav(m);   // « Masquer » depuis la fiche avait retiré un favori
+    if(last.removedFav && !isFav(m)) toggleFav(m);   // « Masquer » avait retiré un favori
     renderDeck();
   }
+  /* « Élargir » : le relâchement unique qui ajoute le plus de titres jamais vus (période plus large, autre type, humeur voisine, critère en moins) */
+  function swWiden(){
+    const cur=swUnseen(sw), c=[];
+    const tryA=(label,patch)=>{ const n=swUnseen({...sw, ...patch})-cur; if(n>0){ c.push({label, patch, n}); return true; } return false; };
+    if(sw.per){ const chain = sw.per==='m24' ? ['y5',''] : [''];
+      for(const p of chain){ if(tryA(p ? SW_PERIODS.find(e=>e[0]===p)[1].toLowerCase() : 'toutes les années', {per:p})) break; } }
+    if(sw.type==='film' || sw.type==='serie') tryA(sw.type==='film'?'les séries aussi':'les films aussi', {type:'all'});
+    if(sw.gm==='cats'){ if(sw.cats.length) tryA('tous les genres', {cats:[]}); }
+    else { const ms=sw.moods.filter(x=>x!=='any'), seen=new Set(ms); let best=null;
+      for(const id of ms) for(const nb of SW_NEAR[id]||[]){ if(seen.has(nb)) continue; seen.add(nb);
+        const n=swUnseen({...sw, moods:[...ms, nb]})-cur; if(n>0 && (!best || n>best.n)) best={label:`aussi « ${swMoodOf(nb)[2]} »`, patch:{moods:[...ms, nb]}, n}; }
+      if(best) c.push(best); }
+    if(sw.minRating) tryA('sans note minimale', {minRating:0});
+    if(sw.lang.length) tryA('toutes les langues', {lang:[]});
+    let best=null; for(const x of c) if(!best || x.n>best.n) best=x;   // à égalité : le premier (période, puis type, puis humeur)
+    return best;
+  }
+  /* écran de fin : jamais vide. Sorties empilées en bas, la plus utile tout en bas (sous le pouce) */
   function renderEnd(){
-    topCard=null; dragging=false;
+    topCard=null; dragging=false; sw.view='end';
     const likes = sw.history.filter(h=>h.action==='like').length;
-    const hides = sw.history.filter(h=>h.addedHide).length;
+    const nopes = sw.history.filter(h=>h.action==='nope').length;
+    const again=swPassedList(sw), w=swWiden(), N=again.length;
+    const out=[`<button type="button" class="qbtn" id="swEdit">✏️ Changer mes réponses</button>`];
+    if(N) out.push(`<button type="button" class="qbtn" id="swAgain" data-n="${N}">🔁 Revoir ${N>1?`les ${N} titres passés`:'le titre passé'}</button>`);
+    if(w) out.push(`<button type="button" class="qbtn" id="swWiden" data-n="${w.n}">➕ Élargir : ${esc(w.label)} <b>+${w.n}</b></button>`);
+    out[out.length-1]=out[out.length-1].replace('class="qbtn"','class="qbtn primary"');
+    const recap=[likes?`❤️ ${likes} gardé${pl_(likes)}`:'', nopes?`✕ ${nopes} passé${pl_(nopes)}`:''].filter(Boolean).join(' · ');
     $('swipeBox').innerHTML = `
       <div class="swtop"><h2>💘 Swipe</h2><button class="close" id="swClose" aria-label="Fermer">✕</button></div>
-      <div class="deck"><div class="swend">
-        <div class="big">${likes?'🍿':'🤷'}</div>
-        <h3>${likes?`${likes} coup${likes>1?'s':''} de cœur !`:'Aucun coup de cœur'}</h3>
-        <p>${likes?'Ajoutés à votre liste d\'envies ❤️':'Réessaie avec d\'autres filtres.'}${hides?`<br>👎 ${hides} titre${hides>1?'s':''} masqué${hides>1?'s':''}`:''}</p>
-        <div>
-          ${likes?'<button class="primary" id="swSeeList">Voir ma liste ❤️</button>':''}
-          <button class="ghost" id="swRestart">Recommencer</button>
+      <div class="qend" id="swEnd">
+        <div class="qendtop">
+          <div class="big" aria-hidden="true">${likes?'🍿':'🏁'}</div>
+          <h3>${sw.history.length?'Tu as tout vu !':'Tout est déjà vu'}</h3>
+          <p>Plus rien de nouveau pour :<br><b>${esc(swSummary(sw))}</b></p>
+          ${recap?`<p class="recap">${recap}</p>`:''}
+          <div class="qendlinks">${sw.history.length?`<button type="button" class="qlink" id="swUndo">↩ Annuler le dernier geste</button>`:''}${likes?`<button type="button" class="qlink" id="swSeeList">Voir ma liste ❤️</button>`:''}</div>
         </div>
-      </div></div>`;
+        <div class="qendbtns">${out.join("")}</div>
+      </div>`;
     $('swClose').onclick=()=>closeOv('swipe');
-    $('swRestart').onclick=renderSetup;
-    const see=$('swSeeList'); if(see) see.onclick=()=>{
-      closeOv('swipe'); showTab('list');
-    };
+    $('swEdit').onclick=()=>swGo(1);
+    const on=(id,fn)=>{ const el=$(id); if(el) el.onclick=fn; };
+    on('swUndo',undo);
+    on('swSeeList',()=>{ closeOv('swipe'); showTab('list'); });
+    on('swAgain',()=>{ again.forEach(m=>passed.delete(fk(m))); savePassed(); startDeck(again); });   // remis en jeu : ils quittent la liste « passés »
+    on('swWiden',()=>{ Object.assign(sw, w.patch); startDeck(); });
   }
-  /* première ouverture : on reprend les filtres de la page principale ; ensuite le Swipe garde les siens */
+  /* chaque ouverture repart de la question 1, sans réponse ; « Comme la dernière fois » relance les réponses gardées */
   function openSwipeMode(){
     if(booting) return;   // 1er lancement : catalogue pas encore là
-    if(!sw.seeded){
-      Object.assign(sw,{plats:[...platSel], type:state.type, cats:state.cats.slice(), period:state.period,
-                        lang:state.lang.slice(), minRating:state.minRating, seeded:true});
-    } else if(!sw.plats.length) sw.plats=[...platSel];
-    ui.moreLang=false; renderSetup(); openOv('swipe');
+    Object.assign(sw,{moods:[], cats:[], gm:'mood', type:"", per:"m24", plats:[...platSel], lang:[], minRating:0, step:1, liked1:false});
+    ui.moreLang=false; renderQ(); openOv('swipe');
+    try{ $('swQTitle').focus({preventScroll:true}); }catch(e){}
   }
   $('swipeBtn').addEventListener('click',openSwipeMode);
 
@@ -2469,6 +2851,7 @@ window.BB_BOOT=(function(){ try{
       lang: (r.original_language||"").toLowerCase(), votes: r.vote_count||0,
       bd: r.backdrop_path||"",
       poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "",
+      ...(date && +date.slice(5,7) ? {ym:+date.slice(0,4)*100 + +date.slice(5,7)} : {}),   // année-mois (AAAAMM) : « 24 derniers mois » du Swipe
       ...(date && date>=RD_FROM ? {rd:date} : {}) };   // date exacte : seulement les sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
   }
   const RD_FROM = new Date(NOW-45*864e5).toISOString().slice(0,10);
@@ -2684,9 +3067,12 @@ window.BB_BOOT=(function(){ try{
     dirty.profile=true;
   }
   function loadUserData(){
-    favs=new Set(); hidden=new Set(); platSel=new Set(["netflix","prime"]); theme='';
+    favs=new Set(); hidden=new Set(); passed=new Map(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
+    passed=new Map(loadJSON(pkey('pass'),[],Array.isArray).filter(e=>Array.isArray(e) && typeof e[0]==='string' && Number.isInteger(e[1]) && e[1]>=0).slice(-PASS_MAX).map(e=>[e[0],e[1]]));
+    swLast=swClean(loadJSON(pkey('swq'),null,isObj));   // dernières réponses du Swipe guidé
+    try{ swHintSeen = localStorage.getItem(pkey('swhint'))==='1'; }catch(e){ swHintSeen=false; }
     try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
     try{ vibePref = localStorage.getItem(pkey('vibe'))!=='0'; }catch(e){ vibePref=true; }
     try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
@@ -2827,20 +3213,20 @@ window.BB_BOOT=(function(){ try{
   const FY_DW=[1, .7, .35, .35, .15];   // poids : genres, langue VO, film/série, époque, plateformes
   const fyLang = m => m.lang||'?';
   var fyMemo={key:null, out:null}, fyBase={key:null}, fyRaf=0, fyShown=null, fyBoot=true;   // var : scheduleFY peut être appelé avant cette ligne (chargement du profil)
-  function fyKey(){ return [tasteVer, favs.size, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, DATA.length, liveClassics.length]; }
-  const fyFresh = key => !!fyMemo.out && fyMemo.data===DATA && fyMemo.favs===favs && fyMemo.hidden===hidden && key.every((v,i)=>v===fyMemo.key[i]);
+  function fyKey(){ return [tasteVer, favs.size, hidden.size, passed.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, DATA.length, liveClassics.length]; }
+  const fyFresh = key => !!fyMemo.out && fyMemo.data===DATA && fyMemo.favs===favs && fyMemo.hidden===hidden && fyMemo.passed===passed && key.every((v,i)=>v===fyMemo.key[i]);
   function forYou(pool){
     const key=fyKey();
     if(fyFresh(key)) return fyMemo.out;
-    const t0=performance.now(), out=computeForYou(pool); fyMemo={key, data:DATA, favs, hidden, out};
+    const t0=performance.now(), out=computeForYou(pool); fyMemo={key, data:DATA, favs, hidden, passed, out};
     try{ performance.measure('bb-pourtoi',{start:t0}); }catch(e){}   // durée du calcul (outils de dév., tests)
     return out;
   }
   function computeForYou(pool){
     const seen=new Set(), take=keys=>{ const r=[]; for(const k of keys){ const m=byKey(k); if(m && !seen.has(m)){ seen.add(m); r.push(m); } } return r; };
-    const liked=take(favs), disliked=take(hidden);
+    const liked=take(favs), disliked=take(hidden), skipped=take(passed.keys());   // passés en Swipe (« pas ce soir »)
     if(liked.length<FY_MIN || !pool.length) return {liked, items:[], top:[]};
-    const N=pool.length, L=liked.length, H=disliked.length, A=1.5;   // A : lissage (quelques ♥ ne donnent pas des poids extrêmes)
+    const N=pool.length, L=liked.length, H=disliked.length, P=skipped.length, A=1.5;   // A : lissage (quelques ♥ ne donnent pas des poids extrêmes)
     // parts : chaque titre compte 1, réparti entre ses valeurs (un titre à 2 genres = ½ + ½) ; 0 genre, 1 langue, 2 type, 3 époque, 4 plateformes
     const add1=(mp,x)=>mp.set(x,(mp.get(x)||0)+1);
     const addN=(mp,v)=>{ const w=1/v.length; for(let i=0;i<v.length;i++) mp.set(v[i],(mp.get(v[i])||0)+w); };
@@ -2850,12 +3236,13 @@ window.BB_BOOT=(function(){ try{
     // parts du catalogue : inchangées quand seule Ma liste change (♥ / retrait : on ne refait que le score)
     const bk=[DATA, hidden, hidVer, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, N];
     if(!fyBase.key || bk.some((v,i)=>v!==fyBase.key[i])) fyBase={key:bk, c:count(pool)};
-    const base=fyBase.c, lc=count(liked), hc=H?count(disliked):null;
+    const base=fyBase.c, lc=count(liked), hc=H?count(disliked):null, pc=P?count(skipped):null;
     const W=base.map((bm,d)=>{ const w=new Map(), dw=FY_DW[d];
-      for(const x of new Set([...bm.keys(), ...lc[d].keys(), ...(hc?hc[d].keys():[])])){
+      for(const x of new Set([...bm.keys(), ...lc[d].keys(), ...(hc?hc[d].keys():[]), ...(pc?pc[d].keys():[])])){
         const p=Math.max(bm.get(x)||0, 1)/N;
         let v=Math.log(((lc[d].get(x)||0)+A*p)/(L+A)/p);   // > 0 : plus présent chez tes ♥ que dans le catalogue
         if(hc){ const n=Math.log(((hc[d].get(x)||0)+A*p)/(H+A)/p); if(n>0) v-=0.4*n*Math.min(1,H/3); }   // masqués : pénalité plus faible
+        if(pc){ const n=Math.log(((pc[d].get(x)||0)+A*p)/(P+A)/p); if(n>0) v-=0.1*n*Math.min(1,P/8); }   // passés : petit signal, 4 fois plus faible qu'un masquage
         w.set(x, Math.max(-1.5, Math.min(2, v))*dw);
       }
       return w; });
@@ -3296,6 +3683,8 @@ window.BB_BOOT=(function(){ try{
         ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou masques un titre</small></span>
           <button type="button" class="switch" role="switch" data-pref="vibe" aria-checked="${vibePref}" aria-label="Vibrations"></button></div>`:''}
         ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
+        <div class="srowx" id="passRow"><span class="ic">⏭️</span><span class="tx"><b>Titres passés · ${passed.size}</b><small>« Pas ce soir » en Swipe : ils restent visibles ailleurs</small></span>
+          ${passed.size?`<button type="button" class="pillbtn ghost" id="passReset" style="padding:9px 12px;font-size:12.5px">Remettre à zéro</button>`:''}</div>
       </div></section>
       <section class="sgroup"><h4>Mes données</h4><div class="slist">
         ${row('📦','Transférer mes données','Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
@@ -3327,6 +3716,7 @@ window.BB_BOOT=(function(){ try{
         if(heroItems[heroIdx]) scheduleHeroSyn(heroIdx); }   // appliqué tout de suite à l'affiche en cours
       renderProfile(); return; }
     if(e.target.closest('#profRefresh')){ manualRefresh(); return; }
+    if(e.target.closest('#passReset')){ resetPassed(); return; }
     const a=e.target.closest('[data-act]'); if(!a) return;
     const k=a.dataset.act;
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
@@ -3421,13 +3811,16 @@ window.BB_BOOT=(function(){ try{
   const XF_MAXCODE=300000, XF_MAXRAW=200000, XF_MAXN=5000, XF_MAXK=200;   // code, JSON décompressé (octets), titres par liste, longueur d'une clé
   const XF_HS=[0,1000,1500,2500,4000];   // délais connus du synopsis sur l'affiche
   const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[],m:'in'}, c:true, d:1500, b:true};   // réglages d'un nouveau profil
-  // clés courtes : n prénom, y année, f Ma liste, h masqués, s réglages (p plateformes, t thème, w vue, x filtres permanents,
-  // c confirmation avant de masquer, d délai du synopsis, b vibrations)
+  // clés courtes : n prénom, y année, f Ma liste, h masqués, k passés en Swipe [clé, jour], s réglages (p plateformes, t thème, w vue,
+  // x filtres permanents, c confirmation avant de masquer, d délai du synopsis, b vibrations, q dernières réponses du Swipe guidé)
+  // k et q sont facultatifs : un code d'avant la 3.8.0 reste valable, et une version plus ancienne ignore ces deux champs
   function xfPayload(){
     const p=curProfile(), o={v:1, n:p.name};
     if(p.year) o.y=p.year;
     o.f=[...favs]; o.h=[...hidden];
+    if(passed.size) o.k=[...passed];
     o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice(), m:excl.m}, c:confirmHidePref?1:0, d:heroSynDelay, b:vibePref?1:0};
+    if(swLast) o.s.q=swLast;
     return o;
   }
   const b64u = u8 => { let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null, u8.subarray(i,i+0x8000));
@@ -3482,6 +3875,16 @@ window.BB_BOOT=(function(){ try{
       for(const k of a) if(k.length>XF_MAXK || !/^(film|serie)\|\S/.test(k)) bad();
       return [...new Set(a)]; };
     const f=keys(o.f), fs=new Set(f), h=keys(o.h).filter(k=>!fs.has(k));   // aimé ET masqué : il reste aimé
+    let k=[];   // passés : [clé, jour] ; un titre aimé ou masqué n'y reste pas ; jour dans le futur (autre horloge) ramené à aujourd'hui
+    if(o.k!=null){
+      if(!Array.isArray(o.k) || o.k.length>XF_MAXN) bad();
+      const T=dayNow(), hs=new Set(h), seen=new Set();
+      for(const e of o.k){
+        if(!Array.isArray(e) || e.length!==2 || typeof e[0]!=='string' || e[0].length>XF_MAXK || !/^(film|serie)\|\S/.test(e[0]) || !Number.isInteger(e[1]) || e[1]<0 || e[1]>1e6) bad();
+        if(seen.has(e[0]) || fs.has(e[0]) || hs.has(e[0])) continue;
+        seen.add(e[0]); k.push([e[0], Math.min(e[1],T)]); }
+      k=k.slice(-PASS_MAX);
+    }
     const s={}, si=o.s;
     if(si!=null){
       if(!isO(si)) bad();
@@ -3494,8 +3897,9 @@ window.BB_BOOT=(function(){ try{
              m:si.x.m==='ex'?'ex':'in'}; }   // sans mode : défaut
       for(const k of ['c','b']) if(si[k]!=null){ if(si[k]!==0 && si[k]!==1 && typeof si[k]!=='boolean') bad(); s[k]=!!si[k]; }
       if(si.d!=null){ if(typeof si.d!=='number') bad(); if(XF_HS.includes(si.d)) s.d=si.d; }
+      if(si.q!=null) s.q=swClean(si.q, true);   // mauvais type : code refusé ; valeur inconnue : ignorée
     }
-    return {n, y, f, h, s};
+    return {n, y, f, h, k, s};
   }
   function uniqName(n, except){   // « KEVIN » existe déjà -> « KEVIN (2) » (30 caractères max)
     const taken=new Set(profiles.filter(p=>p.id!==except).map(p=>p.name));
@@ -3505,18 +3909,21 @@ window.BB_BOOT=(function(){ try{
   /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés ; prénom et année : jamais touchés ici */
   function xfWrite(id, d, mode){
     const k=suf=>`orq_p_${id}_${suf}`;
-    let f=d.f, h=d.h, added=f.length;
+    let f=d.f, h=d.h, ps=d.k||[], added=f.length;
     if(mode==='merge'){
       const F=new Set([...favs, ...d.f]), H=new Set([...hidden, ...d.h]);
       for(const x of F) H.delete(x);   // masqué d'un côté, aimé de l'autre : il reste aimé
-      added=F.size-favs.size; f=[...F]; h=[...H];
+      const K=new Map(passed); for(const [x,day] of ps) K.set(x, Math.max(day, K.get(x)||0));   // passé des deux côtés : le jour le plus récent
+      for(const x of F) K.delete(x); for(const x of H) K.delete(x);
+      added=F.size-favs.size; f=[...F]; h=[...H]; ps=[...K].slice(-PASS_MAX);
     }
-    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h));
+    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h)) & store(k('pass'),JSON.stringify(ps));
     if(mode!=='merge'){ const s={...XF_DEF, ...d.s};
       ok &= store(k('plats'),JSON.stringify(s.p)) & store(k('theme'),s.t) & store(k('view'),s.w) & store(k('excl'),JSON.stringify(s.x))
         & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0');
+      if(s.q) ok &= store(k('swq'),JSON.stringify(s.q)); else { try{ localStorage.removeItem(k('swq')); }catch(e){} }   // réponses du Swipe : celles du code, sinon aucune
     }
-    return {f:f.length, h:h.length, added, ok:!!ok};
+    return {f:f.length, h:h.length, p:ps.length, added, ok:!!ok};
   }
   let xfBusy=false;
   /* import : décodage + validation, confirmation (fusion / remplacement / nouveau profil / annulation), écriture, redessin */
@@ -3530,12 +3937,12 @@ window.BB_BOOT=(function(){ try{
         return false;
       }
       xfErr('');
-      const cur=curProfile(), N=d.f.length, M=d.h.length, full=profiles.length>=4;
+      const cur=curProfile(), N=d.f.length, M=d.h.length, K=d.k.length, full=profiles.length>=4;
       const choices=[];
       if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer la liste et les réglages de ${esc(cur.name)}`});   // le prénom et l'année restent
       if(!full) choices.push({v:'new', label:cur?'Nouveau profil':`Créer le profil ${esc(uniqName(d.n))}`, main:!cur});
       const v=await ask({title:"📦 Importer des données",
-        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}, réglages.`
+        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}${K?`, ${K} passé${K>1?'s':''} en Swipe`:''}, réglages.`
           +(full?`<br><small>4 profils maximum sur cet appareil : pas de nouveau profil possible.</small>`:''),
         choices, cancel:"Annuler"});
       if(!v || !choices.some(c=>c.v===v)) return false;
@@ -3579,12 +3986,12 @@ window.BB_BOOT=(function(){ try{
     const slug=(p?p.name:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'profil';
     return `bingebuddy-${slug}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`; };
   function renderXfer(){
-    const p=curProfile(), N=favs.size, M=hidden.size;
+    const p=curProfile(), N=favs.size, M=hidden.size, K=passed.size;
     const row=(ic,title,sub,act)=>`<button type="button" class="srowx" data-xf="${act}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
     $('xferBox').innerHTML=`<span class="grab"></span>
       <div class="swtop"><h2>📦 Transférer mes données</h2><button class="close" id="xfClose" aria-label="Fermer">✕</button></div>
       <div class="setup">
-        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M}) et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
+        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M})${K?`, passés en Swipe (${K})`:''} et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
         ${p?`<section class="sgroup"><h4>Envoyer</h4><div class="slist">
           ${row('🔗','Partager le lien',"À ouvrir sur l'autre téléphone",'share')}
           ${row('📋','Copier le code','À coller dans « Coller un code » sur l\'autre téléphone','copy')}
