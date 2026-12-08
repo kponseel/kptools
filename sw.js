@@ -26,7 +26,7 @@ self.addEventListener("install", e => {
 // uniquement nos anciens caches (le cache d'affiches actuel est gardé, ceux de Vocaux jamais touchés).
 // Jamais celui d'une version plus récente : l'ancien service worker tourne encore quelques secondes après une mise à jour.
 const verNum = v => /^\d+(\.\d+)*$/.test(v) ? v.split(".").map(Number) : null;
-const isOlder = v => {   // v plus ancienne que VERSION ? (« dev », « v1 »… : ancienne si VERSION est numérotée)
+const isOlder = v => {   // v plus ancienne que VERSION ? (non numérotée, « dev »… : ancienne si VERSION est numérotée)
   const a = verNum(v), b = verNum(VERSION);
   if (!b) return true; if (!a) return true;
   for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d < 0; }
