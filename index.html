@@ -1131,8 +1131,9 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.8.0", APP_DATE = "2026-12-08";
+  const APP_VERSION = "3.8.1", APP_DATE = "2026-12-08";
   const CHANGELOG = [
+    ["3.8.1","2026-12-08",["Périodes de sortie par décennies entières, sans chevauchement : 2020 à aujourd'hui, 2010 – 2019, 2000 – 2009… (roulette du Swipe et filtre « Sortie » de Découvrir)"]],
     ["3.8.0","2026-12-08",["💘 Swipe guidé : « Trouve ton film ou ta série de ce soir », trois questions simples (humeur, film ou série, période) puis les cartes",
       "Passer n'est plus masquer : ✕ veut dire « pas ce soir », le titre reste visible ailleurs ; 🚫 pour ne plus jamais le voir",
       "Un titre passé ne revient pas dans le Swipe ; quand tout est vu, tu peux revoir les titres passés ou élargir la recherche",
@@ -1500,8 +1501,8 @@ window.BB_BOOT=(function(){ try{
     const ys=[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a);
     if(ys.length<=6) return ys.map(y=>[`${y}-${y}`,String(y)]);
     const out=[], add=(a,b,l)=>{ if(ys.some(y=>y>=a&&y<=b)) out.push([`${a}-${b}`,l]); };
-    add(CUR_Y-2,CUR_Y,`${CUR_Y-2} et après`); add(2020,CUR_Y-3,`2020 – ${CUR_Y-3}`);
-    add(2010,2019,"Années 2010"); add(2000,2009,"Années 2000"); add(1990,1999,"Années 90"); add(1980,1989,"Années 80"); add(0,1979,"Avant 1980");
+    add(2020,9999,"2020 à aujourd'hui");   // décennies entières, sans chevauchement ; la décennie en cours va jusqu'à aujourd'hui
+    add(2010,2019,"2010 – 2019"); add(2000,2009,"2000 – 2009"); add(1990,1999,"1990 – 1999"); add(1980,1989,"1980 – 1989"); add(1970,1979,"1970 – 1979"); add(0,1969,"Avant 1970");
     if(liveClassics.length && ys.some(y=>y>=CLASS_FROM && y<=CLASS_TO)) out.push([CLASS_PERIOD,"🎞️ Classiques"]);   // tout le 2e niveau d'un coup
     return out;
   }
@@ -2257,8 +2258,8 @@ window.BB_BOOT=(function(){ try{
     ["famille","👨‍👩‍👧","En famille",["famille","animation"]],["any","🎲","Peu importe",[]]];   // ids de genres : ceux de EXCL_GENRES (10 catégories + Horreur, Animation)
   const SW_NEAR={rire:["poser","famille"],poser:["rire","emotion"],frisson:["evader","reflechir"],reflechir:["emotion","frisson"],
     evader:["frisson","famille"],emotion:["reflechir","poser"],famille:["rire","evader"]};   // humeurs voisines (« Élargir »)
-  const SW_PERIODS=[["m24","24 derniers mois","24 mois"],["y5","5 dernières années","5 ans"],["d2010","Années 2010","Années 2010"],["d2000","Années 2000","Années 2000"],
-    ["d1990","Années 90","Années 90"],["d1980","Années 80","Années 80"],["","Peu importe","Toutes années"]];   // [id, libellé de la roulette, libellé court]
+  const SW_PERIODS=[["m24","24 derniers mois","24 mois"],["d2020","2020 à aujourd'hui","2020 et après"],["d2010","2010 – 2019","2010 – 2019"],["d2000","2000 – 2009","2000 – 2009"],
+    ["d1990","1990 – 1999","1990 – 1999"],["d1980","1980 – 1989","1980 – 1989"],["d1970","1970 – 1979","1970 – 1979"],["","Peu importe","Toutes années"]];   // [id, libellé de la roulette, libellé court] ; décennies entières, sans chevauchement
   const SW_TYPES=[["film","🎬","Un film"],["serie","📺","Une série"],["all","🤷","Les deux"]];
   const SWG=Object.fromEntries(EXCL_GENRES.map(([id,,,gs])=>[id,gs]));   // id de genre -> genres bruts du catalogue
   const swMoodOf = id => SW_MOODS.find(e=>e[0]===id);
@@ -2272,8 +2273,11 @@ window.BB_BOOT=(function(){ try{
   function ymAgo(months){ const d=new Date(), t=d.getFullYear()*12+d.getMonth()-months; return Math.floor(t/12)*100+(t%12)+1; }
   function swPeriodTest(per){
     if(!per) return null;
-    if(per==='m24' || per==='y5'){ const c=ymAgo(per==='m24'?24:60); return m=>ymOf(m)>=c; }
-    const a=+per.slice(1); return m=>m.year>=a && m.year<=a+9;
+    if(per==='m24'){ const c=ymAgo(24); return m=>ymOf(m)>=c; }
+    const a=+per.slice(1), b=a+9>=CUR_Y?9999:a+9; return m=>m.year>=a && m.year<=b;   // la décennie en cours va jusqu'à aujourd'hui
+  }
+  let SWP=SW_PERIODS;   // lignes de la roulette : une décennie absente du catalogue n'est pas proposée
+  function swPers(){ SWP=SW_PERIODS.filter(([id])=>id[0]!=='d' || DATA.some(swPeriodTest(id))); if(!SWP.some(e=>e[0]===sw.per)) sw.per=""; return SWP;
   }
   function swGenreSet(a){   // humeurs = union de leurs genres ; rien de choisi (ou « Peu importe ») = pas de contrainte
     const ids = a.gm==='cats' ? a.cats : [].concat(...a.moods.map(id=>(swMoodOf(id)||[,,,[]])[3]));
@@ -2322,7 +2326,8 @@ window.BB_BOOT=(function(){ try{
       if(o.t!=null && typeof o.t!=='string') bad();
       if(o.p!=null && typeof o.p!=='string') bad();
       if(o.r!=null && typeof o.r!=='number') bad();
-      const out={m, g, t:o.t==='film'||o.t==='serie'?o.t:'all', p:SW_PERIODS.some(e=>e[0]===o.p)?o.p:'m24',
+      const out={m, g, t:o.t==='film'||o.t==='serie'?o.t:'all', p:o.p==='y5'?'d2020':SW_PERIODS.some(e=>e[0]===o.p)?o.p:'m24',   // « 5 dernières années » (3.8.0) devient « 2020 à aujourd'hui »
+                
                  l:arr(o.l,300).filter(x=>/^[a-z]{2,3}$/.test(x)), r:RATING_OPTS.some(e=>e[0]===o.r)?o.r:0};
       if(o.pl!=null) out.pl=arr(o.pl,10).filter(x=>own(PLAT,x));   // absent = les catalogues du profil
       return out;
@@ -2374,12 +2379,12 @@ window.BB_BOOT=(function(){ try{
         return `<button type="button" class="qcard" data-type="${v}" aria-pressed="${on}" ${!on&&!c.n&&!c.np?'disabled':''}><span class="e" aria-hidden="true">${e}</span><span class="l">${l}</span><span class="n">${c.n}</span></button>`; }).join("")}</div>`;
     } else {
       title="Sorti quand ?"; sub="Fais tourner la roulette, ou touche une ligne"; art="🗓️"; recap=`${sm[0]} · ${sm[1]}`;
-      const pre=swList({...sw, per:""},3,true); sw.perC={};
-      SW_PERIODS.forEach(([id])=>{ const pt=swPeriodTest(id); sw.perC[id]=swTally(swOne(pt?pre.filter(pt):pre)); });
+      swPers(); const pre=swList({...sw, per:""},3,true); sw.perC={};
+      SWP.forEach(([id])=>{ const pt=swPeriodTest(id); sw.perC[id]=swTally(swOne(pt?pre.filter(pt):pre)); });
       const x=swExtraN(sw);
       body=`<div class="qwheelbox"><div class="qwband" aria-hidden="true"></div>
-        <div class="qwheel" id="swWheel" role="listbox" tabindex="0" aria-label="Période de sortie" aria-activedescendant="swW${Math.max(0,SW_PERIODS.findIndex(p=>p[0]===sw.per))}">
-          ${SW_PERIODS.map(([id,l],i)=>{ const c=sw.perC[id], on=id===sw.per;
+        <div class="qwheel" id="swWheel" role="listbox" tabindex="0" aria-label="Période de sortie" aria-activedescendant="swW${Math.max(0,SWP.findIndex(p=>p[0]===sw.per))}">
+          ${SWP.map(([id,l],i)=>{ const c=sw.perC[id], on=id===sw.per;
             return `<button type="button" class="qwi${on?' on':''}${c.n||c.np?'':' zero'}" role="option" id="swW${i}" data-i="${i}" aria-selected="${on}" tabindex="-1"><span>${l}</span></button>`; }).join("")}
         </div></div>`;
       link=`<button type="button" class="qlink" id="swMore">Plus de critères${x?` · ${x}`:''}</button>`;
@@ -2446,7 +2451,7 @@ window.BB_BOOT=(function(){ try{
     else if(!n){
       if(s===1) w = sw.gm==='cats' ? "Aucun titre pour ces genres. Ajoute un genre, ou touche « Passer »." : "Aucun titre pour ce choix. Essaie une autre humeur, ou « Peu importe ».";
       else if(s===2) w="Aucun titre de ce type. Essaie « Les deux ».";
-      else { const alt=SW_PERIODS.find(([id])=>id!==sw.per && (sw.perC[id].n || sw.perC[id].np));
+      else { const alt=SWP.find(([id])=>id!==sw.per && (sw.perC[id].n || sw.perC[id].np));
         w = alt ? `Aucun titre sur cette période. Essaie « ${alt[1]} ».` : swExtraN(sw) ? "Aucun titre. Allège « Plus de critères »." : "Aucun titre. Reviens en arrière et change une réponse."; }
     }
     $('swWarn').textContent=w;
@@ -2455,9 +2460,9 @@ window.BB_BOOT=(function(){ try{
   function swWheel(){
     const w=$('swWheel'); if(!w) return;
     const items=[...w.querySelectorAll('.qwi')], H=items[0].offsetHeight||52, N=items.length;
-    let cur=Math.max(0,SW_PERIODS.findIndex(p=>p[0]===sw.per)), lock=-1, lockT=0, raf=0;
+    let cur=Math.max(0,SWP.findIndex(p=>p[0]===sw.per)), lock=-1, lockT=0, raf=0;
     const pick=(i,scroll)=>{ i=Math.max(0,Math.min(N-1,i));
-      if(i!==cur){ cur=i; sw.per=SW_PERIODS[i][0];
+      if(i!==cur){ cur=i; sw.per=SWP[i][0];
         items.forEach((x,k)=>{ x.classList.toggle('on',k===i); x.setAttribute('aria-selected',k===i); });
         w.setAttribute('aria-activedescendant','swW'+i); swQFoot(); }
       if(scroll){ lock=i; clearTimeout(lockT); lockT=setTimeout(()=>{ lock=-1; },700);   // défilement lancé par nous : on ignore les positions intermédiaires
@@ -2697,7 +2702,7 @@ window.BB_BOOT=(function(){ try{
   function swWiden(){
     const cur=swUnseen(sw), c=[];
     const tryA=(label,patch)=>{ const n=swUnseen({...sw, ...patch})-cur; if(n>0){ c.push({label, patch, n}); return true; } return false; };
-    if(sw.per){ const chain = sw.per==='m24' ? ['y5',''] : [''];
+    if(sw.per){ const chain = sw.per==='m24' ? ['d2020',''] : [''];
       for(const p of chain){ if(tryA(p ? SW_PERIODS.find(e=>e[0]===p)[1].toLowerCase() : 'toutes les années', {per:p})) break; } }
     if(sw.type==='film' || sw.type==='serie') tryA(sw.type==='film'?'les séries aussi':'les films aussi', {type:'all'});
     if(sw.gm==='cats'){ if(sw.cats.length) tryA('tous les genres', {cats:[]}); }

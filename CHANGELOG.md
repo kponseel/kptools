@@ -8,6 +8,15 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.8.1 — 8 décembre 2026
+Périodes de sortie : des décennies entières, sans chevauchement.
+- **Roulette du Swipe** : 24 derniers mois (défaut), 2020 à aujourd'hui, 2010 – 2019, 2000 – 2009, 1990 – 1999, 1980 – 1989,
+  1970 – 1979, Peu importe. « 5 dernières années » disparaît (une réponse gardée avec cette valeur devient « 2020 à aujourd'hui »).
+  Une décennie que le catalogue ne couvre pas du tout n'est pas proposée.
+- **Découvrir, filtre « Sortie »** : mêmes tranches (« 2020 à aujourd'hui » remplace « 2024 et après » et « 2020 – 2023 »),
+  plus « Avant 1970 » s'il y a des titres.
+- « Élargir » depuis « 24 derniers mois » propose « 2020 à aujourd'hui ».
+
 ## 3.8.0 — 8 décembre 2026
 « Swipe guidé » : trois questions, puis les cartes. Pensé pour le pouce (réponses dans la moitié basse de l'écran).
 - **Accueil** : le bouton devient « 💘 Trouve ton film ou ta série de ce soir / en 30 secondes → ». Sur un écran peu haut,
