@@ -8,6 +8,18 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.11.0 — 9 décembre 2026
+Passer d'une fiche à l'autre sans revenir à la liste.
+- **Glisser à gauche / à droite sur la fiche** : titre suivant / précédent de la liste d'où elle a été ouverte (rangée de
+  l'Accueil, carrousel, grille de Découvrir dans l'ordre affiché, Ma liste). La fiche suit le doigt et résiste en bout de
+  liste. Les rangées internes qui défilent de côté (étiquettes, distribution) gardent leur défilement ; glisser vers le bas
+  depuis l'image ferme toujours la fiche.
+- **Ordinateur** : flèches ‹ › sur l'image (affichées à la souris seulement) et touches ← → du clavier.
+- **Aide** : « Glisse pour changer de titre » s'affiche sur l'image les 3 premières fois au plus, plus jamais après un premier
+  passage (`orq_nav_hint`, par appareil).
+- En fermant la fiche, la rangée d'origine est déjà centrée sur le dernier titre vu.
+- Pas de navigation depuis le mode Swipe (les gestes y servent à décider) ni après « Une autre idée ».
+
 ## 3.10.0 — 9 décembre 2026
 Sauvegarde facile du profil, toujours sans serveur.
 - **« M'envoyer ma sauvegarde »** (Profil › Transférer mes données, et bouton du rappel) : le fichier de sauvegarde part par le
