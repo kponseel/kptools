@@ -30,17 +30,19 @@ window.BB_RESET=(function(){
   return {idb:left.includes("idb"), done};
 })();
 /* démarrage rapide : la lecture du catalogue en cache (IndexedDB) part tout de suite, pendant que la page se charge.
-   Mêmes noms que LIVEKEY / CLASSKEY plus bas (vérifiés à l'usage : s'ils diffèrent, cette lecture est ignorée).
+   3.9.0 : toutes les tranches du catalogue (clés « orq_cat9|… », voir CATP plus bas) en une lecture, plus les caches de la 3.8
+   (orq_live_v8, orq_classics_v1 : affichage d'attente et conversion des clés de Ma liste, effacés après le 1er chargement complet).
+   Mêmes noms que plus bas (vérifiés à l'usage : s'ils diffèrent, cette lecture est ignorée).
    Effacement en attente (voir plus haut) : la base est vidée d'abord, il n'y a alors rien à lire. */
 window.BB_BOOT=(function(){ try{
-  const K={live:"orq_live_v8", classics:"orq_classics_v1"}, R=window.BB_RESET, wipe=!!(R&&R.idb);
+  const K={cat:"orq_cat9|", live:"orq_live_v8", classics:"orq_classics_v1"}, R=window.BB_RESET, wipe=!!(R&&R.idb);
   const p=new Promise(ok=>{ try{ const r=indexedDB.open('bingebuddy',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('kv');
     r.onsuccess=()=>{ const db=r.result; try{
       if(wipe){ const t=db.transaction('kv','readwrite'); t.objectStore('kv').clear();
         t.oncomplete=()=>{ R.done('idb'); ok({db}); }; t.onerror=t.onabort=()=>ok({db}); return; }
-      const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), a=st.get(K.live), c=st.get(K.classics);
-      t.oncomplete=()=>ok({db, live:a.result, classics:c.result}); t.onerror=t.onabort=()=>ok({db}); }catch(e){ ok({db}); } };
+      const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), c=st.getAll(IDBKeyRange.bound(K.cat, K.cat+'\uffff')), a=st.get(K.live), l=st.get(K.classics);
+      t.oncomplete=()=>ok({db, recs:c.result, live:a.result, classics:l.result}); t.onerror=t.onabort=()=>ok({db}); }catch(e){ ok({db}); } };
     r.onerror=r.onblocked=()=>{ if(wipe) R.done('idb'); ok(null); }; }catch(e){ if(wipe) R.done('idb'); ok(null); } });   // IndexedDB absent ou bloqué : null (repli localStorage)
   return {K, p};
 }catch(e){ return null; } })();
@@ -68,6 +70,7 @@ window.BB_BOOT=(function(){ try{
     --accent:#7d5bff; --accent2:#ff4fa3; --gold:#ffc83d;
     --tabh:64px;
     --netflix:#e50914; --prime:#00a8e1; --disney:#1f6cff;
+    --hbo:#7b2ff7; --canal:#2a2a2e; --paramount:#0b3d91; --apple:#b8bec4; --ocs:#f26722;   /* 3.9.0 : 5 plateformes de plus */
     --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
     /* affiche du carrousel : réduite sur un écran peu haut, pour que le bouton « Trouve ton film… » reste visible au-dessus des onglets */
     --hcw:min(58vw,280px,max(140px,calc((100vh - 430px - var(--st) - var(--sb)) / 1.5)));
@@ -181,6 +184,11 @@ window.BB_BOOT=(function(){ try{
   .chip[data-plat="netflix"][aria-pressed="true"]{background:var(--netflix);border-color:var(--netflix);color:#fff;}
   .chip[data-plat="prime"][aria-pressed="true"]{background:var(--prime);border-color:var(--prime);color:#04222e;}
   .chip[data-plat="disney"][aria-pressed="true"]{background:var(--disney);border-color:var(--disney);color:#fff;}
+  .chip[data-plat="hbo"][aria-pressed="true"]{background:var(--hbo);border-color:var(--hbo);color:#fff;}
+  .chip[data-plat="canal"][aria-pressed="true"]{background:var(--canal);border-color:#55555c;color:#fff;}
+  .chip[data-plat="paramount"][aria-pressed="true"]{background:var(--paramount);border-color:var(--paramount);color:#fff;}
+  .chip[data-plat="apple"][aria-pressed="true"]{background:var(--apple);border-color:var(--apple);color:#111;}
+  .chip[data-plat="ocs"][aria-pressed="true"]{background:var(--ocs);border-color:var(--ocs);color:#1a0b00;}
   .chip.fav[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent2);color:#fff;}
   .toolrow{display:flex;align-items:center;gap:8px;margin-top:10px;}
   .toolrow .chips{flex:1;min-width:0;padding:0 22px 0 0;
@@ -291,6 +299,7 @@ window.BB_BOOT=(function(){ try{
   .pdots{position:absolute;top:9px;left:9px;display:flex;gap:4px;}
   .pdot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35);}
   .pdot.netflix{background:var(--netflix);} .pdot.prime{background:var(--prime);} .pdot.disney{background:var(--disney);}
+  .pdot.hbo{background:var(--hbo);} .pdot.canal{background:#8a8a92;} .pdot.paramount{background:#3b7bff;} .pdot.apple{background:var(--apple);} .pdot.ocs{background:var(--ocs);}
   .tile .fav{position:absolute;top:4px;left:4px;z-index:2;width:36px;height:36px;border-radius:50%;border:none;cursor:pointer;
     background:rgba(0,0,0,.5);backdrop-filter:blur(3px);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;line-height:1;}
   .tile .fav.on{color:var(--accent2);}
@@ -314,6 +323,7 @@ window.BB_BOOT=(function(){ try{
   .pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;border:1px solid var(--border);color:var(--dim);}
   .pill.plat{color:#fff;border:none;}
   .pill.plat.netflix{background:var(--netflix);} .pill.plat.prime{background:var(--prime);color:#04222e;} .pill.plat.disney{background:var(--disney);}
+  .pill.plat.hbo{background:var(--hbo);} .pill.plat.canal{background:var(--canal);color:#fff;} .pill.plat.paramount{background:var(--paramount);} .pill.plat.apple{background:var(--apple);color:#111;} .pill.plat.ocs{background:var(--ocs);color:#1a0b00;}
   .card .heart{margin:-10px -8px -10px auto;width:44px;height:44px;background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;line-height:1;align-self:center;}
   .card .heart.on{color:var(--accent2);}
 
@@ -374,6 +384,8 @@ window.BB_BOOT=(function(){ try{
   .fclear{margin-left:auto;background:none;border:none;color:var(--accent2);font-weight:800;font-size:12px;cursor:pointer;padding:0;}
   .chips.wrapchips{flex-wrap:wrap;overflow:visible;padding:0;}
   .fchip{display:inline-flex;align-items:center;gap:6px;color:var(--txt);}
+  .obsopts{display:flex;flex-direction:column;align-items:stretch;gap:8px;}
+  .obsopts .chip{justify-content:flex-start;min-height:44px;}
   .fchip .n{font-size:11px;font-weight:700;color:var(--dim);background:var(--bg3);border-radius:999px;padding:1px 6px;min-width:18px;text-align:center;}
   .fchip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;}
   .fchip[aria-pressed="true"] .n{background:rgba(255,255,255,.22);color:#fff;}
@@ -478,6 +490,7 @@ window.BB_BOOT=(function(){ try{
   .watchbtn.netflix{background:var(--netflix);}
   .watchbtn.prime{background:var(--prime);color:#04222e;}
   .watchbtn.disney{background:var(--disney);}
+  .watchbtn.hbo{background:var(--hbo);} .watchbtn.canal{background:var(--canal);color:#fff;} .watchbtn.paramount{background:var(--paramount);} .watchbtn.apple{background:var(--apple);color:#111;} .watchbtn.ocs{background:var(--ocs);color:#1a0b00;}
   .watchbtn.yt{background:#ff3d3d;}
   .watchbtn.gg{background:#4285f4;}
 
@@ -551,6 +564,7 @@ window.BB_BOOT=(function(){ try{
   .setup .hint{margin-top:10px;text-align:center;font-size:12.5px;color:var(--dim);}
   .setup .swtoggle{display:flex;align-items:center;gap:10px;margin-top:18px;font-size:14px;cursor:pointer;}
   .setup .swtoggle input{width:19px;height:19px;accent-color:var(--accent2);flex:none;}
+  .wlstep{font-size:13px;font-weight:800;color:var(--dim);} .wlq{margin:14px 0 12px;font-size:15px;line-height:1.4;}
   .setup .swreset{margin-top:10px;width:100%;background:var(--bg2);color:var(--txt);border:1px solid var(--border);
     border-radius:12px;padding:11px;font-size:14px;font-weight:700;cursor:pointer;}
   .swtop .fb{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;
@@ -863,6 +877,7 @@ window.BB_BOOT=(function(){ try{
   .srowx .chev{color:var(--dim);font-size:18px;}
   .plogo{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#fff;flex:none;}
   .plogo.netflix{background:var(--netflix);} .plogo.prime{background:var(--prime);color:#04222e;} .plogo.disney{background:var(--disney);}
+  .plogo.hbo{background:var(--hbo);} .plogo.canal{background:var(--canal);box-shadow:inset 0 0 0 1px #55555c;} .plogo.paramount{background:var(--paramount);} .plogo.apple{background:var(--apple);color:#111;} .plogo.ocs{background:var(--ocs);color:#1a0b00;}
   .switch{position:relative;width:54px;height:32px;border-radius:16px;border:none;background:var(--bg3);cursor:pointer;flex:none;transition:background .2s;}
   .switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.35);}
   .switch[aria-checked="true"]{background:linear-gradient(100deg,var(--accent),var(--accent2));}
@@ -882,6 +897,25 @@ window.BB_BOOT=(function(){ try{
   body.pucinette #xfErr{color:#c8102e;}   /* rouge foncé lisible sur le fond clair */
   .pfoot{text-align:center;color:var(--dim);font-size:11.5px;line-height:1.6;padding:22px 24px 8px;}
   .stat{font-size:12px;color:var(--dim);display:inline-flex;align-items:center;gap:7px;}
+  /* 3.9.0 : chargement d'une plateforme (en-tête de l'Accueil + ligne du Profil), titres « peu d'avis », « Plus disponible », « + N peu connus » */
+  .catload{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:30vw;padding:4px 10px;border-radius:999px;border:1px solid var(--border);
+    background:var(--bg2);color:var(--dim);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .catload::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);animation:pulse 1s ease-in-out infinite;}
+  .srowx .tx small.ld[hidden]{display:none;}
+  .pbar{display:block;height:4px;border-radius:4px;background:var(--bg3);margin-top:6px;overflow:hidden;max-width:180px;}
+  .pbar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s ease;}
+  .srowx .tx .part{color:var(--gold);}
+  body.pucinette .srowx .tx .part{color:var(--goldtxt);}
+  .badge-rate.few,.rposter .badge-rate.few{color:#e9e6f5;font-weight:700;font-size:10.5px;}
+  .card .rt.few{color:var(--dim);font-weight:700;font-size:12px;}
+  .swcard .rate.few{color:#f0eef8;font-size:13px;font-weight:700;}
+  .hchip.few{color:var(--dim);}
+  .tile.gone .pimg,.rcard.gone .pimg{filter:grayscale(.9) brightness(.62);}
+  .gbadge{position:absolute;z-index:1;left:6px;bottom:44px;background:rgba(0,0,0,.74);color:#fff;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:8px;}
+  .dchips .dgone{border-color:var(--dim);color:var(--dim);}
+  .obschip{display:inline-flex;align-items:center;gap:6px;margin-left:6px;border:1px dashed var(--border);background:none;color:var(--txt);font:inherit;font-size:12px;font-weight:700;
+    min-height:32px;padding:4px 11px;border-radius:999px;cursor:pointer;}
+  .obschip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);background:var(--bg3);}
 
   /* ---- fiche plein écran ---- */
   .ov.page{z-index:70;background:var(--bg);}
@@ -1007,6 +1041,7 @@ window.BB_BOOT=(function(){ try{
   <section class="view" id="vHome" data-tab="home">
     <header class="vhead">
       <div class="brand"><span class="emo">🍿</span><h1>BingeBuddy</h1></div>
+      <button type="button" class="catload" id="catLoad" hidden></button>
       <button type="button" class="iconbtn" id="homeSearch" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button type="button" class="avatar" id="homeAvatar" aria-label="Profil">👤</button>
     </header>
@@ -1125,7 +1160,9 @@ window.BB_BOOT=(function(){ try{
   if(!RAWCURATED.length){ document.getElementById('results').innerHTML='<div class="empty">Base de données introuvable (data.js non chargé).</div>'; return; }
   let DATA = [], CURATED = [];
 
-  const PLAT = {netflix:"Netflix", prime:"Prime Video", disney:"Disney+"};
+  /* plateformes (3.9.0 : 8) ; PARTIAL : catalogue partiel chez TMDB / JustWatch (mention dans Profil) */
+  const PLAT = {netflix:"Netflix", prime:"Prime Video", disney:"Disney+", hbo:"HBO Max", canal:"Canal+", paramount:"Paramount+", apple:"Apple TV+", ocs:"Ciné+ OCS"};
+  const PARTIAL = {canal:1, ocs:1};
 
   const $ = id => document.getElementById(id);
   const resultsEl=$('results'), countEl=$('count');
@@ -1334,7 +1371,8 @@ window.BB_BOOT=(function(){ try{
   let storeWarned=false;
   function freeCaches(){
     ['orq_detail_v2','orq_omdb_v2','orq_posters_v2','orq_tmdbids_v1'].forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-    try{ detailCache={}; omdbCache={}; }catch(e){}
+    try{ detMem.clear(); omdbCache={}; }catch(e){}
+    try{ for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(k && k.startsWith('orq_cat9|')) localStorage.removeItem(k); } }catch(e){}   // copie de repli du catalogue (rechargeable)
   }
   function store(k,v){
     try{ localStorage.setItem(k,v); return true; }catch(e){}
@@ -1345,12 +1383,15 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
-  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint'];   // tout ce qui est rangé par profil (suppression, transfert)
+  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint','obs'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
-  /* clés « type|titre » : un film et une série du même nom ne sont pas confondus */
-  const fk = m => `${m.type}|${m.t}`;
-  const keyTitle = k => k.replace(/^(film|serie)\|/,'');
+  /* clés « type|titre|année » (3.9.0) : un film et une série du même nom ne sont pas confondus, ni deux films du même nom
+     (« Dune » 1984 et 2021) ; année 0 si inconnue. Les clés d'avant (« type|titre ») sont converties une fois (migrateKeys). */
+  const fk = m => `${m.type}|${m.t}|${m.year||0}`;
+  const isOldKey = k => !/\|\d+$/.test(k);
+  const keyTitle = k => k.replace(/^(film|serie)\|/,'').replace(/\|\d+$/,'');
+  const keyYear = k => { const y=k.match(/\|(\d+)$/); return y&&+y[1] ? +y[1] : 0; };
   /* favoris (par profil) */
   let favs = new Set(), tasteVer=0, hidVer=0;   // tasteVer : change à chaque modif. de Ma liste / des masqués (rangée « Pour toi »)
   const isFav = m => favs.size>0 && favs.has(fk(m));
@@ -1382,6 +1423,15 @@ window.BB_BOOT=(function(){ try{
   let hidden = new Set();
   const isHidden = m => hidden.size>0 && hidden.has(fk(m));   // liste vide : pas de clé à fabriquer
   const blocked = m => isHidden(m) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
+  /* ---- avis (3.9.0) : votes TMDB, ou votes IMDb s'ils sont connus (m.iv, partie B) ; aucun vote connu (sélection curée) = titre célèbre ---- */
+  const AV_FEW=10, AV_NOTE=100;
+  const avis = m => m.votes==null && m.iv==null ? Infinity : Math.max(m.votes||0, m.iv||0);
+  const obscure = m => avis(m)<AV_FEW;                    // « peu connu » : moins de 10 avis
+  const rated = m => m.rating>0 && avis(m)>=AV_NOTE;      // note montrée et comptée (« ★ N+ », « Mieux notés ») ; sinon « peu d'avis »
+  /* titres peu connus, réglage par profil (filtres permanents) : 'search' = seulement si je les cherche (défaut), 'all', 'none' */
+  const OBS_OPTS=[['search','Seulement si je les cherche'],['all','Afficher partout'],['none','Masquer partout']];
+  let obsPref='search';
+  const obsHidden = m => obsPref!=='all' && obscure(m);   // Accueil, Swipe, Pour toi, Arrivés cette semaine
   /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
   let confirmHidePref=true, hideNoteOnce=false;
   const hiddenToast = m => `👎 « ${esc(m.t)} » masqué` + (hideNoteOnce ? (hideNoteOnce=false, `<br><small>Plus de confirmation : réactivable dans Profil</small>`) : '');
@@ -1426,7 +1476,7 @@ window.BB_BOOT=(function(){ try{
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
 
-  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false,arr:false};   // arr : seulement « Arrivés cette semaine » (Voir tout)
+  const state={q:"",type:"all",cats:[],period:"",lang:[],minRating:0,sort:"pop",view:"grid",favOnly:false,arr:false,obs:false,obsSig:""};   // arr : seulement « Arrivés cette semaine » (Voir tout) ; obs : peu connus montrés pour la recherche obsSig
 
   /* plateformes sélectionnées (multi, min 1, par profil) — défaut : Netflix + Prime */
   let platSel=new Set(["netflix","prime"]);
@@ -1492,24 +1542,30 @@ window.BB_BOOT=(function(){ try{
   const SORT_OPTS=[["pop","🔥 Populaires"],["rating","★ Mieux notés"],["year","🆕 Plus récents"],["title","A → Z"]];
   const TYPEMAP={film:"🎬 Films", serie:"📺 Séries"};
   /* périodes : les années une par une si le catalogue en couvre peu (live), sinon des tranches (sélection curée) */
-  let poMemo={data:null, cl:-1, out:null};   // recalculé seulement quand le catalogue change (appelé souvent)
+  let poMemo={data:null, out:null};   // recalculé seulement quand le catalogue change (appelé souvent)
   function periodOptions(){
-    if(poMemo.data===DATA && poMemo.cl===liveClassics.length) return poMemo.out;
-    const out=computePeriodOptions(); poMemo={data:DATA, cl:liveClassics.length, out}; return out;
+    if(poMemo.data===DATA) return poMemo.out;
+    const out=computePeriodOptions(); poMemo={data:DATA, out}; return out;
   }
+  /* « 🎞️ Classiques » (3.9.0) : calculés sur le catalogue complet, les titres d'avant FROM_Y les plus votés (au moins 1000 votes) */
+  const CLASS_PERIOD="cl", CLASS_MINVOTES=1000;
+  const isClassic = m => m.year>0 && m.year<FROM_Y && m.votes>=CLASS_MINVOTES;
   function computePeriodOptions(){
-    const ys=[...new Set(DATA.map(m=>m.year).filter(Boolean))].sort((a,b)=>b-a);
+    const yset=new Set(); let cl=false; for(const m of DATA){ if(m.year) yset.add(m.year); if(!cl && isClassic(m)) cl=true; }
+    const ys=[...yset].sort((a,b)=>b-a);
     if(ys.length<=6) return ys.map(y=>[`${y}-${y}`,String(y)]);
     const out=[], add=(a,b,l)=>{ if(ys.some(y=>y>=a&&y<=b)) out.push([`${a}-${b}`,l]); };
     add(2020,9999,"2020 à aujourd'hui");   // décennies entières, sans chevauchement ; la décennie en cours va jusqu'à aujourd'hui
     add(2010,2019,"2010 – 2019"); add(2000,2009,"2000 – 2009"); add(1990,1999,"1990 – 1999"); add(1980,1989,"1980 – 1989"); add(1970,1979,"1970 – 1979"); add(0,1969,"Avant 1970");
-    if(liveClassics.length && ys.some(y=>y>=CLASS_FROM && y<=CLASS_TO)) out.push([CLASS_PERIOD,"🎞️ Classiques"]);   // tout le 2e niveau d'un coup
+    if(cl) out.push([CLASS_PERIOD,"🎞️ Classiques"]);
     return out;
   }
   const periodLabel = p => p===CLASS_PERIOD ? "🎞️ Classiques" : (periodOptions().find(o=>o[0]===p)||[p,p.replace('-',' – ')])[1];
-  const inPeriod = (y,p) => { if(!p) return true; const [a,b]=p.split('-').map(Number); return y>=a && y<=b; };
+  const PRANGE=new Map();   // « 2010-2019 » -> [2010, 2019] (analysé une fois : appelé des dizaines de milliers de fois par les compteurs)
+  const inPeriod = (y,p) => { if(!p) return true; let r=PRANGE.get(p); if(!r){ r=p.split('-').map(Number); PRANGE.set(p,r); } return y>=r[0] && y<=r[1]; };
+  const inPer = (m,p) => p===CLASS_PERIOD ? isClassic(m) : inPeriod(m.year,p);
   /* ---- fusion : un même titre dispo sur plusieurs plateformes = une seule fiche ---- */
-  const PORDER = {netflix:0, prime:1, disney:2};
+  const PORDER = {netflix:0, prime:1, disney:2, hbo:3, canal:4, paramount:5, apple:6, ocs:7};
   function mergeCatalog(items){   // (les exclusions ne sont plus figées ici : ce sont les filtres permanents de chaque profil)
     const map=new Map();
     for(const m of items){
@@ -1538,9 +1594,14 @@ window.BB_BOOT=(function(){ try{
   const WATCH = {
     netflix: t=>`https://www.netflix.com/search?q=${encodeURIComponent(t)}`,
     prime:   t=>`https://www.primevideo.com/search/?phrase=${encodeURIComponent(t)}`,
-    disney:  t=>`https://www.disneyplus.com/search?q=${encodeURIComponent(t)}`
+    disney:  t=>`https://www.disneyplus.com/search?q=${encodeURIComponent(t)}`,
+    hbo:     t=>`https://play.hbomax.com/search?q=${encodeURIComponent(t)}`,
+    canal:   t=>`https://www.canalplus.com/recherche/?q=${encodeURIComponent(t)}`,
+    paramount:t=>`https://www.paramountplus.com/fr/search/?q=${encodeURIComponent(t)}`,
+    apple:   t=>`https://tv.apple.com/fr/search?term=${encodeURIComponent(t)}`,
+    ocs:     t=>`https://www.canalplus.com/recherche/?q=${encodeURIComponent(t)}`   // Ciné+ OCS : dans l'offre CANAL+
   };
-  const watchBtn  = (plat,t) => `<a class="watchbtn ${plat}" href="${WATCH[plat](t)}" target="_blank" rel="noopener">▶ Regarder sur ${PLAT[plat]}</a>`;
+  const watchBtn  = (plat,t) => WATCH[plat] ? `<a class="watchbtn ${plat}" href="${WATCH[plat](t)}" target="_blank" rel="noopener">▶ Regarder sur ${PLAT[plat]}</a>` : '';
   const watchBtns = m => m.plats.map(p=>watchBtn(p,m.t)).join("");
 
   CURATED = mergeCatalog(RAWCURATED);
@@ -1631,11 +1692,12 @@ window.BB_BOOT=(function(){ try{
   function posterIO(){
     return new IntersectionObserver((ents,obs)=>{ents.forEach(en=>{
       if(!en.isIntersecting) return;
-      const el=en.target; obs.unobserve(el); const m=byUid.get((el.closest('[data-uid]')||{}).dataset.uid)||byTitle(el.dataset.t);
+      const el=en.target; obs.unobserve(el); el.dataset.obs="2"; const m=byUid.get((el.closest('[data-uid]')||{}).dataset.uid)||byTitle(el.dataset.t);
       if(m) loadHeadPoster(el,m);
       if(m && el.closest('.card')){   // synopsis à la volée dans la vue liste (mode live)
         const syn=el.closest('.card').querySelector('.msyn');
-        if(syn && !syn.dataset.done){ syn.dataset.done="1"; fetchDetail(m).then(d=>{ if(d&&d.overview) syn.textContent=d.overview; }); }
+        if(syn && !syn.dataset.done){ syn.dataset.done="1"; const o=ovOf(m);   // résumé du catalogue s'il est là : aucune requête
+          if(o) syn.textContent=o; else fetchDetail(m).then(d=>{ if(d&&d.overview) syn.textContent=d.overview; }); }
       }
     });},{rootMargin:"300px 300px"});
   }
@@ -1643,7 +1705,8 @@ window.BB_BOOT=(function(){ try{
     if(!tmdbKey || !root) return;
     if(!append && ios[key]){ ios[key].disconnect(); delete ios[key]; }
     const io=ios[key]||(ios[key]=posterIO());
-    root.querySelectorAll('[data-poster]:not([data-obs])').forEach(el=>{ el.dataset.obs="1"; io.observe(el); });
+    // pas encore traité (data-obs≠2) : observé par le nouvel observateur (carrousel gardé tel quel d'un rendu à l'autre)
+    root.querySelectorAll('[data-poster]:not([data-obs="2"])').forEach(el=>{ el.dataset.obs="1"; io.observe(el); });
   }
   const moreIO=new IntersectionObserver(ents=>{ if(ents.some(e=>e.isIntersecting)) showMore(); },{rootMargin:"1200px"});
   /* pendant la frappe : la suite n'arrive que si on s'approche du bas, ou une fois la frappe finie (pas de gros rendu entre deux lettres) */
@@ -1659,8 +1722,10 @@ window.BB_BOOT=(function(){ try{
   let byUid=new Map();
   const uidOf = m => m.id!=null ? `${m.type}|${m.id}` : `t|${norm(m.t)}`;
   let byK=new Map();
-  function reindex(){ byUid=new Map(); byK=new Map(); DATA.forEach(m=>{ byUid.set(uidOf(m),m); if(!byK.has(fk(m))) byK.set(fk(m),m); }); }
-  const byKey = k => byK.get(k);
+  function reindex(){ byUid=new Map(); byK=new Map();
+    for(const m of DATA){ byUid.set(uidOf(m),m); const k=fk(m), o=byK.get(k); if(!o || (m.votes||0)>(o.votes||0)) byK.set(k,m); }   // même clé (rare) : le plus voté
+    if(typeof GONE!=='undefined') for(const m of GONE.values()) if(!byUid.has(uidOf(m))) byUid.set(uidOf(m),m); }   // « Plus disponible » : fiche encore ouvrable
+  const byKey = k => byK.get(k) || (typeof GONE!=='undefined' ? GONE.get(k) : undefined);   // Ma liste, « Pour toi » : aussi les titres partis
 
   /* genres dynamiques (recalculés selon le catalogue chargé) */
   /* après un changement de catalogue : on retire les choix devenus impossibles (période disparue) */
@@ -1675,60 +1740,87 @@ window.BB_BOOT=(function(){ try{
   function matchF(m,f,skip){
     if(skip!=='type'   && f.type!=="all" && m.type!==f.type) return false;
     if(skip!=='cats'   && f.cats.length && !catsOf(m).some(c=>f.cats.includes(c))) return false;
-    if(skip!=='period' && f.period && !inPeriod(m.year,f.period)) return false;
+    if(skip!=='period' && f.period && !inPer(m,f.period)) return false;
     if(skip!=='lang'   && f.lang.length && !f.lang.includes(m.lang)) return false;
-    if(skip!=='rating' && f.minRating && (!m.rating || m.rating < f.minRating)) return false;
+    if(skip!=='rating' && f.minRating && !(rated(m) && m.rating>=f.minRating)) return false;   // « peu d'avis » : jamais dans « ★ N+ »
     return true;
   }
-  /* index de recherche : titres et genres déjà normalisés (même norm() que la requête), alignés sur DATA.
-     Reconstruit seul quand DATA est réaffecté (live, classiques, hors ligne). Si un jour DATA ou m.t/m.genre
-     sont modifiés sur place, remettre sIdx.data à null. */
-  let sIdx={data:null, t:[], g:[]};
-  function searchIdx(){
-    if(sIdx.data!==DATA){
-      const gc=new Map();   // quelques centaines de combinaisons de genres seulement
-      sIdx={data:DATA, t:DATA.map(m=>norm(m.t)), g:DATA.map(m=>{ let v=gc.get(m.genre); if(v===undefined) gc.set(m.genre, v=norm(m.genre)); return v; })};
-    }
-    return sIdx;
+  /* index de recherche (3.9.0) : titre et genres normalisés gardés sur l'objet (m._n, mêmes norm() que la requête) ;
+     préparés par petits paquets en temps libre (warmSearch), sinon à la demande. Si m.t change, buildCatalog efface m._n. */
+  const gnC=new Map();   // quelques centaines de combinaisons de genres seulement
+  const nt = m => m._n || (m._n=norm(m.t));
+  const ng = m => { let v=gnC.get(m.genre); if(v===undefined) gnC.set(m.genre, v=norm(m.genre)); return v; };
+  let warmData=null;
+  const warmSearch=()=>{ if(warmData===DATA) return; const D=warmData=DATA; let i=0;
+    const step=dl=>{ if(warmData!==D) return; const t=performance.now();
+      while(i<D.length && performance.now()-t<6){ for(const e=Math.min(D.length,i+300); i<e; i++) nt(D[i]); }
+      if(i<D.length) idle(step); };
+    idle(step); };
+  /* catalogue trié d'avance, une fois par tri et par catalogue : filtrer garde l'ordre (plus de tri à chaque interaction) */
+  let sortMemo={data:null, s:{}};
+  function sortedData(k){
+    if(sortMemo.data!==DATA) sortMemo={data:DATA, s:{}};
+    return sortMemo.s[k] || (sortMemo.s[k]=DATA.slice().sort(SORTERS[k]||SORTERS.pop));
   }
-  /* préparé dès que la barre de recherche prend le focus, quand le navigateur est libre */
-  const warmSearch=()=>{ if(sIdx.data!==DATA) (window.requestIdleCallback||(f=>setTimeout(f,50)))(()=>searchIdx(),{timeout:300}); };
-  /* titres avant filtres du panneau : recherche (test le moins cher, en premier), masqués, plateformes, « Ma liste » */
-  function basePool(){
-    const q=norm(state.q.trim()), IX=q?searchIdx():null, AM=state.arr?arrSource().map:null;
-    return DATA.filter((m,i)=>{
-      if(IX && !(IX.t[i].includes(q)||IX.g[i].includes(q))) return false;
-      if(AM && !AM.has(fk(m))) return false;
-      if(blocked(m)) return false;
-      if(!m.plats.some(p=>platSel.has(p))) return false;
-      if(state.favOnly && !isFav(m)) return false;
-      return true;
-    });
+  /* titres avant filtres du panneau : recherche (test le moins cher, en premier), masqués, plateformes, « Ma liste », peu connus.
+     -> 0 : écarté ; 1 : gardé ; 2 : gardé mais peu connu caché (compté pour la puce « + N peu connus ») */
+  const filtSig = () => JSON.stringify([state.q.trim(),state.type,state.cats,state.period,state.lang,state.minRating,state.favOnly,state.arr]);
+  const obsOn = () => obsPref==='all' || (obsPref==='search' && state.obs && state.obsSig===filtSig());   // « + N peu connus » touché pour cette recherche
+  function baseTest(){
+    const q=norm(state.q.trim()), AM=state.arr?arrSource().map:null, P=platSel, fo=state.favOnly, show=obsOn();
+    return m=>{
+      let byName=false;
+      if(q){ byName=nt(m).includes(q); if(!byName && !ng(m).includes(q)) return 0; }
+      if(AM && !AM.has(fk(m))) return 0;
+      if(blocked(m)) return 0;
+      let ok=false; for(const p of m.plats) if(P.has(p)){ ok=true; break; } if(!ok) return 0;
+      if(fo && !isFav(m)) return 0;
+      if(!show && !byName && obscure(m)) return 2;   // la recherche par nom les trouve toujours
+      return 1;
+    };
   }
-  const wr = m => (m.rating||0) - (m.votes!=null && m.votes<80 ? 3 : 0);   // note pondérée : trop peu de votes = moins fiable
+  let bpMemo={k:null};
+  function basePool(){   // mémorisé : les filtres du panneau (genre, période, note, tri…) ne changent pas ce vivier
+    const k=[DATA, state.q.trim(), state.arr&&arrSource(), [...platSel].sort().join(), state.favOnly, state.favOnly&&tasteVer, obsOn(), obsPref, hidVer, hidden.size, excl.g.join()+excl.m+excl.l.join(), curProf];
+    if(bpMemo.k && k.every((v,i)=>v===bpMemo.k[i])) return bpMemo.out;
+    const t=baseTest(), out=DATA.filter(m=>t(m)===1); bpMemo={k, out}; return out;
+  }
+  const byRating = (a,b)=>(rated(b)-rated(a))||(b.rating||0)-(a.rating||0);   // « peu d'avis » après les titres notés
   const SORTERS={
     pop:   (a,b)=>(b.pop||0)-(a.pop||0)||(b.rating||0)-(a.rating||0)||b.year-a.year,
-    rating:(a,b)=>wr(b)-wr(a)||(b.pop||0)-(a.pop||0),
+    rating:(a,b)=>byRating(a,b)||(b.pop||0)-(a.pop||0),
     year:  (a,b)=>b.year-a.year||(b.pop||0)-(a.pop||0),
-    title: (a,b)=>a.t.localeCompare(b.t,'fr')
+    title: (a,b)=>{ const x=nt(a), y=nt(b); return x<y?-1:x>y?1:0; }   // titres normalisés (sans accents) : bien plus rapide que localeCompare sur 20 000 titres
   };
   const activeCount = f => [f.type!=="all", f.period, f.minRating>0].filter(Boolean).length + f.cats.length + f.lang.length;
 
   /* sections du panneau, avec le nombre de titres de chaque puce (en tenant compte des autres filtres) */
   const ui={moreLang:false};
+  let fcMemo={k:null};   // compteurs des puces (même vivier, mêmes filtres : un tri ou « + N langues » ne recompte rien)
   function filterSectionsHTML(f, pool, withSort, only){   // only : sections à afficher (défaut : toutes)
     const has=k=>!only || only.includes(k);
-    const cnt=(skip,fn)=>{ const c={}; pool.forEach(m=>{ if(matchF(m,f,skip)) fn(m,c); }); return c; };
-    const tc=cnt('type',(m,c)=>{ c[m.type]=(c[m.type]||0)+1; c.all=(c.all||0)+1; });
-    const cc=cnt('cats',(m,c)=>catsOf(m).forEach(k=>c[k]=(c[k]||0)+1));
-    const periodsAll=periodOptions();
-    const pc=cnt('period',(m,c)=>periodsAll.forEach(([v])=>{ if(inPeriod(m.year,v)) c[v]=(c[v]||0)+1; }));
-    const lc=cnt('lang',(m,c)=>{ if(m.lang) c[m.lang]=(c[m.lang]||0)+1; });
+    /* un seul passage (3.9.0) : un titre compte pour une facette si toutes les AUTRES facettes le laissent passer */
+    const periodsAll=periodOptions(), ck=[pool, f.type, f.cats.join(), f.period, f.lang.join(), f.minRating, periodsAll], M=fcMemo;
+    let tc, cc, pc, lc, allC, allL;
+    if(M.k && ck.every((v,i)=>v===M.k[i])) ({tc, cc, pc, lc, allC, allL}=M);
+    else {
+    tc={}; cc={}; pc={}; lc={}; allC=new Set(); allL={};
+    const PR=periodsAll.map(([v])=>v===CLASS_PERIOD?[v,0,0,true]:[v,...v.split('-').map(Number),false]);
+    for(const m of pool){ const cs=catsOf(m);
+      for(let i=0;i<cs.length;i++) allC.add(cs[i]); if(m.lang) allL[m.lang]=(allL[m.lang]||0)+1;
+      const fT=f.type!=="all" && m.type!==f.type, fC=f.cats.length>0 && !cs.some(c=>f.cats.includes(c)), fP=!!f.period && !inPer(m,f.period),
+            fL=f.lang.length>0 && !f.lang.includes(m.lang), fR=!!f.minRating && !(rated(m) && m.rating>=f.minRating), n=fT+fC+fP+fL+fR;
+      if(n>1) continue;
+      if(!n || fT){ tc[m.type]=(tc[m.type]||0)+1; tc.all=(tc.all||0)+1; }
+      if(!n || fC) for(let i=0;i<cs.length;i++) cc[cs[i]]=(cc[cs[i]]||0)+1;
+      if(!n || fP){ const y=m.year; for(let i=0;i<PR.length;i++){ const r=PR[i]; if(r[3] ? isClassic(m) : y>=r[1] && y<=r[2]) pc[r[0]]=(pc[r[0]]||0)+1; } }
+      if((!n || fL) && m.lang) lc[m.lang]=(lc[m.lang]||0)+1;
+    }
+    fcMemo={k:ck, tc, cc, pc, lc, allC, allL}; }
     const chip=(k,v,label,on,n)=>`<button type="button" class="chip fchip" data-f="${k}" data-v="${esc(String(v))}" aria-pressed="${on}" ${!on&&n===0?'disabled':''}>${label}${n!=null?` <span class="n">${n}</span>`:''}</button>`;
     const sec=(title,hint,body,clearKey)=>`<section class="fsec"><div class="fhead"><span class="lbl">${title}</span>${hint?`<span class="hint">${hint}</span>`:''}${clearKey?`<button type="button" class="fclear" data-f="${clearKey}" data-v="clear">Effacer</button>`:''}</div><div class="chips wrapchips">${body}</div></section>`;
     /* listes établies sur tout le catalogue (pas seulement les résultats filtrés) : les puces ne bougent
        pas sous le doigt, seuls leurs compteurs changent ; une puce à 0 est grisée */
-    const allC=new Set(), allL={}; pool.forEach(m=>{ catsOf(m).forEach(c=>allC.add(c)); if(m.lang) allL[m.lang]=(allL[m.lang]||0)+1; });
     const cats=CATS.filter(([id])=>allC.has(id)||f.cats.includes(id));
     const periods=periodOptions();
     const langs=Object.entries(allL).sort((a,b)=>b[1]-a[1]).map(([k])=>k);
@@ -1762,15 +1854,21 @@ window.BB_BOOT=(function(){ try{
     return true;
   }
 
+  let obsN=0, obsIn=0;   // peu connus cachés (puce « + N peu connus ») / montrés
   function computeFiltered(){
-    const S=SORTERS[state.sort]||SORTERS.pop, AM=state.arr?arrSource().map:null;
-    filtered = basePool().filter(m=>matchF(m,state)).sort(AM ? (a,b)=>(AM.get(fk(b))||0)-(AM.get(fk(a))||0) || S(a,b) : S);   // nouveautés : les plus récentes d'abord
+    const S=SORTERS[state.sort]||SORTERS.pop, AM=state.arr?arrSource().map:null, t=baseTest(), out=[];
+    obsN=0; obsIn=0;
+    for(const m of sortedData(state.sort)){ const r=t(m); if(!r || !matchF(m,state)) continue; if(r===2){ obsN++; continue; } if(obscure(m)) obsIn++; out.push(m); }
+    filtered = AM ? out.sort((a,b)=>(AM.get(fk(b))||0)-(AM.get(fk(a))||0) || S(a,b)) : out;   // nouveautés : les plus récentes d'abord
   }
 
+  /* note : « peu d'avis » sous 100 avis (cartes, fiche, Swipe) */
+  const GBADGE='<span class="gbadge">Plus disponible</span>';   // Ma liste : titre parti de toutes les plateformes chargées
+  const rateBadge = m => rated(m) ? `<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>` : avis(m)<AV_NOTE ? `<span class="badge-rate few">peu d'avis</span>` : '';
   function tileHTML(m){
-    return `<article class="tile" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}${isNew(m)?', nouveau':''}" style="--g:${grad(m.t)}">
+    return `<article class="tile${m.plats.length?'':' gone'}" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" data-poster tabindex="0" role="button" aria-label="${esc(m.t)}${isNew(m)?', nouveau':''}" style="--g:${grad(m.t)}">
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
-      ${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}
+      ${rateBadge(m)}${isNew(m)?NBADGE:''}${m.plats.length?'':GBADGE}
       <button class="fav ${isFav(m)?'on':''}" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
       <span class="cap"><span class="ct">${esc(m.t)}</span><span class="cm">${m.plats.map(p=>`<span class="pdot ${p}" title="${PLAT[p]}"></span>`).join("")}${metaLine(m)}</span></span>
     </article>`;
@@ -1779,7 +1877,7 @@ window.BB_BOOT=(function(){ try{
     return `<article class="card" data-t="${esc(m.t)}" data-uid="${esc(uidOf(m))}" tabindex="0" role="button" style="--g:${grad(m.t)}">
       <div class="mini" data-t="${esc(m.t)}" data-poster><span class="wm">${initials(m.t)}</span></div>
       <div class="info">
-        <div class="tl"><h2>${esc(m.t)}</h2>${m.rating>0?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</div>
+        <div class="tl"><h2>${esc(m.t)}</h2>${rated(m)?`<span class="rt">★ ${m.rating.toFixed(1)}</span>`:avis(m)<AV_NOTE?`<span class="rt few">peu d'avis</span>`:''}${isNew(m)?NBADGE:''}</div>
         <div class="meta">${[metaLine(m), (m.genre&&m.genre!=="—")?esc(m.genre):null].filter(Boolean).join(" · ")}</div>
         <div class="msyn" data-syn></div>
         <div class="tags">
@@ -1803,7 +1901,7 @@ window.BB_BOOT=(function(){ try{
   let lastSig="";
   function renderDiscover(){
     discoverPending=false;
-    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly,state.arr&&arrVer]);
+    const sig=JSON.stringify([state.q,state.type,state.cats,state.period,state.lang,state.minRating,state.sort,state.view,[...platSel].sort(),state.favOnly,state.arr&&arrVer,obsOn(),obsPref]);
     const keep = sig===lastSig, prevShown=shownN, y=window.scrollY; lastSig=sig;
     resultsEl.className = "results "+state.view;
     if(booting){   // catalogue en route : emplacements gris, sans filtrer la sélection curée
@@ -1815,13 +1913,15 @@ window.BB_BOOT=(function(){ try{
     computeFiltered();
     const clearBtn = "";
     const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";   // ouvre la liste des masqués
-    countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${hideBtn}`;
+    const on=obsOn(), obsBtn = obsPref!=='search' ? "" : obsN ? ` <button type="button" class="obschip" id="obsChip" aria-pressed="false">+ ${obsN} peu connu${obsN>1?'s':''}</button>`
+      : on && obsIn ? ` <button type="button" class="obschip" id="obsChip" aria-pressed="true">✓ ${obsIn} peu connu${obsIn>1?'s':''} inclus</button>` : "";
+    countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${obsBtn}${hideBtn}`;
     renderActive();
     if(!filtered.length){
       const fa = filtersActive() && !(state.favOnly && !favs.size);
       const msg = state.favOnly && !favs.size ? ["❤️","Ta liste est vide.<br>Tape ♡ sur un titre ou utilise le Mode Swipe."]
                                              : ["🎬","Aucun titre ne correspond."];
-      resultsEl.innerHTML=`<div class="empty"><span class="big">${msg[0]}</span>${msg[1]}${fa?'<br><button type="button" id="emptyReset">Réinitialiser les filtres</button>':''}</div>`; return;
+      resultsEl.innerHTML=`<div class="empty"><span class="big">${msg[0]}</span>${msg[1]}${obsN?`<br><button type="button" id="emptyObs">Voir ${obsN} titre${obsN>1?'s':''} peu connu${obsN>1?'s':''}</button>`:''}${fa?'<br><button type="button" id="emptyReset">Réinitialiser les filtres</button>':''}</div>`; return;
     }
     /* pendant une recherche : un 1er lot court (≈ 2 écrans) pour répondre vite, la suite arrive juste après (showMore) */
     const first = !keep && !!state.q.trim();
@@ -1863,12 +1963,15 @@ window.BB_BOOT=(function(){ try{
     toast("🗑️ Liste vidée", "Annuler", ()=>{ favs=new Set(backup); try{localStorage.setItem(pkey('fav'),JSON.stringify(backup));}catch(e){} updateFavChip(); render(); });
   }
   function resetFilters(){
-    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false,arr:false});
+    Object.assign(state,{q:"",type:"all",cats:[],period:"",lang:[],minRating:0,favOnly:false,arr:false,obs:false,obsSig:""});
     $('q').value=""; syncQClear();
     updateFilterBtn(); render(); scrollToResults();
   }
+  /* « + N peu connus » : les montre pour cette recherche (filtres et texte inchangés) ; re-toucher les cache */
+  function toggleObs(){ const on=!obsOn(); state.obs=on; state.obsSig=on?filtSig():""; render(); }
   countEl.addEventListener('click', e=>{
-    if(e.target.closest('#clearFavs')) clearFavs();
+    if(e.target.closest('#obsChip')) toggleObs();
+    else if(e.target.closest('#clearFavs')) clearFavs();
     else if(e.target.closest('#unhideAll')) openHidden();
   });
 
@@ -1908,6 +2011,7 @@ window.BB_BOOT=(function(){ try{
   /* ---- interactions liste/grille (délégation) ---- */
   resultsEl.addEventListener('click', e=>{
     if(e.target.closest('#emptyReset')){ resetFilters(); return; }
+    if(e.target.closest('#emptyObs')){ toggleObs(); return; }
     const favBtn = e.target.closest('[data-fav]');
     if(favBtn){ e.stopPropagation(); const m=byUid.get((favBtn.closest('[data-uid]')||{}).dataset.uid)||byKey(favBtn.dataset.fav); if(!m) return;
       toggleFav(m); const on=isFav(m); buzz(on?15:10);
@@ -1949,11 +2053,27 @@ window.BB_BOOT=(function(){ try{
       </div>`;
     const box=$('filtersBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
   }
-  function filtersChanged(){ updateFilterBtn(); render(); scrollToResults(true); renderFilters(); }
+  /* un tap sur une puce : puces et bouton « Voir les N titres » à jour tout de suite ; les compteurs des puces juste après l'image
+     (3.9.0 : le tap répond en moins de 100 ms même sur 20 000 titres) */
+  let fRA=0, fRT=0;
+  function pressSync(){
+    for(const b of $('filtersBox').querySelectorAll('.fchip[data-f]')){ const k=b.dataset.f, v=b.dataset.v;
+      const on = k==='type' ? state.type===v : k==='cats' ? state.cats.includes(v) : k==='lang' ? state.lang.includes(v) : k==='period' ? state.period===v
+        : k==='rating' ? state.minRating===+v : k==='sort' ? state.sort===v : null;
+      if(on!=null){ b.setAttribute('aria-pressed', on); if(on) b.disabled=false; } }
+    const n=filtered.length, ap=$('fApply'), rs=$('fReset');
+    if(ap){ ap.disabled=!n; ap.textContent=n?`Voir ${n>1?'les ':'le '}${n} titre${n>1?'s':''}`:'Aucun titre'; }
+    if(rs) rs.disabled=!activeCount(state);
+  }
+  function filtersChanged(now){ updateFilterBtn(); render(); scrollToResults(true);
+    cancelAnimationFrame(fRA); clearTimeout(fRT);
+    if(now){ renderFilters(); return; }
+    pressSync(); fRA=requestAnimationFrame(()=>{ fRT=setTimeout(()=>{ if(isOpen('filters')) renderFilters(); }, 0); }); }
   $('filtersBox').addEventListener('click',e=>{
     if(e.target.closest('#fClose') || e.target.closest('#fApply')){ closeOv('filters'); return; }
-    if(e.target.closest('#fReset')){ Object.assign(state,{type:"all",cats:[],period:"",lang:[],minRating:0}); filtersChanged(); return; }
-    if(applyFilterClick(e,state)) filtersChanged();
+    if(e.target.closest('#fReset')){ Object.assign(state,{type:"all",cats:[],period:"",lang:[],minRating:0}); filtersChanged(true); return; }
+    const b=e.target.closest('[data-f]');
+    if(applyFilterClick(e,state)) filtersChanged(!b || b.dataset.f==='morelang' || b.dataset.v==='clear');
   });
   function openFilters(){
     ensureDiscover(); ui.moreLang=false;
@@ -1973,7 +2093,7 @@ window.BB_BOOT=(function(){ try{
               {label:"Clé OMDb (Rotten Tomatoes, IMDb)", placeholder:"ex. 1a2b3c4d", value:get(OMDBK)}]});
     if(v===null) return;
     const [key, okey]=v.map(x=>x.trim());
-    for(let i=0; liveBusy && i<150; i++) await sleep(200);   // un rechargement est en cours : on attend sa fin avant de changer de clé
+    for(let i=0; catRun && i<300; i++) await sleep(200);   // un chargement est en cours : on attend sa fin avant de changer de clé
     if(key){ tmdbKey=key; try{localStorage.setItem(TMDBK,key);}catch(e){} }
     else { tmdbKey=DEFAULT_TMDB; try{localStorage.removeItem(TMDBK);}catch(e){} }
     if(okey){ OMDB_KEY=okey; try{localStorage.setItem(OMDBK,okey);}catch(e){} }
@@ -1981,8 +2101,8 @@ window.BB_BOOT=(function(){ try{
     document.body.classList.toggle('tmdb', !!tmdbKey);
     if(OMDB_KEY!==oldO){ omdbCache={}; saveOmdb(); omdbPauseUntil=0; }
     if(tmdbKey!==old){   // clé changée -> on recharge, et on dit si la clé marche
-      cacheDel(LIVEKEY); cacheDel(CLASSKEY); liveClassics=[]; detailCache={}; saveDetail();
-      const ok=await goLive(true);
+      clearFiches(); catFails=0;
+      const ok = isLive ? await syncCatalog(true) : await goLive();
       toast(ok ? "✅ Clé TMDB enregistrée, catalogue rechargé" : "⚠️ TMDB refuse cette clé (ou est injoignable). Vérifie-la dans ⚙️.");
     }
     else toast("✅ Réglages enregistrés");
@@ -2009,7 +2129,7 @@ window.BB_BOOT=(function(){ try{
   /* ---- partager un titre : feuille de partage du téléphone, sinon lien copié ---- */
   const shareUrl = m => m.id!=null ? `https://www.themoviedb.org/${m.type==='film'?'movie':'tv'}/${m.id}?language=fr-FR` : ggUrl(m);
   const shareText = m => { const pl=(m.plats||[]).map(p=>PLAT[p]).filter(Boolean);
-    return `🎬 ${m.t}${m.year?` (${m.year})`:''} · ${typeLabel(m)}${pl.length?' sur '+pl.join(', '):''}${m.rating>0?' · ★ '+m.rating.toFixed(1):''}`; };
+    return `🎬 ${m.t}${m.year?` (${m.year})`:''} · ${typeLabel(m)}${pl.length?' sur '+pl.join(', '):''}${rated(m)?' · ★ '+m.rating.toFixed(1):''}`; };
   function copyText(txt){   // presse-papiers moderne, sinon ancienne méthode (contexte non sécurisé)
     if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).catch(()=>legacyCopy(txt));
     return legacyCopy(txt);
@@ -2051,19 +2171,19 @@ window.BB_BOOT=(function(){ try{
   function fmtCert(c){ if(!c) return ""; if(/^(U|TP|G|0|Tous)/i.test(c)) return "Tous publics"; if(/^\d+$/.test(c)) return "-"+c; return c; }
 
   /* ---- détails enrichis (synopsis, durée, distribution, âge) via TMDB, mis en cache durablement ---- */
-  const DCACHE="orq_detail_v2";   // v2 : + image de fond, date, votes, distribution avec photos
-  let detailCache=loadJSON(DCACHE,{},isObj);
-  const saveDetail=()=>{ try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e){
-    const ks=Object.keys(detailCache); ks.slice(0,Math.max(0,ks.length-60)).forEach(x=>delete detailCache[x]);   // mémoire pleine : on ne garde que 60 fiches
-    try{ localStorage.setItem(DCACHE,JSON.stringify(detailCache)); }catch(e2){ try{ localStorage.removeItem(DCACHE); }catch(e3){} } } };
+  /* 3.9.0 : fiches gardées pour toujours dans IndexedDB (une entrée par fiche, plus de limite à 250, plus d'effacement au rafraîchissement) ;
+     en mémoire pour la session. « Mettre à jour » (Profil) les recharge (clearFiches). Celles de localStorage (orq_detail_v2) y sont déplacées. */
+  const DETP="orq_det9|", detMem=new Map();
+  function clearFiches(){ detMem.clear(); idb.delRange(DETP); }
   const detailReq={};
   async function fetchDetail(m){
     if(!tmdbKey) return null;
     const id=await resolveId(m); if(id==null) return null;   // titres curés : identifiant trouvé par recherche
     const k=`${m.type}|${id}`;
-    if(detailCache[k]) return detailCache[k];   // déjà en cache (mémoire ou localStorage)
-    if(detailReq[k]) return detailReq[k];       // requête déjà en vol : on la partage
-    return detailReq[k]=fetchDetailNow(m,k,id).finally(()=>{ delete detailReq[k]; });
+    if(detMem.has(k)) return detMem.get(k);     // déjà lue (mémoire)
+    if(detailReq[k]) return detailReq[k];       // lecture ou requête déjà en vol : on la partage
+    return detailReq[k]=(async()=>{ const d=await idb.get(DETP+k); if(d && typeof d==='object' && 'overview' in d){ detMem.set(k,d); return d; }
+      return fetchDetailNow(m,k,id); })().finally(()=>{ delete detailReq[k]; });
   }
   async function fetchDetailNow(m,k,id){
     try{
@@ -2077,14 +2197,13 @@ window.BB_BOOT=(function(){ try{
         : (d.created_by||[]).map(c=>c.name).slice(0,2).join(", ");
       const imdbId = (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || "";
       const people=((d.credits&&d.credits.cast)||[]).slice(0,12).map(c=>({n:c.name||"", r:c.character||"", ph:c.profile_path||""}));
-      detailCache[k]={ overview:d.overview||"", runtime:rt||0, seasons:kind==="tv"?(d.number_of_seasons||0):0,
+      const v={ overview:d.overview||"", runtime:rt||0, seasons:kind==="tv"?(d.number_of_seasons||0):0,
         cast, people, director, cert:extractCert(d,kind), imdbId,
         backdrop:d.backdrop_path||"", poster:d.poster_path||"", date:(kind==="movie"?d.release_date:d.first_air_date)||"",
         lastDate: kind==="tv" ? (d.last_air_date||"") : "", votes:d.vote_count||0, rating:d.vote_average||0 };
-      const ks=Object.keys(detailCache); if(ks.length>250) ks.slice(0,ks.length-250).forEach(x=>delete detailCache[x]);   // 250 fiches max (les plus anciennes partent)
-      saveDetail();
+      detMem.set(k,v); idb.set(DETP+k, v);
+      return v;
     }catch(e){ return null; }   // échec : on n'enregistre rien, nouvelle tentative possible
-    return detailCache[k];
   }
 
   /* ---- notes externes (Rotten Tomatoes / IMDb / Metacritic) via OMDb, mises en cache ---- */
@@ -2135,6 +2254,7 @@ window.BB_BOOT=(function(){ try{
     const favLbl = () => isFav(m) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
     const chips=[typeLabel(m), ...catShort(m), m.lang?langLabel(m.lang):null].filter(Boolean);
     const fromSwipe = isOpen('swipe') && sw.idx<sw.deck.length && sw.deck[sw.idx]===m && !!topCard;   // fiche de la carte Swipe en cours
+    const ov0 = ovOf(m);   // résumé gardé avec le catalogue (3.9.0) : affiché tout de suite
     box.innerHTML = `<div class="dwrap">
       <div class="dhero" id="sHero" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}">
         <span class="wm">${initials(m.t)}</span>
@@ -2148,15 +2268,15 @@ window.BB_BOOT=(function(){ try{
       <div class="dbody">
         <div class="ddate" id="sDate">${m.year||''}</div>
         <h1>${esc(m.t)}</h1>
-        <div class="dchips" id="sChips">${isNew(m)?'<span class="dnew">Arrivé cette semaine</span>':''}${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
+        <div class="dchips" id="sChips">${m.plats.length?'':'<span class="dgone">Plus disponible</span>'}${isNew(m)?'<span class="dnew">Arrivé cette semaine</span>':''}${chips.map(c=>`<span>${esc(c)}</span>`).join("")}</div>
         <div class="drate">
-          ${m.rating>0?`<span class="big"><span class="st">★</span> ${m.rating.toFixed(1)}<small>/10</small></span>`:'<span class="big" style="font-size:15px;color:var(--dim)">Pas encore noté</span>'}
+          ${rated(m)?`<span class="big"><span class="st">★</span> ${m.rating.toFixed(1)}<small>/10</small></span>`:`<span class="big" style="font-size:15px;color:var(--dim)">${m.rating>0||m.votes?"Peu d'avis":"Pas encore noté"}</span>`}
           <small id="sVotes">${m.votes?`${kfmt(m.votes)} votes`:''}</small>
           <span class="ext" id="sExt"></span>
         </div>
-        <section class="dsec dsec-syn"><p class="dsyn ${tmdbKey?'':'empty'}" id="ssyn">${tmdbKey?'Chargement…':'Résumé disponible avec le catalogue live.'}</p>
+        <section class="dsec dsec-syn"><p class="dsyn ${tmdbKey||ov0?'':'empty'}" id="ssyn">${ov0?esc(ov0):tmdbKey?'Chargement…':'Résumé disponible avec le catalogue live.'}</p>
           <button type="button" class="dmore" id="sMore" hidden>Lire la suite</button></section>
-        <div class="scta">${watchBtns(m)}</div>
+        <div class="scta">${m.plats.length?watchBtns(m):'<p class="hint">Plus disponible sur les plateformes suivies. Il reste dans Ma liste, au cas où il reviendrait.</p>'}</div>
         <div class="qactions">
           <button type="button" class="qa ${isFav(m)?'on':''}" id="sFav">${favLbl()}</button>
           <a class="qa" href="${ytUrl(m)}" target="_blank" rel="noopener"><span class="i">🎬</span>Bande-annonce</a>
@@ -2178,7 +2298,7 @@ window.BB_BOOT=(function(){ try{
     if(tmdbKey) fetchDetail(m).then(d=>{
       if(box.dataset.cur!==uidOf(m) || !isOpen('sheet')) return;   // l'utilisateur a changé de fiche entre-temps
       const syn=$('ssyn');
-      if(!d){ syn.textContent="Résumé indisponible (hors connexion ?)."; syn.classList.add('empty'); return; }
+      if(!d){ if(!ov0){ syn.textContent="Résumé indisponible (hors connexion ?)."; syn.classList.add('empty'); } return; }
       setBackdrop(d.backdrop);
       if(!posterOf(m) && d.poster){ posters[m.t]=IMG('w342',d.poster); setPoster(hero,posters[m.t]); }
       // date + durée / saisons + âge
@@ -2186,8 +2306,9 @@ window.BB_BOOT=(function(){ try{
         $('sDate').textContent = m.type==="film" ? `Sortie le ${dt}` : `Depuis ${d.date.slice(0,4)}${d.lastDate&&d.lastDate.slice(0,4)!==d.date.slice(0,4)?` – ${d.lastDate.slice(0,4)}`:''}`; }
       const extra=[]; if(d.runtime) extra.push(fmtRuntime(d.runtime)); if(d.seasons) extra.push(`${d.seasons} saison${d.seasons>1?'s':''}`); if(d.cert) extra.push(fmtCert(d.cert));
       if(extra.length){ const nw=$('sChips').querySelector('.dnew'); (nw||$('sChips')).insertAdjacentHTML(nw?'afterend':'afterbegin', extra.map(c=>`<span>${esc(c)}</span>`).join("")); }   // après « Arrivé cette semaine »
-      if(d.votes) $('sVotes').textContent=`${kfmt(d.votes)} votes`;
-      syn.textContent=d.overview||"Pas de résumé disponible en français."; syn.classList.toggle('empty',!d.overview);
+      if(d.votes>(m.votes||0)) $('sVotes').textContent=`${kfmt(d.votes)} votes`;   // le plus grand des deux (catalogue rafraîchi chaque semaine, fiche gardée)
+      const ovx=d.overview||ov0;   // résumé de la fiche s'il existe (le plus complet), sinon celui du catalogue, déjà affiché
+      syn.textContent=ovx||"Pas de résumé disponible en français."; syn.classList.toggle('empty',!ovx);
       requestAnimationFrame(()=>{ const more=$('sMore'); if(more && syn.scrollHeight>syn.clientHeight+2){ more.hidden=false;   // texte coupé : « Lire la suite »
         more.onclick=()=>{ const open=syn.classList.toggle('open'); more.textContent=open?'Réduire':'Lire la suite'; }; } });
       // distribution avec photos
@@ -2287,19 +2408,30 @@ window.BB_BOOT=(function(){ try{
   const swPlatsCustom = a => !(a.plats.length===platSel.size && a.plats.every(p=>platSel.has(p)));
   const swExtraN = a => (a.lang.length?1:0) + (a.minRating?1:0) + (swPlatsCustom(a)?1:0);
   /* titres proposables : ni masqués, ni dans Ma liste, sur les plateformes choisies (les « passés » y sont encore : comptés à part) */
-  function swBase(a){ const pl=a.plats.length?a.plats:null; return DATA.filter(m=>!blocked(m) && !isFav(m) && (!pl || m.plats.some(p=>pl.includes(p)))); }
+  /* mémo (3.9.0) : swList est appelé très souvent (compteurs des 3 questions, roulette, « Élargir ») ; on garde les listes tant que le catalogue,
+     Ma liste, les masqués, les filtres permanents et le réglage des peu connus ne changent pas */
+  let swMemo={key:null, base:new Map(), list:new Map()};
+  function swMemoOk(){ const k=[DATA, tasteVer, hidVer, favs, hidden, excl.g.join(), excl.m+excl.l.join(), obsPref];
+    if(!swMemo.key || k.some((v,i)=>v!==swMemo.key[i])) swMemo={key:k, base:new Map(), list:new Map()}; return swMemo; }
+  function swBase(a){ const M=swMemoOk(), pk=a.plats.slice().sort().join(); let b=M.base.get(pk);   // jamais les peu connus (sauf réglage « Afficher partout »)
+    if(!b){ const pl=a.plats.length?new Set(a.plats):null;
+      b=DATA.filter(m=>!blocked(m) && !obsHidden(m) && !isFav(m) && (!pl || m.plats.some(p=>pl.has(p)))); M.base.set(pk,b); }
+    return b; }
   /* upto : entonnoir des questions (1 = humeur seule, 2 = + type, 3 = + période) ; noExtra : sans langue ni note */
   function swTests(a, upto, noExtra){
     const t=[], gs=swGenreSet(a);
     if(gs) t.push(m=>genresOf(m).some(g=>gs.has(g)));
     if(upto>=2 && (a.type==='film' || a.type==='serie')) t.push(m=>m.type===a.type);
     if(upto>=3){ const pt=swPeriodTest(a.per); if(pt) t.push(pt); }
-    if(!noExtra){ if(a.lang.length) t.push(m=>a.lang.includes(m.lang)); if(a.minRating) t.push(m=>m.rating>=a.minRating); }
+    if(!noExtra){ if(a.lang.length) t.push(m=>a.lang.includes(m.lang)); if(a.minRating) t.push(m=>rated(m) && m.rating>=a.minRating); }
     return m=>{ for(let i=0;i<t.length;i++) if(!t[i](m)) return false; return true; };
   }
   /* un titre = une carte : deux fiches du catalogue peuvent porter le même titre (même clé fk), on n'en garde qu'une */
   const swOne = list => { const seen=new Set(); return list.filter(m=>{ const k=fk(m); if(seen.has(k)) return false; seen.add(k); return true; }); };
-  const swList = (a, upto=3, raw) => { const l=swBase(a).filter(swTests(a,upto)); return raw ? l : swOne(l); };
+  const swList = (a, upto=3, raw) => { const M=swMemoOk(), k=JSON.stringify([a.gm, a.gm==='cats'?a.cats:a.moods, upto>=2?a.type:'', upto>=3?a.per:'', a.lang, a.minRating, a.plats.slice().sort(), upto, !!raw]);
+    let l=M.list.get(k); if(l) return l;
+    l=swBase(a).filter(swTests(a,upto)); if(!raw) l=swOne(l);
+    if(M.list.size>200) M.list.clear(); M.list.set(k,l); return l; };
   const swTally = list => { let n=0, np=0; for(const m of list){ if(isPassed(m)) np++; else n++; } return {n, np}; };   // n : jamais vus ; np : déjà passés
   const swUnseen = a => swTally(swList(a)).n;
   function swPassedList(a){   // titres passés qui correspondent aux réponses, les plus anciens d'abord
@@ -2485,16 +2617,17 @@ window.BB_BOOT=(function(){ try{
     const prev=$('swipeBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;   // on ne perd pas sa place en changeant un filtre
     const pool=swOne(swBase(sw).filter(swTests(sw,3,true)).filter(m=>!isPassed(m)));
     const {n, np}=swTally(swList(sw)), x=swExtraN(sw);
+    platCounts(); const have=pcMemo.all;   // plateformes présentes dans le catalogue chargé
     $('swipeBox').innerHTML = `
       <div class="swtop"><button class="close" id="swBack" aria-label="Retour">‹</button><h2>Plus de critères${x?` <span class="fb">${x}</span>`:''}</h2></div>
       <div class="setup" id="swSetup">
         <section class="fsec"><div class="fhead"><span class="lbl">Plateformes</span><span class="hint">plusieurs possibles</span></div>
         <div class="chips wrapchips">
-          ${[["all","Toutes"],["netflix","Netflix"],["prime","Prime Video"],["disney","Disney+"]].map(([v,l])=>{
-            const on = v==="all" ? sw.plats.length===0 : sw.plats.includes(v);
-            return `<button type="button" class="chip fchip" data-f="plat" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+          ${[["all","Toutes"], ...Object.entries(PLAT)].map(([v,l])=>{
+            const on = v==="all" ? sw.plats.length===0 : sw.plats.includes(v), off = v!=="all" && !on && !have[v];   // pas chargée : grisée (à cocher dans Profil)
+            return `<button type="button" class="chip fchip" data-f="plat" data-v="${v}" aria-pressed="${on}"${off?' disabled':''}>${l}</button>`;
           }).join("")}
-        </div></section>
+        </div>${Object.keys(PLAT).some(v=>!have[v])?`<p class="hint" style="margin:8px 0 0">Grisées : pas chargées. Coche-les dans Profil pour les ajouter.</p>`:''}</section>
         ${filterSectionsHTML({type:"all",cats:[],period:"",lang:sw.lang,minRating:sw.minRating}, pool, false, ['rating','lang'])}
       </div>
       <div class="fbar">
@@ -2529,7 +2662,7 @@ window.BB_BOOT=(function(){ try{
       <span class="wm">${initials(m.t)}</span><span class="scrim"></span>
       <div class="stamp like">J'AIME</div><div class="stamp nope">PAS CE SOIR</div><div class="stamp hide">🚫 PLUS JAMAIS</div>
       <div class="top"><span class="plats">${platPills(m)}</span>
-        <span class="rates">${m.rating>0?`<span class="rate">★ ${m.rating.toFixed(1)}</span>`:''}<span class="rate tom" data-rt hidden></span></span></div>
+        <span class="rates">${rated(m)?`<span class="rate">★ ${m.rating.toFixed(1)}</span>`:avis(m)<AV_NOTE?`<span class="rate few">peu d'avis</span>`:''}<span class="rate tom" data-rt hidden></span></span></div>
       <div class="cap">
         <h3>${esc(m.t)}</h3>
         <div class="m">${metaLine(m)}</div>
@@ -2755,21 +2888,33 @@ window.BB_BOOT=(function(){ try{
   }
   $('swipeBtn').addEventListener('click',openSwipeMode);
 
-  /* ====================== CATALOGUE LIVE TMDB (région FR) ====================== */
-  const PROV = { netflix:"8", prime:"9|119", disney:"337" };   // id fournisseur FR (| = OU ; Prime a 2 ids)
-  const DATE_FROM=`${FROM_Y}-01-01`, DATE_TO=NOW.toISOString().slice(0,10);   // fenêtre glissante : 1er janvier il y a 3 ans → aujourd'hui
-  const MAXPAGES=50;                                           // plafond de pagination (20 titres/page)
-  const LIVEKEY = "orq_live_v8";   // v8 : fenêtre glissante (le cache note son année de départ)
-  const LIVE_TTL = 7*24*3600*1000; // au-delà d'une semaine, le catalogue se recharge tout seul en arrière-plan
-  /* 2e niveau : les CLASSIQUES (1980 → l'année avant la fenêtre récente), seulement les titres les plus votés.
-     Chargés en arrière-plan après le récent, rafraîchis une fois par mois. */
-  const CLASSKEY = "orq_classics_v1", CLASS_FROM = 1980, CLASS_TO = FROM_Y-1;
-  const CLASS_PAGES = 15, CLASS_MINVOTES = 200, CLASS_TTL = 30*24*3600*1000;   // top 300 par plateforme et par type
-  const CLASS_PERIOD = `${CLASS_FROM}-${CLASS_TO}`;
-  let liveTs = 0, liveBusy = false, isLive = false;
-  let liveRecent = [], liveClassics = [], classicsTs = 0, classicsBusy = false, recentPartial = false, recentProv = false;   // recentProv : 1res pages seulement (1er lancement)
+  /* ====================== CATALOGUE TMDB (région FR) — 3.9.0 : catalogue complet ======================
+     Une requête discover par plateforme × type (film / série) × tranche de dates, de 1970 à aujourd'hui, abonnement (flatrate), en français.
+     On ne garde que les titres qui ont un résumé français ; aucun seuil de votes au chargement (« peu connus » : filtrés dans l'app).
+     Seules les plateformes cochées par au moins un profil de l'appareil sont chargées et rafraîchies (wantedPlats).
+     IndexedDB : une entrée par plateforme × type × tranche (CATP…), et ses résumés à part (OVP…, même transaction) : un rafraîchissement
+     ne réécrit que sa tranche. Rafraîchi chaque semaine (tranches depuis 2020) ou chaque mois (avant) : disponibilité, note, votes.
+     Un titre qui quitte une plateforme reste dans l'entrée de sa tranche (liste « gone ») : ses infos fixes sont gardées (Ma liste,
+     « Plus disponible ») et il reprend sa place s'il revient. Un chargement interrompu reprend à la 1re tranche non enregistrée. */
+  const PROV = { netflix:"8|1796", prime:"9|119|2100", disney:"337", hbo:"1899|1825", canal:"381", paramount:"531|2303|582|1853", apple:"350|2243", ocs:"685" };   // ids TMDB (| = OU)
+  const CAT_FROM = 1970, DATE_TO = NOW.toISOString().slice(0,10);
+  const CATP = "orq_cat9|", OVP = "orq_ov9|", OLD_LIVE = "orq_live_v8", OLD_CLASS = "orq_classics_v1";   // OLD_* : caches de la 3.8 (effacés après le 1er chargement complet)
+  const TTL_NEW = 7*864e5, TTL_OLD = 30*864e5, NEW_Y = 2020;   // chaque semaine depuis le 1er janvier 2020, chaque mois avant
+  const MAXP = 500, KINDS = ['movie','tv'];   // TMDB ne sert pas plus de 500 pages : une tranche plus grosse est coupée en deux
+  /* tranches de dates (les plus récentes d'abord) : décennies, puis 5 ans, puis 2 à 3 ans, puis une par année depuis 2020.
+     Assez fines pour rester sous 500 pages (Netflix et Prime : ~80 pages par an au plus), et une reprise ne refait que la tranche en cours. */
+  const TRANCHES = (()=>{ const t=[[1970,1979],[1980,1989],[1990,1999],[2000,2004],[2005,2009],[2010,2014],[2015,2017],[2018,2019]];
+    for(let y=2020;y<=CUR_Y;y++) t.push([y,y]);
+    return t.map(([a,b])=>({id:String(a), y:a, from:`${a}-01-01`, to:b>=CUR_Y?DATE_TO:`${b}-12-31`, ttl:a>=NEW_Y?TTL_NEW:TTL_OLD})).reverse(); })();
+  const grp = tr => tr.y>=CUR_Y-2 ? 0 : tr.y>=NEW_Y ? 1 : tr.y>=2010 ? 2 : 3;   // étapes d'affichage du 1er chargement : 2024 → aujourd'hui, 2020…, 2010…, avant
+  const recKey = (p,k,tr) => `${CATP}${p}|${k}|${tr}`;
+  let REC = new Map();   // entrée -> {p, k, tr, ts, items:[tuples], gone:[tuples + jour de départ], temp?} ; temp : incomplète ou provisoire, jamais enregistrée
+  const OV = new Map();  // « type|id » -> résumé français (chargé en temps libre après l'affichage)
+  const ovOf = m => (m && m.id!=null && OV.get(`${m.type}|${m.id}`)) || "";
+  let isLive = false, catBusy = false, oldItems = null, GONE = new Map();
+  const LD = {};   // plateforme -> {n, done, fail, miss} : tranches de la file en cours (indicateur de chargement)
 
-  /* ---- stockage du catalogue dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
+  /* ---- stockage dans IndexedDB (pas de limite de 5 Mo comme localStorage) ----
      Repli sur localStorage si IndexedDB est indisponible ; une copie de repli retourne dans IndexedDB dès qu'il répond. */
   const idb=(()=>{ let dbp=null;
     const own=()=>new Promise((ok,ko)=>{ try{ const r=indexedDB.open('bingebuddy',1);
@@ -2781,9 +2926,15 @@ window.BB_BOOT=(function(){ try{
     const open=()=>Promise.race([conn(), new Promise((_,ko)=>setTimeout(()=>ko(new Error('IndexedDB muet')),3000))]);
     const tx=(mode,fn)=>open().then(db=>new Promise((ok,ko)=>{ const t=db.transaction('kv',mode), req=fn(t.objectStore('kv'));
       t.oncomplete=()=>ok(req&&req.result); t.onerror=t.onabort=()=>ko(t.error); }));
+    const range=p=>IDBKeyRange.bound(p, p+'￿');
     return { get:k=>tx('readonly',st=>st.get(k)).catch(()=>undefined),
              set:(k,v)=>tx('readwrite',st=>st.put(v,k)).then(()=>true).catch(()=>false),
-             del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{}) };
+             setMany:kv=>tx('readwrite',st=>{ kv.forEach(([k,v])=>st.put(v,k)); }).then(()=>true).catch(()=>false),   // tout ou rien (une transaction)
+             del:k=>tx('readwrite',st=>st.delete(k)).catch(()=>{}),
+             delRange:p=>tx('readwrite',st=>st.delete(range(p))).catch(()=>{}),
+             all:p=>tx('readonly',st=>st.getAll(range(p))).catch(()=>undefined),
+             entries:p=>open().then(db=>new Promise((ok,ko)=>{ const t=db.transaction('kv','readonly'), st=t.objectStore('kv'), a=st.getAllKeys(range(p)), b=st.getAll(range(p));
+               t.oncomplete=()=>ok(a.result.map((k,i)=>[k,b.result[i]])); t.onerror=t.onabort=()=>ko(t.error); })).catch(()=>[]) };
   })();
   async function cacheGet(k, v){   // v : valeur déjà lue (lecture du démarrage), sinon lue ici
     if(v===undefined) v=await idb.get(k);
@@ -2811,217 +2962,363 @@ window.BB_BOOT=(function(){ try{
     if(isV4){ opts={headers:{Authorization:`Bearer ${tmdbKey}`}}; }
     else { url += (pathQuery.includes('?')?'&':'?') + `api_key=${encodeURIComponent(tmdbKey)}`; }
     const r = await fetch(url, opts);
-    if(!r.ok){ const err=new Error("TMDB "+r.status); err.status=r.status; throw err; }
+    if(!r.ok){ const err=new Error("TMDB "+r.status); err.status=r.status; try{ err.ra=+r.headers.get('Retry-After')||0; }catch(e){} throw err; }
     return r.json();
   }
-  /* file d'attente : 6 requêtes TMDB à la fois (au-delà, TMDB renvoie des 429), avec 2 nouveaux essais */
-  const tmdbQueue=(()=>{ let active=0; const q=[];
-    const next=()=>{ if(active>=6||!q.length) return; active++; const [fn,ok,ko]=q.shift(); fn().then(ok,ko).finally(()=>{ active--; next(); }); };
-    return fn=>new Promise((ok,ko)=>{ q.push([fn,ok,ko]); next(); }); })();
+  /* file d'attente TMDB, 6 requêtes à la fois, 2 priorités : ce que l'utilisateur attend (fiche, affiche, 1res pages) passe avant le
+     chargement du catalogue en arrière-plan (4 requêtes au plus). 429 (trop de requêtes) : toute la file attend, puis on réessaie. */
+  let tmdbPause=0;
+  const tmdbQueue=(()=>{ let active=0, bg=0, pt=0; const hi=[], lo=[];
+    const next=()=>{
+      const w=tmdbPause-Date.now(); if(w>0){ if(!pt) pt=setTimeout(()=>{ pt=0; next(); }, w); return; }
+      while(active<6){ let j; if(hi.length) j=hi.shift(); else if(lo.length && bg<4){ j=lo.shift(); j.bg=1; } else break;
+        active++; if(j.bg) bg++;
+        j.fn().then(j.ok,j.ko).finally(()=>{ active--; if(j.bg) bg--; next(); }); } };
+    return (fn,low)=>new Promise((ok,ko)=>{ (low?lo:hi).push({fn,ok,ko}); next(); }); })();
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-  async function tmdbQ(pathQuery){
-    for(let i=0;;i++){
-      try{ return await tmdbQueue(()=>tmdb(pathQuery)); }
-      catch(e){ if(i>=2 || (e.status && e.status!==429 && e.status<500)) throw e; await sleep(800*(i+1)); }
+  async function tmdbQ(pathQuery, low){
+    for(let i=0, n429=0;;){
+      try{ return await tmdbQueue(()=>tmdb(pathQuery), low); }
+      catch(e){
+        if(e.status===429 && n429<8){ n429++; tmdbPause=Math.max(tmdbPause, Date.now()+(e.ra>0 ? Math.min(e.ra,30)*1000 : 1500*n429)); continue; }   // Retry-After s'il est lisible, sinon 1,5 s, 3 s…
+        if(i>=2 || (e.status && e.status<500)) throw e;
+        i++; await sleep(800*i); }
     }
   }
-  async function fetchGenres(){
+  let gmapCache=null;
+  async function genres(){
+    if(gmapCache) return gmapCache;
     const [mv,tv] = await Promise.all([tmdbQ('/genre/movie/list?language=fr-FR'), tmdbQ('/genre/tv/list?language=fr-FR')]);
-    const map={}; [...(mv.genres||[]),...(tv.genres||[])].forEach(g=>map[g.id]=g.name); return map;
+    const map={}; [...(mv.genres||[]),...(tv.genres||[])].forEach(g=>map[g.id]=g.name); return gmapCache=map;
   }
-  /* deux jeux : le récent complet (populaires d'abord) et les classiques (les plus votés, seuil de votes) */
-  const RECENT_OPTS = () => ({from:DATE_FROM, to:DATE_TO, sort:'popularity.desc', minVotes:0, pages:MAXPAGES});
-  const CLASSIC_OPTS = () => ({from:`${CLASS_FROM}-01-01`, to:`${CLASS_TO}-12-31`, sort:'vote_count.desc', minVotes:CLASS_MINVOTES, pages:CLASS_PAGES});
-  async function fetchKind(prov, kind, o, ctx, onP1){ // kind: 'movie' | 'tv' ; onP1(résultats de la page 1)
-    const df = kind==='movie' ? 'primary_release_date' : 'first_air_date';
-    const base = `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${prov}&with_watch_monetization_types=flatrate&sort_by=${o.sort}&${df}.gte=${o.from}&${df}.lte=${o.to}${o.minVotes?`&vote_count.gte=${o.minVotes}`:''}`;
-    const fail=()=>{ ctx.failed++; return {results:[],total_pages:0}; };   // page perdue : on le note (catalogue incomplet)
-    const first = await tmdbQ(base+'&page=1').catch(fail);
-    if(onP1) onP1(first.results||[]);
-    const total = Math.min(first.total_pages||1, o.pages);
-    const reqs=[];
-    for(let p=2;p<=total;p++) reqs.push(tmdbQ(base+'&page='+p).catch(fail));
-    const rest = await Promise.all(reqs);
-    return [first, ...rest].flatMap(pg=>pg.results||[]);
-  }
-  function normalize(r, kind, plat, gmap){
-    const title = kind==='movie' ? r.title : r.name;
-    const date  = kind==='movie' ? r.release_date : r.first_air_date;
-    if(!title) return null;
-    const genre = (r.genre_ids||[]).map(id=>gmap[id]).filter(Boolean).slice(0,2).join(" · ") || "—";
-    return { t:title, plat, type: kind==='movie'?'film':'serie',
-      rating: Math.round((r.vote_average||0)*10)/10,
-      pop: Math.round((r.popularity||0)*10)/10,
-      year: date ? +date.slice(0,4) : 0,
-      genre, id: r.id,
-      lang: (r.original_language||"").toLowerCase(), votes: r.vote_count||0,
-      bd: r.backdrop_path||"",
-      poster: r.poster_path ? "https://image.tmdb.org/t/p/w342"+r.poster_path : "",
-      ...(date && +date.slice(5,7) ? {ym:+date.slice(0,4)*100 + +date.slice(5,7)} : {}),   // année-mois (AAAAMM) : « 24 derniers mois » du Swipe
-      ...(date && date>=RD_FROM ? {rd:date} : {}) };   // date exacte : seulement les sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
+  /* titre compact (tuple) : [id, titre, date AAAA-MM-JJ, note, votes, popularité, genres, VO, affiche, fond] (+ résumé, rangé à part) ; null = écarté */
+  function pack(r, kind, gmap){
+    const title = kind==='movie' ? r.title : r.name, date = (kind==='movie' ? r.release_date : r.first_air_date) || "", ov=(r.overview||"").trim();
+    if(!title || !ov) return null;   // pas de résumé français : écarté (app en français)
+    return [r.id, title, date, Math.round((r.vote_average||0)*10)/10, r.vote_count||0, Math.round((r.popularity||0)*10)/10,
+      (r.genre_ids||[]).map(id=>gmap[id]).filter(Boolean).slice(0,2).join(" · ") || "—", (r.original_language||"").toLowerCase(), r.poster_path||"", r.backdrop_path||"", ov];
   }
   const RD_FROM = new Date(NOW-45*864e5).toISOString().slice(0,10);
-  let gmapCache=null;
-  async function fetchCatalog(o, onFirst){   // -> {items, failed} ; onFirst(titres des 1res pages), une fois les 6 reçues
-    const ctx={failed:0};
-    const gmap = gmapCache || (gmapCache = await fetchGenres().catch(e=>{ gmapCache=null; throw e; }));
-    const firsts=[]; let nFirst=0; const nJobs=Object.keys(PROV).length*2;
-    const p1 = (plat,kind) => onFirst ? arr=>{   // les plus populaires : de quoi remplir l'Accueil sans attendre la suite
-      const seen=new Set(); arr.forEach(r=>{ if(seen.has(r.id)) return; seen.add(r.id); const n=normalize(r,kind,plat,gmap); if(n) firsts.push(n); });
-      if(++nFirst===nJobs) onFirst(firsts); } : null;
-    const jobs = Object.entries(PROV).map(([plat,id])=>(async()=>{
-      const [mv,tv] = await Promise.all([fetchKind(id,'movie',o,ctx,p1(plat,'movie')), fetchKind(id,'tv',o,ctx,p1(plat,'tv'))]);
-      const acc=[];
-      [['movie',mv],['tv',tv]].forEach(([kind,arr])=>{
-        const seen=new Set();
-        arr.forEach(r=>{ if(seen.has(r.id))return; seen.add(r.id);
-          const n=normalize(r,kind,plat,gmap); if(n) acc.push(n); });   // tout le catalogue, sans filtre de note
-      });
-      return acc;
-    })());
-    return {items:(await Promise.all(jobs)).flat(), failed:ctx.failed};
+  const discoverQ = (p, kind, from, to, sort) => { const df = kind==='movie' ? 'primary_release_date' : 'first_air_date';
+    return `/discover/${kind}?language=fr-FR&watch_region=FR&with_watch_providers=${PROV[p]}&with_watch_monetization_types=flatrate&sort_by=${sort}&${df}.gte=${from}&${df}.lte=${to}`; };
+  const isoAdd = (d,n) => new Date(Date.parse(d+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
+  /* une tranche : toutes ses pages (tri par date : stable pendant la pagination) ; plus de 500 pages -> coupée en deux. -> nombre de pages perdues */
+  async function fetchRange(p, kind, from, to, gmap, out, depth){
+    const base = discoverQ(p, kind, from, to, kind==='movie'?'primary_release_date.desc':'first_air_date.desc');
+    let fail=0; const add=j=>{ for(const r of (j&&j.results)||[]){ const x=pack(r,kind,gmap); if(x) out.set(x[0],x); } };
+    const first = await tmdbQ(base+'&page=1', true).catch(()=>null);
+    if(!first) return 1;
+    const tp = first.total_pages||1;
+    if(tp>MAXP && depth<8 && from<to){   // trop gros : deux moitiés
+      const mid=isoAdd(from, Math.floor((Date.parse(to)-Date.parse(from))/864e5/2));
+      return await fetchRange(p,kind,from,mid,gmap,out,depth+1) + await fetchRange(p,kind,isoAdd(mid,1),to,gmap,out,depth+1);
+    }
+    add(first);
+    const reqs=[]; for(let pg=2; pg<=Math.min(tp,MAXP); pg++) reqs.push(tmdbQ(base+'&page='+pg, true).catch(()=>{ fail++; return null; }));
+    (await Promise.all(reqs)).forEach(add);   // dans l'ordre des pages, quel que soit l'ordre d'arrivée : même catalogue, même ordre à chaque fois
+    return fail;
+  }
+  /* enregistrement d'une tranche : liste et résumés dans la même transaction (jamais l'une sans l'autre) */
+  function saveRec(key, r, ovs){
+    const v={v:1, p:r.p, k:r.k, tr:r.tr, ts:r.ts, n:r.items.length, d:JSON.stringify(r.items), g:r.gone.length?JSON.stringify(r.gone):""};
+    return idb.setMany([[key,v],[OVP+key.slice(CATP.length), JSON.stringify(ovs)]]).then(ok=>{
+      if(!ok) try{ localStorage.setItem(key, JSON.stringify(v)); }catch(e){}   // IndexedDB indisponible : la liste seule, si elle tient (résumés : non)
+      return ok; });
+  }
+  async function runJob(j, gmap){
+    const out=new Map(), fail=await fetchRange(j.p, j.k, j.tr.from, j.tr.to, gmap, out, 0);
+    const key=j.key, old=REC.get(key), type=j.k==='movie'?'film':'serie', items=[], ovs={};
+    for(const x of out.values()){ ovs[x[0]]=x[10]; OV.set(type+'|'+x[0], x[10]); items.push(x.slice(0,10)); }
+    if(fail){   // incomplet : affiché si on n'a rien d'autre pour cette tranche, jamais enregistré (nouvel essai au prochain lancement)
+      if(!old || old.temp) REC.set(key, {p:j.p, k:j.k, tr:j.tr.id, ts:Date.now(), items, gone:[], temp:true});
+      return false;
+    }
+    let gone=[];   // partis de cette plateforme : gardés avec leur jour de départ ; revenus : sortis de la liste
+    if(old && !old.temp){ const ids=new Set(items.map(x=>x[0])), D=today();
+      for(const x of old.items) if(!ids.has(x[0])) gone.push(x.concat(D));
+      for(const x of old.gone) if(!ids.has(x[0])) gone.push(x); }
+    const r={p:j.p, k:j.k, tr:j.tr.id, ts:Date.now(), items, gone};
+    REC.set(key, r); saveRec(key, r, ovs);
+    return true;
+  }
+  /* entrées lues au lancement -> REC (une entrée abîmée est ignorée : rechargée) */
+  function loadRecs(list){
+    for(const v of list||[]){ try{
+      if(!v || v.v!==1 || !PLAT[v.p] || !KINDS.includes(v.k) || typeof v.d!=='string' || !TRANCHES.some(t=>t.id===v.tr)) continue;
+      const items=JSON.parse(v.d), gone=v.g?JSON.parse(v.g):[];
+      if(Array.isArray(items) && Array.isArray(gone)) REC.set(recKey(v.p,v.k,v.tr), {p:v.p, k:v.k, tr:v.tr, ts:+v.ts||0, items, gone});
+    }catch(e){} }
+  }
+  const lsRecs = () => { const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith(CATP)) try{ out.push(JSON.parse(localStorage.getItem(k))); }catch(e){} } }catch(e){} return out; };
+  const platComplete = p => KINDS.every(k=>TRANCHES.every(tr=>{ const r=REC.get(recKey(p,k,tr.id)); return r && !r.temp; }));
+  /* plateformes à charger : cochées par au moins un profil de l'appareil (défaut d'un profil : Netflix + Prime) */
+  function wantedPlats(){
+    const s=new Set(platSel);
+    for(const p of profiles){ if(p.id===curProf) continue;
+      const v=loadJSON(`orq_p_${p.id}_plats`,null,Array.isArray), ok=v&&v.filter(x=>PLAT[x]);
+      (ok&&ok.length?ok:['netflix','prime']).forEach(x=>s.add(x)); }
+    return Object.keys(PLAT).filter(p=>s.has(p));
+  }
+
+  /* ---- construction du catalogue affiché (DATA) à partir des entrées : un titre (type + id TMDB) = un objet, sur toutes ses plateformes.
+     Fusion par l'id TMDB (plus sûr que le titre) ; les objets sont gardés d'une construction à l'autre. ---- */
+  const OBJ = new Map();
+  function setFields(m, x){
+    const date=typeof x[2]==='string'?x[2]:"", year=date?+date.slice(0,4)||0:0, mo=date?+date.slice(5,7)||0:0;
+    if(m.t!==x[1]){ m.t=x[1]; delete m._n; }
+    if(m.genre!==x[6]){ m.genre=typeof x[6]==='string'?x[6]:"—"; delete m._gs; delete m._cats; }
+    m.year=year; m.rating=+x[3]||0; m.votes=+x[4]||0; m.pop=+x[5]||0; m.lang=x[7]||"";
+    m.poster=x[8]?"https://image.tmdb.org/t/p/w342"+x[8]:""; m.bd=x[9]||"";
+    if(mo) m.ym=year*100+mo; else delete m.ym;   // année-mois (AAAAMM) : « 24 derniers mois » du Swipe
+    if(date && date>=RD_FROM) m.rd=date; else delete m.rd;   // date exacte des sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
+  }
+  let catSigV=0;
+  function buildCatalog(){
+    // ordre fixe (plateforme, type, tranche) : le catalogue a toujours le même ordre, quel que soit l'ordre de chargement ;
+    // valeurs d'un titre présent dans plusieurs entrées : celles de l'entrée la plus récente
+    const TI={}; TRANCHES.forEach((t,i)=>TI[t.id]=i);
+    const recs=[...REC.values()].sort((a,b)=>PORDER[a.p]-PORDER[b.p] || (a.k<b.k?-1:a.k>b.k?1:0) || (TI[a.tr]??-1)-(TI[b.tr]??-1)), seen=new Map(), out=[];
+    for(const r of recs){ const type=r.k==='movie'?'film':'serie';
+      for(const x of r.items){ if(!Array.isArray(x) || typeof x[1]!=='string') continue;
+        const key=type+'|'+x[0]; let m=OBJ.get(key);
+        if(!m){ m={type, id:x[0], plats:[]}; OBJ.set(key,m); }
+        const b=seen.get(key);
+        if(!b){ seen.set(key,{ts:r.ts, x}); m.plats=[]; out.push(m); } else if(r.ts>b.ts){ b.ts=r.ts; b.x=x; }
+        if(!m.plats.includes(r.p)) m.plats.push(r.p); } }
+    for(const m of out) setFields(m, seen.get(m.type+'|'+m.id).x);
+    const gone=new Map();
+    for(const r of recs){ const type=r.k==='movie'?'film':'serie';   // partis : seulement s'ils ne sont plus sur aucune plateforme chargée
+      for(const x of r.gone){ if(!Array.isArray(x) || typeof x[1]!=='string') continue;
+        const key=type+'|'+x[0]; if(seen.has(key)) continue;
+        let m=OBJ.get(key); if(!m){ m={type, id:x[0], plats:[]}; OBJ.set(key,m); }
+        m.plats=[]; setFields(m,x); gone.set(fk(m), m); } }
+    for(const m of out) if(m.plats.length>1) m.plats.sort((a,b)=>PORDER[a]-PORDER[b]);
+    GONE=gone; DATA=out; catSigV++;
+  }
+  const dropTeaser = () => { for(const k of [...REC.keys()]) if(k.startsWith('tease|')) REC.delete(k); };
+  /* 1er lancement, rien en cache : la 1re page (les plus populaires de 2024 à aujourd'hui) de chaque plateforme × type, pour remplir l'Accueil
+     aussi vite qu'avant ; remplacée par les vraies tranches dès qu'elles sont là */
+  async function teaser(gmap){
+    const from=`${CUR_Y-2}-01-01`, W=wantedPlats();
+    const res=await Promise.all(W.flatMap(p=>KINDS.map(k=>tmdbQ(discoverQ(p,k,from,DATE_TO,'popularity.desc')+'&page=1').then(j=>({p,k,j}),()=>null))));
+    let n=0, ok=false;
+    for(const r of res){ if(!r) continue; ok=true; const type=r.k==='movie'?'film':'serie', items=[];
+      for(const x of r.j.results||[]){ const t=pack(x,r.k,gmap); if(t){ OV.set(type+'|'+t[0], t[10]); items.push(t.slice(0,10)); } }
+      REC.set(`tease|${r.p}|${r.k}`, {p:r.p, k:r.k, tr:'tease', ts:0, items, gone:[], temp:true}); n+=items.length; }
+    if(!n) dropTeaser();
+    return {ok, n};
+  }
+
+  /* ---- file de chargement : manquantes d'abord (les plus récentes d'abord), puis les périmées ; 3 tranches à la fois.
+     Cocher une plateforme pendant un rafraîchissement : ses tranches passent devant. Affichage : à la fin de chaque étape
+     du 1er chargement (2024 → aujourd'hui, 2020…, 2010…, avant), puis une fois à la fin. ---- */
+  const JQ=[], jqKeys=new Set(), LEFT=[0,0,0,0];
+  let catRun=null, catOk=true, catFails=0;
+  function syncCatalog(force){
+    if(!tmdbKey) return Promise.resolve(false);
+    const W=wantedPlats(), now=Date.now(), add=[];
+    for(const tr of TRANCHES) for(const p of W) for(const k of KINDS){ const key=recKey(p,k,tr.id); if(jqKeys.has(key)) continue;
+      const r=REC.get(key);
+      if(!r || r.temp) add.push({key,p,k,tr,miss:1});
+      else if(force || now-r.ts>tr.ttl) add.push({key,p,k,tr,miss:0}); }
+    if(add.length){
+      const miss=add.filter(j=>j.miss), qi=JQ.findIndex(j=>!j.miss);
+      JQ.splice(qi<0?JQ.length:qi, 0, ...miss); JQ.push(...add.filter(j=>!j.miss));
+      for(const j of add){ jqKeys.add(j.key); const L=LD[j.p]||(LD[j.p]={n:0,done:0,fail:0,miss:0}); L.n++; if(j.miss){ L.miss++; LEFT[grp(j.tr)]++; } }
+    }
+    showLoad(); if(add.length && isLive) setStatus(liveStatus(),'live');
+    if(!catRun && JQ.length && navigator.onLine!==false) catRun=runQueue().finally(()=>{ catRun=null; if(JQ.length && navigator.onLine!==false) syncCatalog(); });
+    return catRun || Promise.resolve(catOk);
+  }
+  async function runQueue(){
+    catBusy=true; catOk=true; let changed=false; syncStatus();
+    try{
+      const gmap=await genres();
+      const work=async()=>{ for(;;){ const j=JQ.shift(); if(!j) return; let ok=false;
+        try{ ok=await runJob(j,gmap); }catch(e){}
+        jqKeys.delete(j.key); const L=LD[j.p]; if(L){ L.done++; if(!ok) L.fail++; }
+        if(!ok){ catOk=false; catFails++; } changed=true;
+        if(j.miss && --LEFT[grp(j.tr)]===0){ dropTeaser(); applyCatalog(); changed=false; }   // une étape du 1er chargement est là : affichée
+        showLoad(); } };
+      await Promise.all([work(),work(),work()]);
+    }catch(e){   // genres introuvables (réseau coupé) : la file est abandonnée, nouvel essai plus tard
+      catOk=false; for(const j of JQ.splice(0)){ jqKeys.delete(j.key); if(j.miss) LEFT[grp(j.tr)]--; } }
+    finally{
+      catBusy=false;
+      if(!JQ.length){ for(const p in LD) delete LD[p]; LEFT.fill(0); }
+      if(changed) applyCatalog();
+      if(REC.size && wantedPlats().every(platComplete)) catDone();
+      showLoad(); setStatus(liveStatus(), isLive?'live':''); syncStatus();
+    }
+    return catOk;
+  }
+  /* tout le catalogue voulu est là : conversion des anciennes clés, puis effacement des caches de la 3.8 */
+  function catDone(){
+    migrateKeys();
+    if(oldItems){ oldItems=null; cacheDel(OLD_LIVE); cacheDel(OLD_CLASS); }
+  }
+  addEventListener('online', ()=>{ if(isLive || REC.size) syncCatalog(); });   // retour du réseau : on reprend
+
+  /* ---- indicateur discret : en-tête de l'Accueil (1er chargement, plateforme cochée) ; détail par plateforme dans Profil ---- */
+  const loadPct = p => { const L=LD[p]; return L&&L.n ? Math.min(99, Math.round(100*L.done/L.n)) : 100; };
+  const loadingPlats = () => Object.keys(LD).filter(p=>LD[p].miss && LD[p].done<LD[p].n);
+  function showLoad(){
+    const el=$('catLoad'), W=loadingPlats();
+    if(el){ if(!W.length || booting) el.hidden=true;
+      else { const pc=Math.round(W.reduce((s,p)=>s+loadPct(p),0)/W.length), t=`${pc}\u00a0%`;   // discret : point qui pulse + pourcentage ; le détail est dans Profil
+        el.hidden=false; if(el.textContent!==t){ el.textContent=t; const a=`Chargement du catalogue en cours : ${W.map(p=>PLAT[p]).join(', ')}, ${pc} %`; el.setAttribute('aria-label',a); el.title=a; } } }
+    if(tab==='profile') document.querySelectorAll('[data-load]').forEach(x=>{ const p=x.dataset.load, on=W.includes(p);
+      x.hidden=!on; if(on){ const s=x.querySelector('.pl'), b=x.querySelector('.pbar i'); if(s) s.textContent=`⏳ Chargement en arrière-plan · ${loadPct(p)}\u00a0%`; if(b) b.style.width=loadPct(p)+'%'; } });
+  }
+
+  /* ---- lancement : entrées lues par le <head> (une seule lecture), sinon ici ; IndexedDB muet plus de 3 s : repli localStorage,
+     et sa lecture tardive est prise si elle arrive avant le réseau ---- */
+  const bootOk = !!(window.BB_BOOT && BB_BOOT.K.cat===CATP && BB_BOOT.K.live===OLD_LIVE && BB_BOOT.K.classics===OLD_CLASS);
+  const freeBoot = b => { if(b && typeof b==='object'){ delete b.recs; delete b.live; delete b.classics; } };   // ne garder que la connexion (db)
+  if(window.BB_BOOT && !bootOk) BB_BOOT.p.then(freeBoot);   // noms différents : lecture inutile
+  let bootPre = bootOk ? Promise.race([BB_BOOT.p.catch(()=>null), sleep(3000).then(()=>'lent')]) : null;
+  const lsGet = k => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):undefined; }catch(e){ return undefined; } };
+  async function readBoot(){   // -> {recs, live, cl, late} ; late : lecture du <head> encore en cours (IndexedDB lent)
+    const b = bootPre ? await bootPre : null; bootPre=null;
+    let recs, live, cl, late=null;
+    if(b==='lent'){ late=BB_BOOT.p.catch(()=>null); recs=lsRecs(); live=lsGet(OLD_LIVE); cl=lsGet(OLD_CLASS); }
+    else if(b && typeof b==='object' && Array.isArray(b.recs)){ recs=b.recs; live=b.live; cl=b.classics; freeBoot(b); }
+    else { recs=await idb.all(CATP); live=await idb.get(OLD_LIVE); cl=await idb.get(OLD_CLASS); }
+    if(!recs || !recs.length) recs=lsRecs();
+    if(live===undefined) live=lsGet(OLD_LIVE); if(cl===undefined) cl=lsGet(OLD_CLASS);
+    return {recs, live, cl, late};
   }
   const cleanItems = items => items.filter(m=>m && typeof m.t==='string' && PLAT[m.plat] && (m.type==='film'||m.type==='serie'))
     .map(m=>({...m, genre: typeof m.genre==='string'?m.genre:"—", year:+m.year||0, rating:+m.rating||0}));
-  const checkLive = c => { try{
-      if(c && Array.isArray(c.items) && c.from===FROM_Y){   // nouvelle année = nouvelle fenêtre -> on recharge
-        c.items=cleanItems(c.items); if(c.items.length) return c; }
-    }catch(e){} return null; };
-  const checkClassics = c => { try{
-      if(c && Array.isArray(c.items) && c.from===CLASS_FROM && c.to===CLASS_TO && c.min===CLASS_MINVOTES){   // nouvelle année : la fenêtre change
-        c.items=cleanItems(c.items); if(c.items.length) return c; }
-    }catch(e){} return null; };
-  const readClassics = async () => { try{ return checkClassics(await cacheGet(CLASSKEY)); }catch(e){ return null; } };
-  /* lancement : récents + classiques lus ensemble, en reprenant la lecture partie du <head> (une seule fois).
-     IndexedDB muet plus de 3 s : on fait comme s'il n'y avait pas de cache (le réseau prend le relais). */
-  const bootOk = !!(window.BB_BOOT && BB_BOOT.K.live===LIVEKEY && BB_BOOT.K.classics===CLASSKEY);
-  const freeBoot = b => { if(b && typeof b==='object'){ delete b.live; delete b.classics; } };   // ne garder que la connexion (db) : pas de 2e copie du catalogue en mémoire
-  if(window.BB_BOOT && !bootOk) BB_BOOT.p.then(freeBoot);   // noms différents : lecture inutile
-  let bootPre = bootOk ? Promise.race([BB_BOOT.p.catch(()=>null), sleep(3000).then(()=>'lent')]) : null;
-  let bootLate = null;   // lecture du <head> encore en cours après 3 s : gardée pour s'en servir dès qu'elle arrive
-  const lsGet = k => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):undefined; }catch(e){ return undefined; } };
-  async function readPair(b){   // b : résultat de la lecture du <head> (ou null)
-    try{
-      const [l,c] = await Promise.all([cacheGet(LIVEKEY, b?b.live:undefined), cacheGet(CLASSKEY, b?b.classics:undefined)]);
-      return [checkLive(l), checkClassics(c)];
-    }catch(e){ return [null,null]; }
-    finally{ freeBoot(b); }
+  const oldList = c => { try{ return c && Array.isArray(c.items) ? cleanItems(c.items) : []; }catch(e){ return []; } };
+  function useBoot(r){   // -> true si quelque chose à afficher
+    loadRecs(r.recs);
+    const o=[...oldList(r.live), ...oldList(r.cl)]; if(o.length) oldItems=o;   // 1er lancement de la 3.9 : l'ancien catalogue en attendant (et pour convertir les clés)
+    return REC.size>0 || !!oldItems;
   }
-  async function readBoth(){
-    const pre = bootPre ? await bootPre : null; bootPre=null;
-    if(pre==='lent'){   // IndexedDB lent : copie localStorage s'il y en a une (IndexedDB déjà en échec), sinon la lecture tardive servira
-      const r=[checkLive(lsGet(LIVEKEY)), checkClassics(lsGet(CLASSKEY))];
-      if(r[0]) BB_BOOT.p.then(freeBoot); else bootLate = BB_BOOT.p.catch(()=>null);
-      return r;
-    }
-    return readPair(pre);
-  }
-  function lateCache(){   // lecture tardive d'IndexedDB (au plus 10 s de plus) ; [null,null] si rien
-    const p=bootLate; bootLate=null; if(!p) return Promise.resolve([null,null]);
-    return Promise.race([p, sleep(10000).then(()=>'lent')]).then(b=>{
-      if(b==='lent'){ p.then(freeBoot); return [null,null]; }
-      return readPair(b);
-    });
-  }
-  function writeCache(items){ liveTs=Date.now(); cacheSet(LIVEKEY,{ts:liveTs,from:FROM_Y,items}); }
   let statusTxt="", statusCls="";
   function setStatus(t,cls){ statusTxt=t; statusCls=cls||""; syncStatus(); }
   function syncStatus(){   // affiché dans l'onglet Profil (section Catalogue)
     const el=$('stat'); if(el){ el.textContent=statusTxt; el.className='stat'+(statusCls?' '+statusCls:''); }
-    const b=$('profRefresh'); if(b){ b.disabled=liveBusy; b.hidden=!tmdbKey; }
+    const b=$('profRefresh'); if(b){ b.disabled=catBusy; b.hidden=!tmdbKey; }
   }
+  const nfmt = n => n.toLocaleString('fr-FR');
   function liveStatus(){
-    const old=liveClassics.length ? DATA.filter(m=>m.year && m.year<FROM_Y).length : 0;
-    return `${FROM_Y}-${CUR_Y} · ${DATA.length-old} titres`
-      + (old?` + ${old} classiques (${CLASS_FROM}-${CLASS_TO})`:(classicsBusy?' · chargement des classiques…':''))
-      + ` · à jour ${ago(liveTs)}`
-      + (recentPartial ? ' · incomplet, nouvel essai au prochain lancement' : '');
+    let ts=0; for(const r of REC.values()) if(!r.temp && r.ts>ts) ts=r.ts;
+    const W=loadingPlats();
+    if(W.length) return `⏳ Chargement du catalogue FR (${W.map(p=>PLAT[p]).join(' · ')})… · ${nfmt(DATA.length)} titres pour l'instant`;
+    return `${CAT_FROM} à aujourd'hui · ${nfmt(DATA.length)} titres`
+      + (catBusy ? ' · mise à jour en cours…' : ts ? ` · à jour ${ago(ts)}` : '')
+      + (!catBusy && catFails ? ' · incomplet, nouvel essai au prochain lancement' : '');
   }
-  /* catalogue affiché = récent + classiques, fusionnés (un titre présent dans les deux n'apparaît qu'une fois) */
-  /* homeFirst (lancement depuis le cache) : on dessine d'abord la vue affichée, Découvrir suit dès que le navigateur est libre */
-  function applyCatalog(homeFirst){
+  /* catalogue affiché : tranches fusionnées (ou l'ancien catalogue en attendant la 1re tranche) ;
+     on dessine la vue affichée, Découvrir suit dès que le navigateur est libre */
+  function applyCatalog(all){   // all : tout dessiner tout de suite (1res pages du 1er lancement : quelques dizaines de titres)
+    const t0=performance.now();
     bootOver();
-    DATA = mergeCatalog([...liveRecent, ...liveClassics]); isLive = true;
+    if(REC.size) buildCatalog(); else if(oldItems){ DATA=mergeCatalog(oldItems); GONE=new Map(); } else return;
+    isLive = true;
     reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
-    if(homeFirst && tab!=='discover'){ dirty.home=dirty.list=dirty.profile=true; renderTab(tab); discoverPending=true; idle(ensureDiscover); }
-    else render();
-    setStatus(liveStatus(),'live');
+    dirty.home=dirty.list=dirty.profile=true;
+    if(tab==='discover' || all) render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    setStatus(liveStatus(), 'live'); showLoad();
     scheduleArr();   // « Arrivés cette semaine » : relevé en temps libre
-  }
-  function applyLive(items){ liveRecent=items; recentProv=false; applyCatalog(); }
-  /* classiques : cache (affichage immédiat) puis téléchargement discret s'il manque ou a plus d'un mois */
-  async function loadClassics(force, cacheRead){   // cacheRead : cache déjà lu (lancement), on télécharge directement
-    if(!tmdbKey || classicsBusy || !liveRecent.length) return;
-    const c = force||cacheRead ? null : await readClassics();
-    if(c){ classicsTs=c.ts||0; liveClassics=c.items; applyCatalog(); if(Date.now()-classicsTs < CLASS_TTL) return; }
-    classicsBusy=true; if(!liveClassics.length) setStatus(liveStatus(),'busy');
-    try{
-      const {items, failed} = await fetchCatalog(CLASSIC_OPTS());
-      if(items.length && (!failed || !liveClassics.length)){   // incomplet : affiché si on n'a rien d'autre, mais pas gardé
-        if(!failed){ classicsTs=Date.now(); cacheSet(CLASSKEY,{ts:classicsTs,from:CLASS_FROM,to:CLASS_TO,min:CLASS_MINVOTES,items}); }
-        liveClassics=items;
-      }
-    }catch(e){}
-    finally{ classicsBusy=false; if(liveRecent.length) applyCatalog(); }
+    try{ performance.measure('bb-catalogue',{start:t0}); }catch(e){}
   }
   function useCurated(msg){
     bootOver();
-    liveRecent=[]; liveClassics=[];
+    REC.clear(); oldItems=null; GONE=new Map();
     DATA=CURATED.slice(); isLive=false; reindex(); buildGenres(); updateFilterBtn(); render();
     setStatus(msg);
   }
-  /* silent = on a déjà un catalogue affiché : en cas d'échec on le garde tel quel */
-  async function refreshLive(silent){
-    if(!tmdbKey || liveBusy) return false;
-    liveBusy=true; syncStatus();
-    const LOADING='⏳ Chargement du catalogue FR (Netflix · Prime · Disney+)…';
-    setStatus(silent ? 'Mise à jour du catalogue…' : LOADING, 'busy');
-    let provisional=false;   // 1er lancement : on affiche les 1res pages (les plus populaires) dès qu'elles arrivent, sans les garder en cache
-    const onFirst = !silent && booting ? items=>{ if(!booting || !items.length) return;
-      liveTs=Date.now(); liveRecent=items; provisional=recentProv=true; applyCatalog(); setStatus(LOADING,'busy'); } : null;
-    try{
-      const {items, failed} = await fetchCatalog(RECENT_OPTS(), onFirst);
-      if(!items.length) throw new Error("catalogue vide");
-      if(failed){   // incomplet : on l'affiche, mais on ne le garde pas une semaine (nouvel essai au prochain lancement)
-        if(silent && isLive) throw new Error("incomplet");   // on garde plutôt le catalogue complet déjà affiché
-        liveTs=Date.now(); recentPartial=true; applyLive(items);
-        return true;
-      }
-      recentPartial=false; writeCache(items); applyLive(items);
-      return true;
-    }catch(e){
-      if(isLive && !provisional) setStatus(liveStatus(),'live');   // catalogue déjà affiché (rafraîchissement discret, ou cache arrivé pendant le téléchargement) : gardé
-      else if(provisional && isLive){ recentPartial=true; setStatus(liveStatus(),'live'); return true; }   // on garde l'affichage provisoire
-      else useCurated(`⚠️ Catalogue live indisponible — sélection curée (${CURATED.length} titres).`);
-      return false;
-    }finally{ liveBusy=false; syncStatus(); }
+  /* résumés : lus en temps libre après l'affichage, une tranche à la fois (aucune tâche longue) */
+  let ovRead=false;
+  async function loadOv(){
+    if(ovRead) return; ovRead=true;
+    const ent=await idb.entries(OVP); let i=0;
+    const step=()=>{ const t=performance.now();
+      while(i<ent.length && performance.now()-t<8){ const [k,v]=ent[i++]; const type=k.split('|')[2]==='movie'?'film':'serie';
+        try{ const o=JSON.parse(v); for(const id in o) if(!OV.has(type+'|'+id)) OV.set(type+'|'+id, o[id]); }catch(e){} }
+      if(i<ent.length) idle(step); };
+    if(ent.length) idle(step);
   }
-  function showCached(c, cl, force){
-    liveTs=c.ts||0; liveRecent=c.items; recentProv=false;
-    if(cl){ classicsTs=cl.ts||0; liveClassics=cl.items; }
-    applyCatalog(true);                                       // affichage immédiat depuis le cache (récents + classiques en une fois)…
-    if(Date.now()-liveTs > LIVE_TTL) refreshLive(true);       // …puis rafraîchissement discret s'il a plus d'une semaine
-    if(!cl || Date.now()-classicsTs >= CLASS_TTL) loadClassics(force, true);   // classiques absents ou de plus d'un mois
+  /* après l'affichage depuis le cache : résumés, anciennes fiches, conversion des clés, puis ce qui manque ou est périmé */
+  function afterBoot(){
+    idle(()=>{ loadOv(); moveOldDetails(); if(oldItems || REC.size && wantedPlats().every(platComplete)) migrateKeys();
+      if(navigator.onLine!==false) syncCatalog(); });
   }
-  async function goLive(force){
+  async function goLive(){
     if(!tmdbKey) return false;
-    const [c, cl] = force ? [null,null] : await readBoth();
-    if(c){ showCached(c, cl, force); return true; }
-    const late = !force && bootLate ? lateCache() : null;   // IndexedDB lent (> 3 s) : son cache reste utilisable
-    if(late){
-      if(navigator.onLine===false){ const [c2,cl2]=await late; if(c2){ showCached(c2, cl2, force); return true; } }   // hors ligne : on attend le cache plutôt que d'échouer
-      else late.then(([c2,cl2])=>{ if(c2 && booting) showCached(c2, cl2, force); });   // arrivé avant le réseau : affiché tout de suite
-    }
-    const ok = await refreshLive(isLive);
-    if(ok){ loadClassics(force); return true; }   // 2e temps, en arrière-plan : les classiques
-    if(isLive) return true;   // échec du réseau, mais le cache arrivé entre-temps reste affiché
-    if(late){ const [c2,cl2]=await late; if(c2){ showCached(c2, cl2, force); return true; } }
+    const r=await readBoot();
+    if(useBoot(r)){ applyCatalog(); afterBoot(); return true; }
+    let lateUsed=false;
+    if(r.late) r.late.then(b=>{ if(!b || lateUsed || isLive) return; const ok=useBoot({recs:b.recs, live:b.live, cl:b.classics}); freeBoot(b);
+      if(ok && !isLive){ lateUsed=true; applyCatalog(); afterBoot(); } });   // IndexedDB lent : ses données arrivent avant le réseau
+    if(navigator.onLine===false && r.late){ await Promise.race([r.late, sleep(10000)]); if(isLive) return true; }   // hors ligne : on attend le cache plutôt que d'échouer
+    setStatus(`⏳ Chargement du catalogue FR (${wantedPlats().map(p=>PLAT[p]).join(' · ')})…`, 'busy');
+    try{
+      const gmap=await genres();
+      if(isLive) { syncCatalog(); return true; }
+      const t=await teaser(gmap);
+      if(t.n){ applyCatalog(true); syncCatalog(); return true; }
+      if(t.ok){ const ok=await syncCatalog(); if(isLive) return true; if(REC.size){ applyCatalog(); return true; } }   // 1res pages sans résumé français : on attend les tranches
+    }catch(e){}
+    if(isLive) return true;
+    useCurated(`⚠️ Catalogue live indisponible — sélection curée (${CURATED.length} titres).`);
     return false;
   }
   async function manualRefresh(){
-    const ok = await refreshLive(isLive);
-    if(ok){ detailCache={}; saveDetail(); toast("✨ Catalogue à jour"); loadClassics(true); }   // on rafraîchit aussi les fiches et les classiques
-    else toast(isLive ? "⚠️ Mise à jour impossible pour l'instant. Réessaie plus tard." : "⚠️ Catalogue live toujours indisponible. Réessaie plus tard.");
+    if(catRun){ toast("⏳ Mise à jour déjà en cours"); return; }
+    clearFiches();   // « tout recharger » : les fiches détaillées aussi
+    catFails=0;
+    if(!isLive){ const ok=await goLive(); if(!ok){ toast("⚠️ Catalogue live toujours indisponible. Réessaie plus tard."); return; } }
+    const ok=await syncCatalog(true);
+    toast(ok ? "✨ Catalogue à jour" : "⚠️ Mise à jour incomplète pour l'instant. Réessaie plus tard.");
+  }
+  /* nombre de titres par plateforme (Profil, « Plus de critères » du Swipe) : un seul passage, mémorisé par catalogue */
+  let pcMemo={data:null};
+  function platCounts(){
+    if(pcMemo.data===DATA && pcMemo.h===hidVer && pcMemo.x===excl.g.join()+excl.m+excl.l.join()) return pcMemo.c;
+    const c={}, all={}; for(const m of DATA){ const b=blocked(m); for(const p of m.plats){ all[p]=(all[p]||0)+1; if(!b) c[p]=(c[p]||0)+1; } }
+    pcMemo={data:DATA, h:hidVer, x:excl.g.join()+excl.m+excl.l.join(), c, all}; return c;
+  }
+  const platHas = p => !!(platCounts(), pcMemo.all[p]);
+
+  /* ---- conversion des clés d'avant la 3.9.0 (« type|titre » -> « type|titre|année »), une fois, sans perte ----
+     Source sûre : l'ancien catalogue en cache (d'où viennent ces clés) ; sinon le catalogue complet (toutes les plateformes voulues chargées).
+     Plusieurs titres possibles (« Dune » 1984 et 2021) : le plus voté. Sans correspondance : la clé reste telle quelle (Ma liste : « hors du
+     catalogue »), nouvel essai plus tard. Tous les profils de l'appareil : Ma liste, masqués, passés ; le relevé des arrivées suit (arrUpdate). */
+  function keyResolver(){
+    const full = REC.size>0 && wantedPlats().every(platComplete);
+    if(!oldItems && !full) return null;
+    const best=new Map(), put=(m,pri)=>{ const k=`${m.type}|${m.t}`, v=pri+(m.votes||0), b=best.get(k); if(!b || v>b.v) best.set(k,{v, key:fk(m)}); };
+    if(full){ for(const m of DATA) put(m,1e9); for(const m of GONE.values()) put(m,1e9); }
+    if(oldItems) for(const m of oldItems) put(m,2e9);   // l'ancien catalogue d'abord : la clé en vient
+    for(const m of CURATED) put(m,0);
+    return k=>{ const b=best.get(k); return b?b.key:null; };
+  }
+  function migrateKeys(){
+    let R=null; const res=k=>{ if(typeof k!=='string' || !isOldKey(k)) return k; if(R===null) R=keyResolver()||false; return R ? (R(k)||k) : k; };
+    let cur=false;
+    for(const p of profiles){ const K=s=>`orq_p_${p.id}_${s}`;
+      const f=loadJSON(K('fav'),[],Array.isArray), h=loadJSON(K('hide'),[],Array.isArray), ps=loadJSON(K('pass'),[],Array.isArray);
+      if(!f.some(isOldKeyS) && !h.some(isOldKeyS) && !ps.some(e=>Array.isArray(e) && isOldKeyS(e[0]))) continue;
+      const f2=[...new Set(f.map(res))], h2=[...new Set(h.map(res))].filter(k=>!f2.includes(k)), seen=new Set(), p2=[];
+      for(const e of ps){ if(!Array.isArray(e)) continue; const k=res(e[0]); if(seen.has(k)) continue; seen.add(k); p2.push([k,e[1]]); }
+      if(R===false) return;   // pas encore de quoi convertir : plus tard
+      store(K('fav'),JSON.stringify(f2)); store(K('hide'),JSON.stringify(h2)); store(K('pass'),JSON.stringify(p2));
+      if(p.id===curProf) cur=true;
+    }
+    if(cur){ favs=new Set(loadJSON(pkey('fav'),[],Array.isArray)); hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray));
+      passed=new Map(loadJSON(pkey('pass'),[],Array.isArray).filter(e=>Array.isArray(e) && typeof e[0]==='string' && Number.isInteger(e[1])).map(e=>[e[0],e[1]]));
+      tasteVer++; hidVer++; updateFavChip(); render(); }
+  }
+  const isOldKeyS = k => typeof k==='string' && isOldKey(k);
+  /* fiches détaillées : avant la 3.9.0 dans localStorage (250 au plus) ; déplacées une fois dans IndexedDB */
+  function moveOldDetails(){
+    const o=loadJSON('orq_detail_v2',null,isObj); if(!o) return;
+    const kv=Object.keys(o).filter(k=>o[k] && typeof o[k]==='object').map(k=>[DETP+k, o[k]]);
+    (kv.length ? idb.setMany(kv) : Promise.resolve(true)).then(ok=>{ if(ok) try{ localStorage.removeItem('orq_detail_v2'); }catch(e){} });
   }
 
   /* ---- stats / mes goûts (basées sur les favoris) ---- */
@@ -3035,7 +3332,7 @@ window.BB_BOOT=(function(){ try{
       const gc={}; items.forEach(m=>catsOf(m).forEach(c=>gc[c]=(gc[c]||0)+1));   // mêmes catégories que les filtres
       const topG=Object.entries(gc).sort((a,b)=>b[1]-a[1]).slice(0,6);
       const maxG=topG.length?topG[0][1]:1;
-      const pc={netflix:0,prime:0,disney:0}; items.forEach(m=>m.plats.forEach(p=>{ if(pc[p]!=null) pc[p]++; }));
+      const pc={}; Object.keys(PLAT).forEach(p=>pc[p]=0); items.forEach(m=>m.plats.forEach(p=>{ if(pc[p]!=null) pc[p]++; }));
       const bar=(lab,val,max)=>`<div class="statbar"><span class="lab">${lab}</span><span class="track"><span class="fill" style="width:${Math.max(6,Math.round(val/max*100))}%"></span></span><span class="val">${val}</span></div>`;
       body=`
         <div class="statgrid">
@@ -3090,6 +3387,8 @@ window.BB_BOOT=(function(){ try{
     try{ const s=JSON.parse(localStorage.getItem(pkey('plats'))||"null");
       if(Array.isArray(s)){ const v=s.filter(p=>PLAT[p]); if(v.length) platSel=new Set(v); } }catch(e){}
     try{ theme=localStorage.getItem(pkey('theme'))||''; }catch(e){}
+    try{ const v=localStorage.getItem(pkey('obs')); obsPref = OBS_OPTS.some(o=>o[0]===v) ? v : 'search'; }catch(e){ obsPref='search'; }
+    state.obs=false;
     try{ const v=localStorage.getItem(pkey('view')); if(v==='grid'||v==='list') state.view=v; }catch(e){}
     $('viewtg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.view===state.view?'true':'false'));
     applyTheme(theme); updateFavChip(); pressPlats(); updateProfBtn();
@@ -3097,6 +3396,7 @@ window.BB_BOOT=(function(){ try{
   function loginAs(id){
     curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
     loadUserData(); render(); closeOv('login');
+    if(isLive) syncCatalog();   // plateformes de ce profil pas encore chargées : en arrière-plan
   }
   async function deleteProfile(id){
     const p=profiles.find(x=>x.id===id); if(!p) return;
@@ -3156,7 +3456,48 @@ window.BB_BOOT=(function(){ try{
       if(!await ask({title:"Créer ce profil ?", msg:`<b>${esc(name)}</b> · né·e en ${year}`, ok:"Créer"})) return;
       const id=Date.now().toString(36);
       profiles.push({id, name, year}); saveProfiles();
-      loginAs(id);
+      welcome(id);
+    };
+  }
+  /* Bienvenue (nouveau profil seulement) : 2 questions dans la fenêtre de profil — abonnements, puis genres jamais regardés.
+     Fermer en route (retour, Échap) : on garde ce qui est déjà coché, le reste aux réglages par défaut. */
+  let wl=null;   // {step:0|1} tant que la bienvenue est affichée
+  function welcome(id){
+    curProf=id; try{ localStorage.setItem(CURKEY,id); }catch(e){}
+    loadUserData(); wl={step:0}; renderWelcome();
+  }
+  ON_BACK.login=()=>{ if(wl && wl.step===1){ wl.step=0; renderWelcome(); return true; } return false; };
+  ON_CLOSE.login=()=>{ if(!wl) return; wl=null; savePlatSel(); syncExcl(); saveExcl(); render(); if(isLive) syncCatalog(); };
+  function renderWelcome(){
+    const box=$('loginBox');
+    box.innerHTML = wl.step===0 ? `
+      <div class="swtop"><h2>📺 Tes abonnements</h2><span class="wlstep">1 / 2</span></div>
+      <div class="setup wl">
+        <p class="wlq">Coche les services que tu as : seuls leurs catalogues seront chargés.</p>
+        <div class="qgrid">${Object.entries(PLAT).map(([k,l])=>`<button type="button" class="qcard" data-wp="${k}" aria-pressed="${platSel.has(k)}"><span class="plogo ${k}">${l[0]}</span><span class="l">${l}</span></button>`).join("")}</div>
+        <div class="hint">Modifiable à tout moment : Profil › Catalogues à afficher.</div>
+        <button class="start" id="wlNext">Continuer →</button>
+      </div>` : `
+      <div class="swtop"><h2>🚫 Jamais pour toi ?</h2><span class="wlstep">2 / 2</span></div>
+      <div class="setup wl">
+        <p class="wlq">Y a-t-il des genres que tu ne regardes jamais ? Touche-les : ils seront masqués partout.</p>
+        <div class="qgrid qgenres">${EXCL_GENRES.map(([id,e,l])=>`<button type="button" class="qcard" data-wg="${id}" aria-pressed="${excl.g.includes(id)}"><span class="e">${e}</span><span class="l">${l}</span></button>`).join("")}</div>
+        <div class="hint">Modifiable à tout moment : Profil › Filtres permanents.</div>
+        <button class="start" id="wlGo">C'est parti →</button>
+        <button class="swreset" id="wlAll">Je regarde de tout</button>
+      </div>`;
+    box.onclick=e=>{
+      if(!wl) return;
+      const wp=e.target.closest('[data-wp]'), wg=e.target.closest('[data-wg]');
+      if(wp){ const k=wp.dataset.wp;
+        if(platSel.has(k)){ if(platSel.size===1){ toast("Garde au moins un service"); return; } platSel.delete(k); } else platSel.add(k);
+        wp.setAttribute('aria-pressed',platSel.has(k)); return; }
+      if(wg){ const id=wg.dataset.wg, i=excl.g.indexOf(id);
+        if(i>=0) excl.g.splice(i,1); else if(excl.g.length>=EXCL_GENRES.length-1){ toast("Garde au moins un genre"); return; } else excl.g.push(id);
+        wg.setAttribute('aria-pressed',excl.g.includes(id)); return; }
+      if(e.target.closest('#wlNext')){ wl.step=1; renderWelcome(); box.querySelector('.setup').scrollTop=0; return; }
+      if(e.target.closest('#wlAll')){ excl.g=[]; closeOv('login'); return; }
+      if(e.target.closest('#wlGo')) closeOv('login');
     };
   }
   $('homeAvatar').addEventListener('click',()=>showTab('profile'));
@@ -3192,14 +3533,29 @@ window.BB_BOOT=(function(){ try{
   /* ====================== ACCUEIL : carrousel + rangées ====================== */
   let homeMode='trend';
   const inPlats = m => m.plats.some(p=>platSel.has(p));
-  const inHome = m => !blocked(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true);
-  function homePool(){ return DATA.filter(inHome); }
+  const inHome = m => !blocked(m) && !obsHidden(m) && inPlats(m) && (homeMode==='film'||homeMode==='serie' ? m.type===homeMode : true);
+  let hpMemo={k:null};
+  function homePool(){   // mémorisé : même catalogue, mêmes réglages -> même vivier (changer d'onglet ne refiltre pas 20 000 titres)
+    const k=[DATA, hidVer, hidden.size, excl.g.join()+excl.m+excl.l.join(), obsPref, [...platSel].sort().join(), homeMode, curProf];
+    if(hpMemo.k && k.every((v,i)=>v===hpMemo.k[i])) return hpMemo.out;
+    const out=DATA.filter(inHome); hpMemo={k, out}; return out;
+  }
+  /* les k premiers selon cmp, sans trier tout le catalogue (rangées : 18 titres sur 20 000) ; ok : filtre facultatif. Stable. */
+  function topK(list, cmp, k, ok){
+    const out=[];
+    for(const m of list){ if(ok && !ok(m)) continue;
+      if(out.length<k){ out.push(m); if(out.length===k) out.sort(cmp); continue; }
+      if(cmp(m,out[k-1])>=0) continue;
+      let i=k-1; while(i>0 && cmp(m,out[i-1])<0) i--;
+      out.splice(i,0,m); out.pop(); }
+    return out.length<k ? out.sort(cmp) : out;
+  }
   /* « Mieux notés » : on écarte les notes TMDB peu fiables (trop peu de votes) */
-  const reliable = pool => { const hv=pool.some(m=>m.votes!=null); return hv ? pool.filter(m=>(m.votes||0)>=80) : pool; };
+  const reliable = m => rated(m);   // « Mieux notés » : notes appuyées par au moins 100 avis
   const catShort = m => catsOf(m).slice(0,2).map(c=>CATS.find(x=>x[0]===c)[2]);
   function railCard(m){
     return `<button type="button" class="rcard" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}">
-      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${m.rating>0?`<span class="badge-rate">★ ${m.rating.toFixed(1)}</span>`:''}${isNew(m)?NBADGE:''}</span>
+      <span class="rposter" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>${rateBadge(m)}${isNew(m)?NBADGE:''}</span>
       <span class="rt2">${esc(m.t)}</span><span class="rm">${metaLine(m)}</span></button>`;
   }
   function rail(key,title,items,wide,x){   // x : {id, sub} (facultatif : identifiant de la section, ligne sous le titre)
@@ -3219,7 +3575,7 @@ window.BB_BOOT=(function(){ try{
   const FY_DW=[1, .7, .35, .35, .15];   // poids : genres, langue VO, film/série, époque, plateformes
   const fyLang = m => m.lang||'?';
   var fyMemo={key:null, out:null}, fyBase={key:null}, fyRaf=0, fyShown=null, fyBoot=true;   // var : scheduleFY peut être appelé avant cette ligne (chargement du profil)
-  function fyKey(){ return [tasteVer, favs.size, hidden.size, passed.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, DATA.length, liveClassics.length]; }
+  function fyKey(){ return [tasteVer, favs.size, hidden.size, passed.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, DATA.length, obsPref]; }
   const fyFresh = key => !!fyMemo.out && fyMemo.data===DATA && fyMemo.favs===favs && fyMemo.hidden===hidden && fyMemo.passed===passed && key.every((v,i)=>v===fyMemo.key[i]);
   function forYou(pool){
     const key=fyKey();
@@ -3240,7 +3596,7 @@ window.BB_BOOT=(function(){ try{
       for(const m of list){ const g=catsOf(m); if(g.length) addN(c[0],g); add1(c[1],fyLang(m)); add1(c[2],m.type); add1(c[3],eraOf(m.year)); if(m.plats.length) addN(c[4],m.plats); }
       return c; };
     // parts du catalogue : inchangées quand seule Ma liste change (♥ / retrait : on ne refait que le score)
-    const bk=[DATA, hidden, hidVer, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, N];
+    const bk=[DATA, hidden, hidVer, hidden.size, [...platSel].sort().join(), excl.g.join(), excl.m+excl.l.join(), homeMode, N, obsPref];
     if(!fyBase.key || bk.some((v,i)=>v!==fyBase.key[i])) fyBase={key:bk, c:count(pool)};
     const base=fyBase.c, lc=count(liked), hc=H?count(disliked):null, pc=P?count(skipped):null;
     const W=base.map((bm,d)=>{ const w=new Map(), dw=FY_DW[d];
@@ -3263,7 +3619,7 @@ window.BB_BOOT=(function(){ try{
       if(g.length){ let mx=-9, sum=0; for(let i=0;i<g.length;i++){ const y=get(wG,g[i],0); sum+=y; if(y>mx) mx=y; } a+=0.65*mx+0.35*sum/g.length; }   // le meilleur genre compte plus
       a+=get(wL,fyLang(m),1)+get(wT,m.type,2)+get(wE,eraOf(m.year),3);
       let mp=miss[4]; for(let i=0;i<m.plats.length;i++){ const y=get(wP,m.plats[i],4); if(y>mp) mp=y; } a+=mp;
-      const r=m.rating||0, q=m.votes!=null ? (m.votes*r+M*C)/(m.votes+M) : (r||C-1);   // note pondérée par le nombre de votes
+      const r=m.rating||0, av=avis(m), q=av<Infinity ? (av*r+M*C)/(av+M) : (r||C-1);   // note pondérée par le nombre d'avis
       sc[j]=a+0.8*Math.max(0,Math.min(1.2,(q-5.5)/3))+0.3*Math.log1p(m.pop||0)/lmp;
     }
     // les 160 meilleurs seulement (seuil par tri numérique, sans tout trier en objets)
@@ -3321,18 +3677,17 @@ window.BB_BOOT=(function(){ try{
     const ns=nb.querySelector('.rscroll'); if(ns && x) ns.scrollLeft=x;
     bindRailArrows(); observePosters('home', nb, true);
   }
-  /* ---- « 🆕 Arrivés cette semaine » : titres vus pour la 1re fois dans le catalogue récent ----
-     Mémoire globale à l'appareil (comme le catalogue), IndexedDB via cacheGet/cacheSet : {v, t0 : 1er relevé, u : dernier relevé, ts : catalogue relevé,
-     lv / pv : jour du lancement en cours / du précédent, s:{fk: jour de 1re vue, 0 = déjà là au 1er relevé}, g:{fk:[1re vue, dernière vue]} (sortis du catalogue)}.
-     Jours entiers depuis 1970 (date locale). Règles :
-     - seul l'étage récent compte, et seulement complet (pas les 1res pages du 1er lancement, pas un catalogue à pages perdues) : les classiques
-       (2e étage, arrivés en arrière-plan) ne sont jamais « nouveaux » ;
-     - 1er relevé = référence : rien n'est nouveau ; en attendant (7 premiers jours), repli sur les dates de sortie des 14 derniers jours ;
+  /* ---- « 🆕 Arrivés cette semaine » : un titre est « arrivé » le jour où il apparaît pour la 1re fois sur une plateforme déjà relevée ----
+     Mémoire globale à l'appareil (comme le catalogue), IndexedDB via cacheGet/cacheSet : {v:2, t0 : 1er relevé, u : dernier relevé, ts : catalogue relevé,
+     lv / pv : jour du lancement en cours / du précédent, s:{fk: jour de 1re vue, 0 = déjà là au relevé de sa plateforme}, g:{fk:[1re vue, dernière vue]}
+     (sortis du catalogue), pl:{plateforme: jour de son 1er relevé}}. Jours entiers depuis 1970 (date locale). Règles (3.9.0) :
+     - seules comptent les plateformes chargées en entier (toutes leurs tranches) ;
+     - le catalogue d'une plateforme relevée pour la 1re fois (1er lancement, plateforme qu'on vient de cocher) sert de référence : rien n'y est
+       « nouveau » (un titre déjà là sur une autre plateforme relevée garde sa date) ; en attendant (7 premiers jours), repli sur les dates de sortie ;
      - un titre sorti du catalogue puis revenu (moins de 30 jours) garde sa 1re vue ; au-delà de 30 jours d'absence, il est oublié ;
-     - afflux anormal d'un coup (> 10 % du catalogue, au moins 50 : l'étage s'agrandit) ou fin d'une liste plafonnée à MAXPAGES
-       (le tri par popularité y fait entrer et sortir des titres) : enregistrés comme déjà là.
+     - afflux anormal d'un coup (> 10 % du catalogue, au moins 50) : enregistrés comme déjà là.
      Nouveau = 1re vue il y a 7 jours au plus. Un petit résumé (les nouveautés seules) est gardé en localStorage : rangée et badges dès la 1re image,
-     le relevé complet se fait en temps libre (scheduleArr, après chaque changement de catalogue). */
+     le relevé complet se fait en temps libre (scheduleArr, après chaque changement de catalogue). Clés d'avant la 3.9.0 (v:1) : converties. */
   const ARRKEY="orq_arr_v1", ARRSUM="orq_arr_new", ARR_DAYS=7, ARR_KEEP=30, ARR_FB=14, ARR_GMAX=4000;
   const dayOf = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/864e5);
   const today = () => dayOf(new Date());
@@ -3346,49 +3701,59 @@ window.BB_BOOT=(function(){ try{
   function isNew(m){ return !!arrNew && arrNew.size>0 && arrNew.has(fk(m)); }   // O(1) : badges des grandes grilles
   const NBADGE='<span class="nbadge">Nouveau</span>';
   arrLoad();
-  /* clés de l'étage récent ; true = seulement en fin de liste plafonnée (≥ 90 % de MAXPAGES pages, 15 % les moins populaires) */
-  function arrKeys(list){
-    const cnt={}, pos={}, cap=MAXPAGES*20*0.9, out=new Map();
-    for(const m of list){ const g=m.plat+m.type; cnt[g]=(cnt[g]||0)+1; }
-    for(const m of list){ const g=m.plat+m.type, i=pos[g]=(pos[g]||0)+1, n=cnt[g], tail=n>=cap && i>n*0.85, k=fk(m), was=out.get(k);
-      if(was===undefined || (was && !tail)) out.set(k, tail); }
-    return out;
+  /* titres relevables : fk -> leurs plateformes chargées en entier */
+  function arrKeys(){
+    const C=Object.keys(PLAT).filter(platComplete), cs=new Set(C), keys=new Map();
+    for(const m of DATA){ let ps=null; for(const p of m.plats) if(cs.has(p)) (ps||(ps=[])).push(p);
+      if(ps){ const k=fk(m), was=keys.get(k); keys.set(k, was?was.concat(ps):ps); } }
+    return {C, keys};
   }
-  function arrDiff(rec, keys, D){
-    const s=rec.s, g=rec.g, add=[]; let n0=0;
+  const catSig = () => { let s=0, n=0; for(const r of REC.values()) if(!r.temp){ s+=r.ts%1e9; n++; } return n+':'+s; };
+  function arrDiff(rec, {C, keys}, D){
+    const s=rec.s, g=rec.g, pl=rec.pl, add=[]; let n0=0, nk=0;
     for(const k in s) n0++;
-    for(const [k,tail] of keys){ if(k in s) continue;
-      if(k in g){ s[k]=g[k][0]; delete g[k]; }   // retour après une absence : 1re vue d'origine
-      else add.push([k,tail]); }
-    const flood = add.length > Math.max(50, n0*0.1);
-    for(const [k,tail] of add) s[k] = flood||tail ? 0 : D;
+    for(const [k,ps] of keys){ if(k in s) continue;
+      if(k in g){ s[k]=g[k][0]; delete g[k]; continue; }   // retour après une absence : 1re vue d'origine
+      const known=ps.some(p=>pl[p]!=null); if(known) nk++; add.push([k,known]); }   // seulement sur des plateformes jamais relevées : référence
+    const flood = nk > Math.max(50, n0*0.1);
+    for(const [k,known] of add) s[k] = known && !flood ? D : 0;
     for(const k in s) if(!keys.has(k)){ g[k]=[s[k], rec.u]; delete s[k]; }   // sorti du catalogue : gardé 30 jours
+    for(const p of C) if(pl[p]==null) pl[p]=D;
     const gk=Object.keys(g);
     if(gk.length>ARR_GMAX) gk.sort((a,b)=>g[a][1]-g[b][1]).slice(0, gk.length-ARR_GMAX).forEach(k=>delete g[k]);   // taille bornée : les plus anciens d'abord
-    rec.u=D; rec.ts=liveTs;
+    rec.u=D; rec.ts=catSig();
   }
   function scheduleArr(){
     if(arrBusy){ arrAgain=true; return; } arrBusy=true;
     requestAnimationFrame(()=>idle(()=>arrUpdate().catch(()=>{}).finally(()=>{ arrBusy=false; if(arrAgain){ arrAgain=false; scheduleArr(); } })));   // après la 1re image
   }
+  /* relevé d'avant la 3.9.0 (clés sans année) : converti quand on sait le faire (sinon on attend) */
+  function arrConvert(r){
+    const R=keyResolver(); if(!R) return null;
+    const cv=k=>isOldKey(k) ? R(k) : k, s={}, g={};
+    for(const k in r.s){ const n=cv(k); if(n && !(n in s)) s[n]=r.s[k]; }
+    for(const k in r.g){ const n=cv(k); if(n && !(n in s) && !(n in g)) g[n]=r.g[k]; }
+    return {v:2, t0:r.t0, u:r.u, ts:'', lv:r.lv, pv:r.pv, s, g, pl:{}};
+  }
   async function arrUpdate(){
-    if(!arrRead){ const t1=performance.now(), r=await cacheGet(ARRKEY);
-      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0) arrRec=r;
+    if(!arrRead){ const t1=performance.now(); let r=await cacheGet(ARRKEY);
+      if(r && typeof r==='object' && r.v===1 && r.s && r.g && r.t0>0){ r=arrConvert(r); if(!r){ if(++arrTries<=20) setTimeout(scheduleArr, 15000); return; } }
+      if(r && typeof r==='object' && r.v===2 && r.s && r.g && r.pl && r.t0>0) arrRec=r;
       else if(arrSum && performance.now()-t1>2500){   // IndexedDB muet (lecture abandonnée au bout de 3 s) alors qu'un relevé existe (résumé) :
         if(++arrTries<=6) setTimeout(scheduleArr, 5000);   // il est sûrement dans IndexedDB -> pas de nouvelle référence (elle l'écraserait), nouvel essai plus tard
         return;
       }
       arrRead=true; }
-    const t0=performance.now(), D=today(), full=liveRecent.length>0 && !recentProv && !recentPartial;
+    const t0=performance.now(), D=today(), K=arrKeys(), full=K.C.length>0;
     let rec=arrRec, ch=false;
     if(!rec){
       if(!full) return;
-      rec=arrRec={v:1, t0:D, u:D, ts:liveTs, lv:D, pv:0, s:{}, g:{}};
-      for(const k of arrKeys(liveRecent).keys()) rec.s[k]=0;   // 1er relevé : la référence
+      rec=arrRec={v:2, t0:D, u:D, ts:'', lv:D, pv:0, s:{}, g:{}, pl:{}};
+      arrDiff(rec, K, D);   // 1er relevé : la référence (aucune plateforme encore relevée)
       ch=true;
     } else {
       if(rec.lv<D){ rec.pv=rec.lv; rec.lv=D; ch=true; }
-      if(full && rec.ts!==liveTs){ arrDiff(rec, arrKeys(liveRecent), D); ch=true; }
+      if(full && !catBusy && rec.ts!==catSig()){ arrDiff(rec, K, D); ch=true; }   // pendant une mise à jour, le catalogue mêle tranches neuves et vieillies : relevé à la fin (fin de la file -> applyCatalog -> ici)
       for(const k in rec.g) if(D-rec.g[k][1]>ARR_KEEP){ delete rec.g[k]; ch=true; }   // absent depuis plus de 30 jours : oublié
     }
     if(ch) cacheSet(ARRKEY, rec);
@@ -3415,7 +3780,7 @@ window.BB_BOOT=(function(){ try{
   function arrItems(){   // titres de la rangée : mêmes règles que les autres rangées, plus récents d'abord puis meilleure note
     const src=arrSource(), out=[];
     for(const [k,d] of src.map){ const m=byK.get(k); if(m && inHome(m)) out.push({m,d}); }
-    out.sort((a,b)=>b.d-a.d || wr(b.m)-wr(a.m) || (b.m.pop||0)-(a.m.pop||0));
+    out.sort((a,b)=>b.d-a.d || byRating(a.m,b.m) || (b.m.pop||0)-(a.m.pop||0));
     return {src, list:out};
   }
   function arrHTML(){
@@ -3463,23 +3828,31 @@ window.BB_BOOT=(function(){ try{
     else paintNew(resultsEl);
   }
   let heroItems=[], heroIdx=0, heroKeepIdx=null;
+  let railMemo={k:null}, homeSig=null;
   function renderHome(){
     $('homeTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.mode===homeMode?'true':'false'));
     const pool=homePool();
-    const sorted=k=>pool.slice().sort(SORTERS[k]);
     if(booting && platSel.size){   // 1er lancement : squelette du carrousel et des rangées
-      heroItems=[]; heroIdx=0; clearTimeout(heroSynT);
+      homeSig=null; heroItems=[]; heroIdx=0; clearTimeout(heroSynT);
       $('hero').innerHTML=SK_HERO; $('rails').innerHTML=SK_RAILS; $('vHome').setAttribute('aria-busy','true');
       $('swipeBtn').disabled=true; return;
     }
     $('vHome').removeAttribute('aria-busy'); $('swipeBtn').disabled=false;
-    const prevHero=heroItems[heroIdx];
-    heroItems=(homeMode==='new'?sorted('year'):sorted('pop')).slice(0,10);
+    // rien n'a changé pour l'Accueil (ex. : filtres de Découvrir touchés puis retour) : l'écran affiché est déjà le bon
+    const hsig=[pool, homeMode, tasteVer, arrNew, arrVer, heroKeepIdx, curProf];
+    if(homeSig && hsig.every((v,i)=>v===homeSig[i]) && $('heroScroll') && $('rails').firstElementChild) return;
+    homeSig=hsig;
+    const prevHero=heroIdx>0?heroItems[heroIdx]:null;   // l'utilisateur a fait défiler : on garde son affiche ; sinon, la 1re
+    const newHero=topK(pool, homeMode==='new'?SORTERS.year:SORTERS.pop, 10);
+    // mêmes affiches (catalogue complété en arrière-plan, objets gardés) : carrousel laissé tel quel (pas de saut, pas d'affiche rechargée)
+    const sameHero = !!$('heroScroll') && heroKeepIdx==null && newHero.length===heroItems.length && newHero.every((m,i)=>m===heroItems[i]);
+    heroItems=newHero;
     if(!heroItems.length){
       $('hero').innerHTML=`<div class="lempty"><span class="big">🎬</span><h3>Rien à afficher</h3>Active au moins une plateforme dans <b>Profil</b>.</div>`;
       $('rails').innerHTML=""; return;
     }
-    $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
+    if(sameHero) $('heroScroll').querySelectorAll('.hact.fav').forEach((b,i)=>{ const f=isFav(heroItems[i]); b.classList.toggle('on',f); b.setAttribute('aria-pressed',f); b.textContent=f?'♥':'♡'; });
+    else $('hero').innerHTML=`<div class="glow" id="heroGlow"></div>
       <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<div class="hcard" role="button" tabindex="0" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
         <div class="hsyn" aria-hidden="true"><p></p></div>
         ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
@@ -3490,22 +3863,30 @@ window.BB_BOOT=(function(){ try{
       <div class="hinfo" id="heroInfo"></div>
       <div class="hdots" id="heroDots">${heroItems.map(()=>'<i></i>').join("")}</div>`;
     // rangées
-    const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m)));
+    const used=new Set(heroItems.map(uidOf)), fresh=l=>l.filter(m=>!used.has(uidOf(m))), top=(cmp,ok)=>fresh(topK(pool,cmp,28,ok));
     let html="";
     html+=forYouHTML(pool, used, fyBoot); fyBoot=false;   // « ✨ Pour toi » (ou l'invitation), en haut des rangées
     html+=arrHTML();   // « 🆕 Arrivés cette semaine » (rien si moins de 3 titres)
-    html+=rail('top','★ Mieux notés',fresh(reliable(pool).filter(m=>m.rating>0).sort(SORTERS.rating)));
-    if(homeMode!=='new') html+=rail('new','📅 Nouveautés',fresh(sorted('year')));   // 📅 : les plus récentes sorties (🆕 = « Arrivés cette semaine »)
-    { const cl=pool.filter(m=>m.year && m.year<FROM_Y && m.year>=CLASS_FROM)   // les plus votés d'abord
-        .sort((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0));
-      html+=rail('classics','🎞️ Grands classiques',fresh(cl),true); }
-    const cc={}; pool.forEach(m=>catsOf(m).forEach(c=>cc[c]=(cc[c]||0)+1));
-    Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([c])=>{
-      html+=rail('cat:'+c, CATLABEL[c], pool.filter(m=>catsOf(m).includes(c)).sort(SORTERS.pop));
-    });
+    // listes des rangées : mémorisées (même vivier, mêmes affiches du carrousel) ; seuls les cœurs sont redessinés
+    const rk=[pool, heroItems.map(uidOf).join(), homeMode];
+    if(!(railMemo.k && rk.every((v,i)=>v===railMemo.k[i]))){
+      const L={top:top(SORTERS.rating, reliable), nw:homeMode!=='new'?top(SORTERS.year):null,
+        cl:top((a,b)=>(b.votes||0)-(a.votes||0) || (b.rating||0)-(a.rating||0), isClassic), cats:[]};   // classiques : les plus votés d'avant FROM_Y
+      const cc={}; for(const m of pool){ const cs=catsOf(m); for(let i=0;i<cs.length;i++) cc[cs[i]]=(cc[cs[i]]||0)+1; }
+      L.cats=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([c])=>[c, top(SORTERS.pop, m=>catsOf(m).includes(c))]);
+      railMemo={k:rk, L};
+    }
+    const L=railMemo.L;
+    html+=rail('top','★ Mieux notés',L.top);
+    if(L.nw) html+=rail('new','📅 Nouveautés',L.nw);   // 📅 : les plus récentes sorties (🆕 = « Arrivés cette semaine »)
+    html+=rail('classics','🎞️ Grands classiques',L.cl,true);
+    L.cats.forEach(([c,l])=>{ html+=rail('cat:'+c, CATLABEL[c], l); });
+    const rsl=new Map(); $('rails').querySelectorAll('.rail').forEach(r=>{ const k=r.querySelector('[data-more]'), sc=r.querySelector('.rscroll'); if(k&&sc&&sc.scrollLeft) rsl.set(k.dataset.more, sc.scrollLeft); });
     $('rails').innerHTML=html;
+    if(rsl.size) $('rails').querySelectorAll('.rail').forEach(r=>{ const k=r.querySelector('[data-more]'), sc=r.querySelector('.rscroll'); if(k&&sc&&rsl.has(k.dataset.more)) sc.scrollLeft=rsl.get(k.dataset.more); });   // rangée défilée : position gardée
     requestAnimationFrame(bindRailArrows);
     observePosters('home',$('vHome'));
+    if(sameHero) return;
     const hs=$('heroScroll');
     let keep=prevHero?heroItems.findIndex(m=>uidOf(m)===uidOf(prevHero)):-1;
     if(heroKeepIdx!=null){ keep=Math.min(heroKeepIdx, heroItems.length-1); heroKeepIdx=null; }   // après « masquer » : on reste au même rang
@@ -3526,7 +3907,7 @@ window.BB_BOOT=(function(){ try{
     [...$('heroDots').children].forEach((d,k)=>d.classList.toggle('on',k===i));
     $('heroPrev').classList.toggle('off', i===0); $('heroNext').classList.toggle('off', i===heroItems.length-1);
     $('heroInfo').innerHTML=`<div class="y">${m.year||''}${m.year?' · ':''}${typeLabel(m)}</div><h3>${esc(m.t)}</h3>
-      <div class="hchips">${catShort(m).map(g=>`<span class="hchip">${esc(g)}</span>`).join("")}${m.rating>0?`<span class="hchip gold">★ ${m.rating.toFixed(1)}</span>`:''}${m.plats.map(p=>`<span class="pill plat ${p}">${PLAT[p]}</span>`).join("")}</div>`;
+      <div class="hchips">${catShort(m).map(g=>`<span class="hchip">${esc(g)}</span>`).join("")}${rated(m)?`<span class="hchip gold">★ ${m.rating.toFixed(1)}</span>`:avis(m)<AV_NOTE?`<span class="hchip few">peu d'avis</span>`:''}${m.plats.map(p=>`<span class="pill plat ${p}">${PLAT[p]}</span>`).join("")}</div>`;
     updateGlow();
     scheduleHeroSyn(i);
   }
@@ -3538,7 +3919,8 @@ window.BB_BOOT=(function(){ try{
     [...hs.children].forEach(c=>c.classList.remove('dim'));
     if(!heroSynDelay) return;
     const m=heroItems[i], card=hs.children[i]; if(!m||!card) return;
-    const ready=tmdbKey ? fetchDetail(m).catch(()=>null) : Promise.resolve(null);   // chargé dès maintenant : prêt à la fin du délai
+    const o=ovOf(m);   // résumé du catalogue (IndexedDB) : sans attendre la fiche
+    const ready=o ? Promise.resolve({overview:o}) : tmdbKey ? fetchDetail(m).catch(()=>null) : Promise.resolve(null);   // chargé dès maintenant : prêt à la fin du délai
     heroSynT=setTimeout(()=>ready.then(d=>{
       if(tab!=='home'){ heroSynPending=true; return; }   // Accueil caché : on relancera au retour (sinon mesure fausse → 2 lignes)
       if(heroIdx!==i || !card.isConnected || !d || !d.overview) return;   // pas de résumé : l'affiche reste en pleine lumière
@@ -3622,7 +4004,7 @@ window.BB_BOOT=(function(){ try{
   /* ====================== MA LISTE ====================== */
   /* titres de la liste absents du catalogue actuel (autre plateforme, plus disponibles…) : listés et retirables */
   const missingHTML = keys => `<section class="lmiss"><h4>Hors du catalogue actuel <small>${keys.length}</small></h4>
-    <p class="hint">Plus disponibles sur tes plateformes, ou hors de la période affichée.</p>
+    <p class="hint">Introuvables dans le catalogue chargé (autre plateforme, ou catalogue encore en chargement).</p>
     ${keys.map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))}</span><button type="button" class="clearfav" data-act="unfav" data-k="${esc(k)}">Retirer</button></div>`).join("")}</section>`;
   function renderList(){
     const all=[...favs], items=all.map(byKey).filter(Boolean);
@@ -3636,7 +4018,7 @@ window.BB_BOOT=(function(){ try{
         ${missingKeys.length?missingHTML(missingKeys):''}`;
       return;
     }
-    const sorted=items.slice().sort(SORTERS.pop);
+    const sorted=items.slice().sort((a,b)=>(!a.plats.length)-(!b.plats.length) || SORTERS.pop(a,b));   // « Plus disponible » à la fin
     $('listBody').innerHTML=`<div class="lstats">${statsHTML(items)}</div>
       <div class="ltools">
         <button type="button" class="clearfav" data-act="clear">🗑️ Vider ma liste</button>
@@ -3665,13 +4047,15 @@ window.BB_BOOT=(function(){ try{
     const p=curProfile();
     const row=(ic,title,sub,right,attrs='')=>`<${attrs?'button type="button"':'div'} class="srowx" ${attrs}><span class="ic">${ic}</span><span class="tx"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>${right||''}</${attrs?'button':'div'}>`;
     const seg=(k,opts,cur)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" data-seg="${k}" data-v="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</span>`;
-    const cnt=pl=>DATA.filter(m=>m.plats.includes(pl) && !blocked(m)).length;   // hors masqués et filtres permanents
+    const pcn=platCounts();   // hors masqués et filtres permanents
+    const cnt=k=>{ const n=pcn[k]||0; return n ? `${nfmt(n)} titre${n>1?'s':''}` : (loadingPlats().includes(k) ? 'Chargement…' : platHas(k) ? '0 titre' : 'Non chargé'); };
     $('profileBody').innerHTML=`
       <div class="pcard"><span class="avatar">${p?esc(p.name[0].toUpperCase()):'👤'}</span>
         <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`${p.year?`Né·e en ${p.year} · `:''}${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
         <button type="button" class="pillbtn" data-act="switch">Changer</button></div>
       <section class="sgroup"><h4>Catalogues à afficher</h4><div class="slist">
-        ${Object.entries(PLAT).map(([k,l])=>`<div class="srowx"><span class="plogo ${k}">${l[0]}</span><span class="tx"><b>${l}</b><small>${cnt(k)} titres</small></span>
+        ${Object.entries(PLAT).map(([k,l])=>`<div class="srowx"><span class="plogo ${k}">${l[0]}</span><span class="tx"><b>${l}</b><small>${cnt(k)}${PARTIAL[k]?' · <span class="part">Catalogue partiel</span>':''}</small>
+            <small class="ld" data-load="${k}" hidden><span class="pl"></span><span class="pbar"><i></i></span></small></span>
           <button type="button" class="switch" role="switch" data-plat="${k}" aria-checked="${platSel.has(k)}" aria-label="${l}"></button></div>`).join("")}
       </div></section>
       <section class="sgroup"><h4>Affichage</h4><div class="slist">
@@ -3702,13 +4086,15 @@ window.BB_BOOT=(function(){ try{
       </div></section>
       <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives.
         ${theme==='pucinette'?'<br><span class="dedicace">🎀 Thème Pucinette — pour Titia, avec amour 💕</span>':''}</p>`;
-    syncStatus();
+    syncStatus(); showLoad();
   }
   $('profileBody').addEventListener('click',e=>{
     const sw_=e.target.closest('.switch[data-plat]');
     if(sw_){ const k=sw_.dataset.plat;
       if(platSel.has(k)){ if(platSel.size===1){ toast("Garde au moins un catalogue"); return; } platSel.delete(k); } else platSel.add(k);
-      savePlatSel(); sw_.setAttribute('aria-checked',platSel.has(k)); render(); return; }
+      savePlatSel(); sw_.setAttribute('aria-checked',platSel.has(k));
+      if(platSel.has(k) && isLive) syncCatalog();   // chargement (ou mise à jour si ses données ont vieilli pendant qu'elle était décochée) en arrière-plan, indicateur discret ; décochée : masquée, données gardées
+      render(); return; }
     const pf=e.target.closest('[data-pref=hideconfirm]');
     if(pf){ setConfirmHide(!confirmHidePref); pf.setAttribute('aria-checked',confirmHidePref); return; }
     const pv=e.target.closest('[data-pref=vibe]');
@@ -3762,14 +4148,18 @@ window.BB_BOOT=(function(){ try{
     const ls=excl.l.map(l=>(LANGS[l]?LANGS[l][1]:l.toUpperCase()));
     const cut=a=>a.slice(0,4).join(", ")+(a.length>4?` +${a.length-4}`:'');
     if(excl.m==='in' && ls.length) return esc((gs.length?`Sans ${cut(gs)} · `:'')+`Seulement ${cut(ls)}`);
-    const all=[...gs,...ls]; if(!all.length) return "Aucun : tout le catalogue s'affiche";
-    return esc(cut(all));
+    const all=[...gs,...ls], ob = obsPref==='all' ? ' · Peu connus : partout' : obsPref==='none' ? ' · Peu connus : masqués' : '';
+    if(!all.length) return "Aucun : tout le catalogue s'affiche"+ob;
+    return esc(cut(all))+ob;
   }
   const exclUI={moreLang:false};
   function renderExcl(){
     const prev=$('exclBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;
     const pool=DATA.filter(inPlats);
-    const gc={}; EXCL_GENRES.forEach(([id,,,gs])=>{ const set=new Set(gs); gc[id]=pool.filter(m=>genresOf(m).some(g=>set.has(g))).length; });
+    const gOf=new Map(); EXCL_GENRES.forEach(([id,,,gs])=>gs.forEach(g=>{ const a=gOf.get(g)||[]; a.push(id); gOf.set(g,a); }));   // un seul passage sur le catalogue
+    const gc={}; EXCL_GENRES.forEach(([id])=>gc[id]=0);
+    for(const m of pool){ const hit=new Set(); for(const g of genresOf(m)){ const a=gOf.get(g); if(a) a.forEach(id=>hit.add(id)); } hit.forEach(id=>gc[id]++); }
+    let nObs=0; for(const m of pool) if(obscure(m)) nObs++;
     const lc={}; pool.forEach(m=>{ if(m.lang) lc[m.lang]=(lc[m.lang]||0)+1; });
     const langs=Object.entries(lc).sort((a,b)=>b[1]-a[1]).map(x=>x[0]); excl.l.forEach(l=>{ if(!langs.includes(l)) langs.push(l); });
     const shown=exclUI.moreLang?langs:langs.slice(0,10).concat(excl.l.filter(l=>langs.indexOf(l)>=10));
@@ -3790,6 +4180,11 @@ window.BB_BOOT=(function(){ try{
           <div class="chips wrapchips">${shown.map(l=>chip('l',l,langLabel(l),excl.l.includes(l),lc[l]||0)).join("")}
           ${langs.length>shown.length?`<button type="button" class="chip morechip" data-x="more" data-v="1">+ ${langs.length-shown.length} langues</button>`:''}</div></section>`
           :'<p class="hint">Les langues apparaîtront avec le catalogue live.</p>'}
+        <section class="fsec" id="obsSec"><div class="fhead"><span class="lbl">Titres peu connus</span>${nObs?` <span class="n hint">${nfmt(nObs)}</span>`:''}</div>
+          <p class="hint" style="margin:4px 0 8px;text-align:left">Moins de ${AV_FEW} avis (TMDB ou IMDb). Souvent des fiches incomplètes ou des titres très confidentiels.</p>
+          <div class="obsopts" role="radiogroup" aria-label="Titres peu connus">${OBS_OPTS.map(([v,l])=>`<button type="button" class="chip fchip obsopt" role="radio" data-x="obs" data-v="${v}" aria-checked="${obsPref===v}" aria-pressed="${obsPref===v}">${l}</button>`).join("")}</div>
+          <p class="hint" style="margin:8px 0 0;text-align:left">${obsPref==='search'?"Cachés dans l'Accueil, le Swipe et Pour toi ; dans Découvrir, un bouton « + N peu connus » les montre. La recherche par nom les trouve toujours."
+            : obsPref==='all'?"Ils s'affichent partout, comme les autres titres." : "Cachés partout, sauf quand tu cherches leur nom."}</p></section>
       </div>
       <div class="fbar"><button class="ghost" id="xReset">Tout décocher</button><button class="primary" id="xDone">${nBlocked?`OK · ${nBlocked} titre${nBlocked>1?'s':''} exclu${nBlocked>1?'s':''}`:'OK'}</button></div>`;
     const box=$('exclBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
@@ -3801,6 +4196,8 @@ window.BB_BOOT=(function(){ try{
     else { const b=e.target.closest('[data-x]'); if(!b) return;
       const k=b.dataset.x, v=b.dataset.v;
       if(k==='more'){ exclUI.moreLang=true; renderExcl(); return; }
+      if(k==='obs'){ if(v===obsPref || !OBS_OPTS.some(o=>o[0]===v)) return;
+        obsPref=v; store(pkey('obs'),v); state.obs=false; dirty.home=dirty.profile=true; renderExcl(); render(); return; }
       if(k==='mode'){ if(v===excl.m || (v!=='in' && v!=='ex')) return;
         // même résultat après le changement : la liste devient son complément (langues du catalogue)
         if(excl.l.length){ const all=new Set(DATA.map(m=>m.lang).filter(Boolean)), cur=new Set(excl.l); excl.l=[...all].filter(l=>!cur.has(l)); }
@@ -3816,10 +4213,11 @@ window.BB_BOOT=(function(){ try{
      Le code vient de l'extérieur : validation stricte, rien n'est écrit sans confirmation, noms et titres toujours échappés. */
   const XF_MAXCODE=300000, XF_MAXRAW=200000, XF_MAXN=5000, XF_MAXK=200;   // code, JSON décompressé (octets), titres par liste, longueur d'une clé
   const XF_HS=[0,1000,1500,2500,4000];   // délais connus du synopsis sur l'affiche
-  const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[],m:'in'}, c:true, d:1500, b:true};   // réglages d'un nouveau profil
+  const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[],m:'in'}, c:true, d:1500, b:true, o:'search'};   // réglages d'un nouveau profil
   // clés courtes : n prénom, y année, f Ma liste, h masqués, k passés en Swipe [clé, jour], s réglages (p plateformes, t thème, w vue,
   // x filtres permanents, c confirmation avant de masquer, d délai du synopsis, b vibrations, q dernières réponses du Swipe guidé)
   // k et q sont facultatifs : un code d'avant la 3.8.0 reste valable, et une version plus ancienne ignore ces deux champs
+  // s.o (3.9.0, facultatif) : titres peu connus ('search' | 'all' | 'none') ; clés « type|titre » d'avant la 3.9.0 acceptées, converties ensuite
   function xfPayload(){
     const p=curProfile(), o={v:1, n:p.name};
     if(p.year) o.y=p.year;
@@ -3827,6 +4225,7 @@ window.BB_BOOT=(function(){ try{
     if(passed.size) o.k=[...passed];
     o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice(), m:excl.m}, c:confirmHidePref?1:0, d:heroSynDelay, b:vibePref?1:0};
     if(swLast) o.s.q=swLast;
+    if(obsPref!=='search') o.s.o=obsPref;
     return o;
   }
   const b64u = u8 => { let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null, u8.subarray(i,i+0x8000));
@@ -3903,6 +4302,7 @@ window.BB_BOOT=(function(){ try{
              m:si.x.m==='ex'?'ex':'in'}; }   // sans mode : défaut
       for(const k of ['c','b']) if(si[k]!=null){ if(si[k]!==0 && si[k]!==1 && typeof si[k]!=='boolean') bad(); s[k]=!!si[k]; }
       if(si.d!=null){ if(typeof si.d!=='number') bad(); if(XF_HS.includes(si.d)) s.d=si.d; }
+      if(si.o!=null){ if(typeof si.o!=='string') bad(); if(OBS_OPTS.some(x=>x[0]===si.o)) s.o=si.o; }   // valeur inconnue : ignorée
       if(si.q!=null) s.q=swClean(si.q, true);   // mauvais type : code refusé ; valeur inconnue : ignorée
     }
     return {n, y, f, h, k, s};
@@ -3926,7 +4326,7 @@ window.BB_BOOT=(function(){ try{
     let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h)) & store(k('pass'),JSON.stringify(ps));
     if(mode!=='merge'){ const s={...XF_DEF, ...d.s};
       ok &= store(k('plats'),JSON.stringify(s.p)) & store(k('theme'),s.t) & store(k('view'),s.w) & store(k('excl'),JSON.stringify(s.x))
-        & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0');
+        & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0') & store(k('obs'),s.o);
       if(s.q) ok &= store(k('swq'),JSON.stringify(s.q)); else { try{ localStorage.removeItem(k('swq')); }catch(e){} }   // réponses du Swipe : celles du code, sinon aucune
     }
     return {f:f.length, h:h.length, p:ps.length, added, ok:!!ok};
@@ -3962,6 +4362,7 @@ window.BB_BOOT=(function(){ try{
         name=cur.name; r=xfWrite(curProf, d, v);   // remplacement : Ma liste, masqués et réglages seulement (prénom et année du profil gardés)
       }
       loadUserData(); render();
+      if(isLive){ migrateKeys(); syncCatalog(); }   // anciennes clés « type|titre » du code : converties ; plateformes du code : chargées
       if(isOpen('login')) closeOv('login');
       if(isOpen('xfer')) closeOv('xfer');
       const pl=x=>x>1?'s':'';
@@ -4068,7 +4469,8 @@ window.BB_BOOT=(function(){ try{
   const hashImp=takeHashImport();   // lien « #import=… » : l'import (confirmé) passe avant l'écran de création de profil
   if(!curProf && !hashImp){ renderLogin(); openOv('login'); }
   if(hashImp) xfImport(hashImp,'hash');
-  if(tmdbKey) goLive(false).then(ok=>{   // 1er lancement raté : on le dit (avant, seul l'onglet Profil l'indiquait)
+  $('catLoad').addEventListener('click',()=>showTab('profile'));   // indicateur de chargement : détail par plateforme dans Profil
+  if(tmdbKey) goLive().then(ok=>{   // 1er lancement raté : on le dit (avant, seul l'onglet Profil l'indiquait)
       if(!ok && !isLive) toast("⚠️ Catalogue live indisponible — sélection curée", "Réessayer", manualRefresh, 7000);
     }).catch(()=>{}).finally(()=>endBoot(true));   // filet : aucun squelette ne reste affiché
   else setStatus(`${DATA.length} titres (sélection curée) · ajoute une clé TMDB pour le catalogue live`);
