@@ -821,6 +821,11 @@ window.BB_BOOT=(function(){ try{
   .tbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:var(--accent2);
     color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;}
   .tbadge[hidden]{display:none;}
+  .tbadge.dot{min-width:10px;width:10px;height:10px;padding:0;top:6px;left:calc(50% + 9px);}
+  /* 3.10.0 : rappel de sauvegarde (Profil) */
+  .bakcard{margin:12px 16px 0;padding:14px 16px;border-radius:18px;border:1px solid var(--accent);background:var(--bg2);}
+  .bakcard b{display:block;font-size:15px;font-weight:800;} .bakcard small{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:var(--dim);}
+  .bakcard .bakbtns{display:flex;gap:8px;margin-top:12px;} .bakcard .bakbtns .pillbtn{flex:1;min-height:44px;}
   @media (min-width:700px){ .tabbar{left:50%;right:auto;transform:translateX(-50%);bottom:14px;width:min(480px,92vw);border-radius:22px;border:1px solid var(--border);padding:6px;}
     body{padding-bottom:110px;} }
   .installbar{bottom:calc(var(--tabh) + 12px + var(--sb));}
@@ -1099,7 +1104,7 @@ window.BB_BOOT=(function(){ try{
     <button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
     <button type="button" data-tab="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg><span>Découvrir</span></button>
     <button type="button" data-tab="list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Ma liste</span><b class="tbadge" id="listBadge" hidden></b></button>
-    <button type="button" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
+    <button type="button" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span><b class="tbadge dot" id="profDot" hidden></b></button>
   </nav>
 
   <!-- Détail -->
@@ -1168,8 +1173,11 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.9.1", APP_DATE = "2026-12-09";
+  const APP_VERSION = "3.10.0", APP_DATE = "2026-12-09";
   const CHANGELOG = [
+    ["3.10.0","2026-12-09",["💾 Sauvegarde facile : « M'envoyer ma sauvegarde » ouvre le menu de partage (mail, Drive, messagerie…) avec le fichier prêt",
+      "Rappel discret dans Profil quand ta liste a grandi sans sauvegarde, avec la date de la dernière",
+      "L'app demande au navigateur de ne pas effacer tes données tout seul"]],
     ["3.9.1","2026-12-09",["⭐ Notes IMDb : la note affichée vient de la source qui a le plus d'avis, IMDb le plus souvent",
       "Moins de « peu d'avis » et de titres « peu connus » à tort : les avis IMDb comptent aussi (surtout pour les films français)",
       "Notes mises à jour chaque mois, disponibles hors ligne",
@@ -1393,7 +1401,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
-  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint','obs'];   // tout ce qui est rangé par profil (suppression, transfert)
+  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint','obs','bak'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
   /* clés « type|titre|année » (3.9.0) : un film et une série du même nom ne sont pas confondus, ni deux films du même nom
@@ -1406,7 +1414,7 @@ window.BB_BOOT=(function(){ try{
   let favs = new Set(), tasteVer=0, hidVer=0;   // tasteVer : change à chaque modif. de Ma liste / des masqués (rangée « Pour toi »)
   const isFav = m => favs.size>0 && favs.has(fk(m));
   const saveFavs = () => { tasteVer++; return store(pkey('fav'),JSON.stringify([...favs])); };
-  function toggleFav(m){ if(isFav(m)) favs.delete(fk(m)); else favs.add(fk(m)); saveFavs(); updateFavChip(); syncHearts(m); }
+  function toggleFav(m){ if(isFav(m)) favs.delete(fk(m)); else { favs.add(fk(m)); askPersist(); } saveFavs(); updateFavChip(); syncHearts(m); }
   let sheetFavSync=null;   // posé par la fiche ouverte
   /* met à jour TOUS les cœurs de ce titre (grille, liste, carrousel, fiche), quelle que soit la vue d'où vient le changement */
   function syncHearts(m){
@@ -1414,7 +1422,7 @@ window.BB_BOOT=(function(){ try{
     document.querySelectorAll(`[data-fav="${sel}"]`).forEach(b=>{ b.classList.toggle('on',on); b.textContent=on?'♥':'♡'; b.setAttribute('aria-pressed',on); });
     if(sheetFavSync) sheetFavSync(k);
   }
-  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; tasteVer++; scheduleFY(); }
+  function updateFavChip(){ const b=$('listBadge'); b.textContent=favs.size>99?'99+':favs.size; b.hidden=!favs.size; dirty.list=dirty.home=true; tasteVer++; scheduleFY(); bakDot(); }
 
   /* ---- FILTRES PERMANENTS (par profil) : genres à ne jamais afficher + langues originales ----
      Langues, 2 modes (m) : « in » = afficher seulement les langues cochées, « ex » = exclure les langues cochées.
@@ -3441,6 +3449,7 @@ window.BB_BOOT=(function(){ try{
     try{ const s=JSON.parse(localStorage.getItem(pkey('plats'))||"null");
       if(Array.isArray(s)){ const v=s.filter(p=>PLAT[p]); if(v.length) platSel=new Set(v); } }catch(e){}
     try{ theme=localStorage.getItem(pkey('theme'))||''; }catch(e){}
+    loadBak();
     try{ const v=localStorage.getItem(pkey('obs')); obsPref = OBS_OPTS.some(o=>o[0]===v) ? v : 'search'; }catch(e){ obsPref='search'; }
     state.obs=false;
     try{ const v=localStorage.getItem(pkey('view')); if(v==='grid'||v==='list') state.view=v; }catch(e){}
@@ -4107,6 +4116,8 @@ window.BB_BOOT=(function(){ try{
       <div class="pcard"><span class="avatar">${p?esc(p.name[0].toUpperCase()):'👤'}</span>
         <div><div class="pn">${p?esc(p.name):'Invité'}</div><div class="py">${p?`${p.year?`Né·e en ${p.year} · `:''}${profiles.length} profil${profiles.length>1?'s':''} sur cet appareil`:''}</div></div>
         <button type="button" class="pillbtn" data-act="switch">Changer</button></div>
+      ${bakDue()?`<div class="bakcard" id="bakCard"><b>💾 Pense à sauvegarder ton profil</b><small>${bakSub()}. Ta liste et tes réglages ne sont rangés que sur cet appareil : si le navigateur efface ses données, tout est perdu.</small>
+        <div class="bakbtns"><button type="button" class="pillbtn" data-act="bak">Sauvegarder</button><button type="button" class="pillbtn ghost" data-act="baklater">Plus tard</button></div></div>`:''}
       <section class="sgroup"><h4>Catalogues à afficher</h4><div class="slist">
         ${Object.entries(PLAT).map(([k,l])=>`<div class="srowx"><span class="plogo ${k}">${l[0]}</span><span class="tx"><b>${l}</b><small>${cnt(k)}${PARTIAL[k]?' · <span class="part">Catalogue partiel</span>':''}</small>
             <small class="ld" data-load="${k}" hidden><span class="pl"></span><span class="pbar"><i></i></span></small></span>
@@ -4131,7 +4142,7 @@ window.BB_BOOT=(function(){ try{
           ${passed.size?`<button type="button" class="pillbtn ghost" id="passReset" style="padding:9px 12px;font-size:12.5px">Remettre à zéro</button>`:''}</div>
       </div></section>
       <section class="sgroup"><h4>Mes données</h4><div class="slist">
-        ${row('📦','Transférer mes données','Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
+        ${row('📦','Transférer mes données',p?`${bakSub()} · vers un autre téléphone, ou en sauvegarde`:'Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${(!isStandalone() && !installedNow) ? row('📲','Installer l\'app', installEvt ? 'Ajoute BingeBuddy à ton écran d\'accueil, comme une vraie app' : isIOSDevice() ? 'Sur ton écran d\'accueil, en 3 étapes' : 'Depuis le menu de ton navigateur','<span class="chev">›</span>','data-act="install"') : ''}
@@ -4170,6 +4181,8 @@ window.BB_BOOT=(function(){ try{
     else if(k==='excl') openExcl();
     else if(k==='install') installApp();
     else if(k==='xfer') openXfer();
+    else if(k==='bak') bakSend();
+    else if(k==='baklater'){ bak.s=Date.now()+BAK_SNOOZE*864e5; store(pkey('bak'),JSON.stringify(bak)); bakUI(); toast(`D'accord, je te le rappelle dans ${BAK_SNOOZE} jours`); }
   });
 
   /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
@@ -4446,6 +4459,52 @@ window.BB_BOOT=(function(){ try{
   const xfFileName = () => { const p=curProfile(), d=new Date(), z=x=>String(x).padStart(2,'0');
     const slug=(p?p.name:'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'profil';
     return `bingebuddy-${slug}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`; };
+  /* ---- sauvegarde (3.10.0) : rappel, envoi du fichier par le menu de partage, stockage protégé. Toujours sans serveur.
+     orq_p_<id>_bak = {t : date de la dernière sauvegarde, n : favoris + masqués ce jour-là, s : rappel remis à plus tard jusqu'à}
+     Rappel (carte dans Profil + point sur l'onglet) : au moins BAK_MIN titres, et jamais sauvegardé, ou BAK_NEW titres de plus,
+     ou un changement depuis plus de BAK_DAYS jours. ---- */
+  const BAK_DAYS=30, BAK_NEW=10, BAK_MIN=5, BAK_SNOOZE=7;
+  let bak={};
+  function loadBak(){ const b=loadJSON(pkey('bak'),{},isObj); bak={}; for(const k of ['t','n','s']) if(typeof b[k]==='number' && isFinite(b[k]) && b[k]>=0) bak[k]=b[k]; }
+  const bakSize = () => favs.size+hidden.size;
+  function bakDue(){
+    if(!curProf || bakSize()<BAK_MIN || bak.s>Date.now()) return false;
+    if(!bak.t) return true;
+    const n=bak.n||0;
+    return bakSize()-n>=BAK_NEW || (bakSize()!==n && Date.now()-bak.t>BAK_DAYS*864e5);
+  }
+  const bakSub = () => bak.t ? `Dernière sauvegarde : ${ago(bak.t)}` : 'Jamais sauvegardé';
+  function bakDot(){ const d=$('profDot'); if(d) d.hidden=!bakDue(); }
+  function bakUI(){ bakDot(); dirty.profile=true; if(tab==='profile') renderProfile(); const x=document.querySelector('#xferBox [data-xf="bak"] small'); if(x) x.textContent=`Mail, Drive, messagerie… · ${bakSub()}`; }
+  function bakDone(){ bak={t:Date.now(), n:bakSize()}; store(pkey('bak'),JSON.stringify(bak)); bakUI(); askPersist(); }
+  async function bakSend(){   // le fichier de sauvegarde par le menu de partage du téléphone ; sinon (ordinateur, type refusé) téléchargement
+    const name=xfFileName(), json=JSON.stringify({app:"BingeBuddy", ...xfPayload()});
+    try{
+      for(const [n,type] of [[name,'application/json'],[name.replace(/\.json$/,'.txt'),'text/plain']]){   // certains navigateurs ne partagent pas les .json
+        const f=new File([json], n, {type});
+        if(!(navigator.canShare && navigator.canShare({files:[f]}))) continue;
+        try{ await navigator.share({files:[f], title:"Sauvegarde BingeBuddy", text:`Sauvegarde BingeBuddy de ${curProfile().name}. Pour la reprendre : Profil › Transférer mes données › Ouvrir un fichier.`});
+          bakDone(); toast("💾 Sauvegarde envoyée"); return; }
+        catch(e){ if(e && e.name==='AbortError') return; break; }   // annulé : rien ; autre échec : téléchargement
+      }
+    }catch(e){}
+    xfSave();
+  }
+  /* stockage protégé : on demande au navigateur de ne pas effacer nos données tout seul quand la place manque
+     (accordé sans question par Chrome à une app installée ou souvent utilisée ; Firefox pose la question) */
+  let persistState=null, persistAsked=false;
+  function persistUI(){ const e=$('xfPersist'); if(!e) return;
+    e.hidden=persistState==null;
+    e.textContent = persistState ? "🔒 Le navigateur s'est engagé à ne pas effacer tes données tout seul."
+      : "⚠️ Le navigateur peut effacer tes données s'il manque de place : installe l'app, et sauvegarde de temps en temps."; }
+  async function askPersist(){
+    try{ const st=navigator.storage; if(!st || !st.persisted) return;
+      persistState=await st.persisted();
+      if(!persistState && !persistAsked && st.persist){ persistAsked=true; persistState=await st.persist(); }
+    }catch(e){}
+    persistUI();
+  }
+  try{ if(navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(v=>{ persistState=v; persistUI(); },()=>{}); }catch(e){}
   function renderXfer(){
     const p=curProfile(), N=favs.size, M=hidden.size, K=passed.size;
     const row=(ic,title,sub,act)=>`<button type="button" class="srowx" data-xf="${act}"><span class="ic">${ic}</span><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="chev">›</span></button>`;
@@ -4453,8 +4512,10 @@ window.BB_BOOT=(function(){ try{
       <div class="swtop"><h2>📦 Transférer mes données</h2><button class="close" id="xfClose" aria-label="Fermer">✕</button></div>
       <div class="setup">
         <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M})${K?`, passés en Swipe (${K})`:''} et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
+        <p class="xfnote" id="xfPersist" hidden></p>
         ${p?`<section class="sgroup"><h4>Envoyer</h4><div class="slist">
-          ${row('🔗','Partager le lien',"À ouvrir sur l'autre téléphone",'share')}
+          ${row('📤',"M'envoyer ma sauvegarde",`Mail, Drive, messagerie… · ${bakSub()}`,'bak')}
+        ${row('🔗','Partager le lien',"À ouvrir sur l'autre téléphone",'share')}
           ${row('📋','Copier le code','À coller dans « Coller un code » sur l\'autre téléphone','copy')}
           ${row('💾','Enregistrer un fichier',esc(xfFileName()),'save')}
         </div></section>`:''}
@@ -4474,6 +4535,7 @@ window.BB_BOOT=(function(){ try{
       let t=''; try{ t=await fl.text(); }catch(_){ xfErr("Ce fichier n'est pas valide"); return; }
       xfImport(t,'file');
     });
+    persistUI();
   }
   function openXfer(){
     renderXfer(); openOv('xfer');
@@ -4482,7 +4544,7 @@ window.BB_BOOT=(function(){ try{
   async function xfShare(){
     const url=location.href.split('#')[0]+'#import='+await xfCode;
     if(navigator.share){
-      try{ await navigator.share({title:"BingeBuddy · mes données", text:`Profil BingeBuddy de ${curProfile().name} : ouvre ce lien pour l'importer`, url}); return; }
+      try{ await navigator.share({title:"BingeBuddy · mes données", text:`Profil BingeBuddy de ${curProfile().name} : ouvre ce lien pour l'importer`, url}); bakDone(); return; }
       catch(e){ if(e && e.name==='AbortError') return; }   // annulé : rien à dire ; autre échec -> copie
     }
     try{ await copyText(url); toast("🔗 Lien copié : colle-le sur l'autre téléphone"); }
@@ -4493,7 +4555,7 @@ window.BB_BOOT=(function(){ try{
     const a=document.createElement('a'), u=URL.createObjectURL(blob);
     a.href=u; a.download=xfFileName(); a.rel='noopener'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(u), 30000);
-    toast("💾 Fichier enregistré");
+    toast("💾 Fichier enregistré"); bakDone();
   }
   let xfSharing=false;
   $('xferBox').addEventListener('click',async e=>{
@@ -4504,6 +4566,7 @@ window.BB_BOOT=(function(){ try{
     if(k==='share'){ if(xfSharing) return; xfSharing=true; try{ await xfShare(); } finally { xfSharing=false; } }
     else if(k==='copy'){ try{ await copyText(await xfCode); toast("📋 Code copié"); }catch(_){ toast("Impossible de copier le code"); } }
     else if(k==='save') xfSave();
+    else if(k==='bak') await bakSend();
     else if(k==='paste'){ const box=$('xfPaste'); box.hidden=!box.hidden; xfErr(''); if(!box.hidden) setTimeout(()=>{ try{ $('xfCode').focus(); }catch(_){} },30); }
     else if(k==='open'){ xfErr(''); $('xfFile').click(); }
   });

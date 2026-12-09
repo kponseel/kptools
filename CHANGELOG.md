@@ -8,6 +8,18 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.10.0 — 9 décembre 2026
+Sauvegarde facile du profil, toujours sans serveur.
+- **« M'envoyer ma sauvegarde »** (Profil › Transférer mes données, et bouton du rappel) : le fichier de sauvegarde part par le
+  menu de partage du téléphone (mail, Drive, messagerie…). Navigateur qui ne partage pas les `.json` : même contenu en `.txt`
+  (l'import l'accepte). Pas de menu de partage (ordinateur) : téléchargement, comme « Enregistrer un fichier ».
+- **Rappel** : une carte en haut du Profil et un point sur l'onglet quand il y a au moins 5 titres (favoris + masqués) et que
+  le profil n'a jamais été sauvegardé, ou a 10 titres de plus, ou a changé depuis plus de 30 jours. « Plus tard » le repousse
+  de 7 jours. La ligne « Transférer mes données » indique la date de la dernière sauvegarde (`orq_p_<id>_bak`, par profil,
+  non transféré). Comptent comme sauvegarde : l'envoi du fichier, son enregistrement, le partage du lien.
+- **Stockage protégé** : au premier favori et à chaque sauvegarde, l'app demande au navigateur de ne pas effacer ses données
+  quand la place manque (`navigator.storage.persist()`). L'écran de transfert indique si c'est accordé.
+
 ## 3.9.1 — 9 décembre 2026
 Notes IMDb dans l'app.
 - **`ratings.json`** (publié le 4 de chaque mois par `tools/imdb-ratings.mjs` : environ 21 900 titres notés sur 22 700) est lu
