@@ -1168,8 +1168,14 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.8.1", APP_DATE = "2026-12-08";
+  const APP_VERSION = "3.9.0", APP_DATE = "2026-12-09";
   const CHANGELOG = [
+    ["3.9.0","2026-12-09",["📚 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, plus seulement les mieux notés",
+      "8 services : HBO Max, Canal+, Paramount+, Apple TV+ et Ciné+ OCS s'ajoutent à Netflix, Prime Video et Disney+ (Profil › Catalogues à afficher)",
+      "Nouveau profil : deux questions de bienvenue, tes abonnements et les genres que tu ne regardes jamais",
+      "Titres peu connus (moins de 10 avis) : affichés seulement si tu les cherches, réglable dans Profil › Filtres permanents",
+      "Un favori qui quitte tous tes services reste dans Ma liste, marqué « Plus disponible »",
+      "Deux titres de même nom ne se confondent plus (ta liste est convertie automatiquement)"]],
     ["3.8.1","2026-12-08",["Périodes de sortie par décennies entières, sans chevauchement : 2020 à aujourd'hui, 2010 – 2019, 2000 – 2009… (roulette du Swipe et filtre « Sortie » de Découvrir)"]],
     ["3.8.0","2026-12-08",["💘 Swipe guidé : « Trouve ton film ou ta série de ce soir », trois questions simples (humeur, film ou série, période) puis les cartes",
       "Passer n'est plus masquer : ✕ veut dire « pas ce soir », le titre reste visible ailleurs ; 🚫 pour ne plus jamais le voir",
