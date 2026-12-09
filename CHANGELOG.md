@@ -18,6 +18,9 @@ Notes IMDb dans l'app.
 - **Hors ligne** : le service worker garde le fichier (réseau d'abord, comme la page). Fichier absent ou illisible : notes
   TMDB seules, comme avant.
 - **Profil** : le pied de page indique la date des notes et la mention demandée par IMDb.
+- **Moins de redessins pendant le chargement en arrière-plan** : après une mise à jour qui ne change rien (mêmes titres,
+  mêmes valeurs), aucun écran n'est redessiné ; au premier chargement, l'Accueil est dessiné pour les deux dernières années
+  puis une seule fois à la fin, au lieu d'une fois par étape (Découvrir continue de suivre chaque étape).
 
 ## 3.9.0 — 9 décembre 2026
 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, sur 8 services.

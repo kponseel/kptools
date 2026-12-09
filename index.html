@@ -1172,7 +1172,8 @@ window.BB_BOOT=(function(){ try{
   const CHANGELOG = [
     ["3.9.1","2026-12-09",["⭐ Notes IMDb : la note affichée vient de la source qui a le plus d'avis, IMDb le plus souvent",
       "Moins de « peu d'avis » et de titres « peu connus » à tort : les avis IMDb comptent aussi (surtout pour les films français)",
-      "Notes mises à jour chaque mois, disponibles hors ligne"]],
+      "Notes mises à jour chaque mois, disponibles hors ligne",
+      "Chargement du catalogue en arrière-plan : l'écran ne se redessine plus pour rien"]],
     ["3.9.0","2026-12-09",["📚 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, plus seulement les mieux notés",
       "8 services : HBO Max, Canal+, Paramount+, Apple TV+ et Ciné+ OCS s'ajoutent à Netflix, Prime Video et Disney+ (Profil › Catalogues à afficher)",
       "Nouveau profil : deux questions de bienvenue, tes abonnements et les genres que tu ne regardes jamais",
@@ -3098,7 +3099,7 @@ window.BB_BOOT=(function(){ try{
     if(!isLive) return true;   // catalogue pas encore là : setFields posera les notes
     for(const m of DATA) applyImdb(m);
     for(const m of GONE.values()) applyImdb(m);
-    catSigV++; reindex(); dirty.home=dirty.list=dirty.profile=true;
+    catSigV++; catSum=catChecksum(); reindex(); dirty.home=dirty.list=dirty.profile=true;
     if(tab==='discover') render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
     return true;
   }
@@ -3172,7 +3173,7 @@ window.BB_BOOT=(function(){ try{
         try{ ok=await runJob(j,gmap); }catch(e){}
         jqKeys.delete(j.key); const L=LD[j.p]; if(L){ L.done++; if(!ok) L.fail++; }
         if(!ok){ catOk=false; catFails++; } changed=true;
-        if(j.miss && --LEFT[grp(j.tr)]===0){ dropTeaser(); applyCatalog(); changed=false; }   // une étape du 1er chargement est là : affichée
+        if(j.miss && --LEFT[grp(j.tr)]===0){ dropTeaser(); applyCatalog(false, grp(j.tr)>0); changed=false; }   // une étape du 1er chargement est là : affichée
         showLoad(); } };
       await Promise.all([work(),work(),work()]);
     }catch(e){   // genres introuvables (réseau coupé) : la file est abandonnée, nouvel essai plus tard
@@ -3181,6 +3182,7 @@ window.BB_BOOT=(function(){ try{
       catBusy=false;
       if(!JQ.length){ for(const p in LD) delete LD[p]; LEFT.fill(0); }
       if(changed) applyCatalog();
+      if(homeDefer){ homeDefer=false; dirty.home=true; if(tab==='home') renderTab('home'); }   // Accueil : redessiné une fois, à la fin
       if(REC.size && wantedPlats().every(platComplete)) catDone();
       showLoad(); setStatus(liveStatus(), isLive?'live':''); syncStatus();
     }
@@ -3247,14 +3249,32 @@ window.BB_BOOT=(function(){ try{
   }
   /* catalogue affiché : tranches fusionnées (ou l'ancien catalogue en attendant la 1re tranche) ;
      on dessine la vue affichée, Découvrir suit dès que le navigateur est libre */
-  function applyCatalog(all){   // all : tout dessiner tout de suite (1res pages du 1er lancement : quelques dizaines de titres)
+  /* 3.9.1 : moins de redessins pendant le chargement en arrière-plan (affiches rechargées pour rien, écran qui bouge).
+     - catalogue identique après une mise à jour (mêmes titres, même ordre, mêmes valeurs) : rien n'est redessiné ;
+     - étapes anciennes du 1er chargement (avant les 2 dernières années) : Découvrir suit, l'Accueil attend la fin (homeDefer). */
+  let catSum=null, homeDefer=false;
+  function catChecksum(){
+    let h=DATA.length*31+GONE.size;
+    for(let i=0;i<DATA.length;i++){ const m=DATA[i];
+      let x=(m.id|0) + ((m.rating*10)|0)*7 + (m.votes|0) + ((m.pop*10)|0) + (m.ym|0)*3 + (m.year|0) + (m.iv|0);
+      for(const q of m.plats) x+=(PORDER[q]+1)*131;
+      for(const str of [m.t, m.genre, m.lang, m.poster]) if(str) for(let k=0;k<str.length;k++) x=(x*31+str.charCodeAt(k))|0;
+      h=(h*33+x)|0; }
+    return h;
+  }
+  function applyCatalog(all, noHome){   // all : tout dessiner tout de suite (1res pages du 1er lancement : quelques dizaines de titres)
     const t0=performance.now();
     bootOver();
     if(REC.size) buildCatalog(); else if(oldItems){ DATA=mergeCatalog(oldItems); GONE=new Map(); } else return;
+    const sum=catChecksum(), same=isLive && sum===catSum; catSum=sum;
     isLive = true;
-    reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
-    dirty.home=dirty.list=dirty.profile=true;
-    if(tab==='discover' || all) render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    if(!same){
+      reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
+      dirty.list=dirty.profile=true;
+      if(noHome && tab==='home' && !all){ homeDefer=true; discoverPending=true; idle(ensureDiscover); }
+      else { if(noHome) homeDefer=true; else dirty.home=true;
+        if(tab==='discover' || all){ const dh=dirty.home; render(); if(noHome) dirty.home=dh; } else { renderTab(tab); discoverPending=true; idle(ensureDiscover); } }
+    }
     setStatus(liveStatus(), 'live'); showLoad();
     scheduleArr();   // « Arrivés cette semaine » : relevé en temps libre
     try{ performance.measure('bb-catalogue',{start:t0}); }catch(e){}
