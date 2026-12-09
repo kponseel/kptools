@@ -932,6 +932,14 @@ window.BB_BOOT=(function(){ try{
   @keyframes pageOut{to{opacity:0;transform:translateY(40px);}}
   .dwrap{max-width:720px;margin:0 auto;}
   .dhero{position:relative;height:min(62vw,420px);min-height:250px;background:var(--g);overflow:hidden;touch-action:pan-y;}
+  .ov.page .box{touch-action:pan-y pinch-zoom;}   /* 3.11.0 : le glisser gauche / droite change de fiche (les rangées internes gardent leur défilement) */
+  .dnav{display:none;position:absolute;top:50%;z-index:4;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;color:#fff;font-size:24px;line-height:1;
+    background:rgba(10,6,24,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);align-items:center;justify-content:center;}
+  .dnav.prev{left:14px;} .dnav.next{right:14px;}
+  @media (hover:hover) and (pointer:fine){ .dnav{display:flex;} .dnav[hidden]{display:none;} }   /* souris : flèches ; au doigt : on glisse */
+  .dnavhint{position:absolute;left:50%;top:calc(66px + var(--st));z-index:4;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font-size:12.5px;font-weight:700;color:#fff;
+    padding:7px 13px;border-radius:999px;background:rgba(10,6,24,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:navHint 3.6s ease both;}
+  @keyframes navHint{0%{opacity:0;}12%,80%{opacity:1;}100%{opacity:0;}}
   .dhero .pimg,.dhero .bimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;}
   .dhero .bimg{opacity:0;transition:opacity .4s;} .dhero .bimg.on{opacity:1;}
   .dhero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,6,24,.35) 0%,transparent 30%,transparent 55%,var(--bg) 100%);pointer-events:none;}
@@ -1174,8 +1182,11 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.10.0", APP_DATE = "2026-12-09";
+  const APP_VERSION = "3.11.0", APP_DATE = "2026-12-09";
   const CHANGELOG = [
+    ["3.11.0","2026-12-09",["👉 Fiche : glisse à gauche ou à droite pour passer au titre suivant ou précédent de la liste, sans revenir en arrière",
+      "Sur ordinateur : flèches ‹ › sur la fiche et touches ← → du clavier",
+      "En fermant la fiche, la rangée est déjà sur le dernier titre vu"]],
     ["3.10.0","2026-12-09",["💾 Sauvegarde facile : « M'envoyer ma sauvegarde » ouvre le menu de partage (mail, Drive, messagerie…) avec le fichier prêt",
       "Rappel discret dans Profil quand ta liste a grandi sans sauvegarde, avec la date de la dernière",
       "L'app demande au navigateur de ne pas effacer tes données tout seul",
@@ -2039,7 +2050,7 @@ window.BB_BOOT=(function(){ try{
       toast(on?`❤️ Ajouté à ta liste`:`Retiré de ta liste`);
       if(state.favOnly && !on) render(); return; }
     const item = e.target.closest('[data-uid]');
-    if(item) openSheet(byUid.get(item.dataset.uid)||byTitle(item.dataset.t));
+    if(item) openSheet(byUid.get(item.dataset.uid)||byTitle(item.dataset.t), filtered);
   });
   resultsEl.addEventListener('keydown', e=>{   // tuiles accessibles au clavier
     if((e.key==='Enter'||e.key===' ') && e.target.matches('[data-uid]')){ e.preventDefault(); e.target.click(); }
@@ -2135,6 +2146,8 @@ window.BB_BOOT=(function(){ try{
   document.querySelectorAll('.ov .back[data-close]').forEach(b=>b.addEventListener('click',e=>closeOv(e.target.closest('.ov').id)));
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){ if(closeTop(false)) e.preventDefault(); return; }
+    if(topOv()==='sheet' && !e.altKey && !e.ctrlKey && !e.metaKey && (e.key==='ArrowRight' || e.key==='ArrowLeft')){   // fiche : titre suivant / précédent
+      if(sheetGo(e.key==='ArrowRight'?1:-1)) e.preventDefault(); return; }
     if(topOv()==='swipe' && topCard && !e.altKey && !e.ctrlKey && !e.metaKey){
       if(e.key==='ArrowRight'){ e.preventDefault(); trigger('like'); }
       else if(e.key==='ArrowLeft'){ e.preventDefault(); trigger('nope'); }
@@ -2268,9 +2281,34 @@ window.BB_BOOT=(function(){ try{
   /* ---- fiche plein écran ---- */
   const kfmt = n => n>=1e6 ? (n/1e6).toFixed(1).replace('.0','').replace('.',',')+' M' : n>=1000 ? Math.round(n/100)/10+' k' : String(n);
   const IMG = (size,path) => path ? `https://image.tmdb.org/t/p/${size}${path}` : "";
-  function openSheet(m){
+  /* 3.11.0 : seq = liste d'où vient la fiche (rangée, grille, Ma liste, carrousel) : glisser à gauche / droite (ou ← → au clavier,
+     flèches à la souris) passe au titre suivant / précédent sans revenir en arrière. Sans seq (Swipe, « Une autre idée ») : pas de navigation. */
+  let sheetSeq=null, sheetRail=null, sheetCur=null, navBusy=false;
+  const NAVKEY="orq_nav_hint";   // aide du geste : montrée 3 fois au plus, plus jamais après un premier passage réussi
+  const domSeq = it => { const c=it.closest('.rscroll')||it.parentElement, out=[], seen=new Set();
+    c.querySelectorAll('[data-uid]').forEach(el=>{ const m=byUid.get(el.dataset.uid); if(m && !seen.has(m)){ seen.add(m); out.push(m); } }); return out; };
+  const sheetStep = dir => { if(!sheetSeq) return null; const i=sheetSeq.indexOf(sheetCur); return i<0 ? null : (sheetSeq[i+dir]||null); };
+  function sheetGo(dir){
+    const n=sheetStep(dir); if(!n || navBusy || topOv()!=='sheet') return false;
+    const box=$('sheetBox'), seq=sheetSeq, rail=sheetRail;
+    try{ localStorage.setItem(NAVKEY,'9'); }catch(e){}
+    const swap=()=>{ navBusy=false; if(!isOpen('sheet')) return;
+      openSheet(n, seq, rail);
+      if(rail && rail.isConnected){ const el=rail.querySelector(`[data-uid="${cssEsc(uidOf(n))}"]`);   // la rangée d'origine suit : au retour, on est sur le bon titre
+        if(el){ const r=el.getBoundingClientRect(), R=rail.getBoundingClientRect(); rail.scrollLeft+=r.left-R.left-(R.width-r.width)/2; } }
+      if(REDUCED) return;
+      box.style.transition='none'; box.style.transform=`translateX(${dir*26}%)`; box.style.opacity='0'; void box.offsetWidth;
+      box.style.transition='transform .22s cubic-bezier(.2,.8,.25,1),opacity .18s ease'; box.style.transform=''; box.style.opacity='';
+    };
+    if(REDUCED){ swap(); return true; }
+    navBusy=true; box.style.transition='transform .13s ease-in,opacity .13s ease-in'; box.style.transform=`translateX(${-dir*60}%)`; box.style.opacity='0';
+    setTimeout(swap,130); return true;
+  }
+  function openSheet(m, seq, rail){
     if(!m)return;
     const box=$('sheetBox');
+    sheetSeq = Array.isArray(seq) && seq.length>1 && seq.includes(m) ? seq : null; sheetRail = sheetSeq ? rail||null : null; sheetCur=m;
+    box.style.opacity='';
     box.dataset.cur=uidOf(m);
     const favLbl = () => isFav(m) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
     const chips=[typeLabel(m), ...catShort(m), m.lang?langLabel(m.lang):null].filter(Boolean);
@@ -2285,6 +2323,7 @@ window.BB_BOOT=(function(){ try{
           <button type="button" id="sFavTop" class="${isFav(m)?'on':''}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
         </div>
         <a class="dplay" href="${ytUrl(m)}" target="_blank" rel="noopener" aria-label="Voir la bande-annonce">▶</a>
+        ${sheetSeq?`<button type="button" class="dnav prev" id="sPrev" aria-label="Titre précédent"${sheetStep(-1)?'':' hidden'}>‹</button><button type="button" class="dnav next" id="sNext" aria-label="Titre suivant"${sheetStep(1)?'':' hidden'}>›</button>`:''}
       </div>
       <div class="dbody">
         <div class="ddate" id="sDate">${m.year||''}</div>
@@ -2311,6 +2350,10 @@ window.BB_BOOT=(function(){ try{
       </div>`;
     box.scrollTop=0;
     const hero=$('sHero');
+    if(sheetSeq){ $('sPrev').onclick=()=>sheetGo(-1); $('sNext').onclick=()=>sheetGo(1);
+      let seen=0; try{ seen=+localStorage.getItem(NAVKEY)||0; }catch(e){}
+      if(SW_TOUCH && seen<3){ try{ localStorage.setItem(NAVKEY,String(seen+1)); }catch(e){}
+        const h=document.createElement('span'); h.className='dnavhint'; h.textContent='‹  Glisse pour changer de titre  ›'; hero.appendChild(h); setTimeout(()=>h.remove(),3600); } }
     loadHeadPoster(hero, m);
     const setBackdrop = path => { if(!path || hero.querySelector('.bimg')) return;   // image de fond (paysage) par-dessus l'affiche
       const im=new Image(); im.className='bimg'; im.alt=''; im.decoding='async'; im.onload=()=>im.classList.add('on'); im.onerror=()=>im.remove();
@@ -2382,14 +2425,32 @@ window.BB_BOOT=(function(){ try{
     // pendant le glisser, on bloque le défilement natif : sinon Chrome lance un défilement « par inertie »
     // et l'appui suivant de l'utilisateur sert seulement à l'arrêter (le clic est perdu)
     box.addEventListener('touchmove',e=>{ if(y0!=null && dy>0 && e.cancelable) e.preventDefault(); },{passive:false});   // vers le haut : la page défile normalement
-    box.addEventListener('pointermove',e=>{ if(y0==null || e.pointerId!==pid) return; dy=Math.max(0,e.clientY-y0); if(dy>3) box.style.transform=`translateY(${dy}px)`; });
-    const end=e=>{ if(y0==null || (e && e.pointerId!==pid)) return; y0=null; box.style.transition='transform .22s ease';
+    box.addEventListener('pointermove',e=>{ if(y0==null || e.pointerId!==pid || box._hx) return; dy=Math.max(0,e.clientY-y0); if(dy>3) box.style.transform=`translateY(${dy}px)`; });
+    const end=e=>{ if(y0==null || (e && e.pointerId!==pid)) return; y0=null; if(box._hx) return;   // geste horizontal en cours (fiche suivante) : il gère la suite
+      box.style.transition='transform .22s ease';
       if(dy>90){ ov.classList.add('dragged'); box.style.transform='translateY(110%)'; closeOv(id); }
       else box.style.transform='';
     };
     box.addEventListener('pointerup',end); box.addEventListener('pointercancel',end);
   }
   dragToClose('sheet','.dhero'); dragToClose('filters','.swtop,.grab');
+  /* fiche : glisser à gauche = titre suivant, à droite = précédent (au doigt ; la fiche suit le doigt, résiste en bout de liste) */
+  { const box=$('sheetBox'); let x0=null, y0=0, dx=0, pid=null, lock=false, t0=0;
+    const scrollsX = el => { const c=el.closest('.dchips,.dcast'); return !!c && c.scrollWidth>c.clientWidth+2; };   // rangées qui défilent déjà de côté
+    box.addEventListener('pointerdown',e=>{ box._hx=false;
+      if(e.pointerType==='mouse' || !e.isPrimary || !sheetSeq || navBusy || scrollsX(e.target)) return;
+      x0=e.clientX; y0=e.clientY; dx=0; lock=false; pid=e.pointerId; t0=e.timeStamp; });
+    box.addEventListener('pointermove',e=>{ if(x0==null || e.pointerId!==pid) return;
+      const ax=e.clientX-x0, ay=e.clientY-y0;
+      if(!lock){ if(Math.abs(ax)>12 && Math.abs(ax)>Math.abs(ay)*1.4){ lock=true; box._hx=true; box.style.transition='none'; }
+        else { if(Math.abs(ay)>12) x0=null; return; } }   // geste vertical : défilement ou fermeture, pas pour nous
+      dx=ax; box.style.transform=`translateX(${sheetStep(dx<0?1:-1)?dx:dx*.22}px)`; });
+    const end=e=>{ if(x0==null || e.pointerId!==pid) return; x0=null; if(!lock) return;
+      const dir=dx<0?1:-1, quick=Math.abs(dx)>28 && e.timeStamp-t0<260;
+      if(e.type==='pointerup' && (Math.abs(dx)>80 || quick) && sheetGo(dir)) return;
+      box.style.transition='transform .2s ease'; box.style.transform=''; };
+    box.addEventListener('pointerup',end); box.addEventListener('pointercancel',end);
+  }
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
 
   /* ====================== SWIPE GUIDÉ : 3 questions puis les cartes ======================
@@ -4026,7 +4087,7 @@ window.BB_BOOT=(function(){ try{
       addHidden(m); buzz(12); heroKeepIdx=i; render();
       toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav&&!isFav(m)) toggleFav(m); heroKeepIdx=i; render(); });
       })(); return; }
-    openSheet(heroItems[i]);
+    openSheet(heroItems[i], heroItems);
   });
   /* ordinateur : flèches ← → du clavier sur le carrousel (Accueil, aucune fenêtre ouverte, pas en train d'écrire) */
   document.addEventListener('keydown',e=>{
@@ -4053,7 +4114,7 @@ window.BB_BOOT=(function(){ try{
     if(e.target.closest('[data-fyswipe]')){ openSwipeMode(); return; }
     const ar=e.target.closest('[data-scroll]');
     if(ar){ const sc=ar.parentElement.querySelector('.rscroll'); sc.scrollBy({left:+ar.dataset.scroll*sc.clientWidth*0.85,behavior:REDUCED?'auto':'smooth'}); return; }
-    const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
+    const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t), domSeq(it), it.closest('.rscroll'));
   });
   /* « Voir tout » : ouvre Découvrir avec les filtres de la rangée */
   function seeAll(key){
@@ -4106,7 +4167,7 @@ window.BB_BOOT=(function(){ try{
     if(fb){ e.stopPropagation(); const m=byUid.get((fb.closest('[data-uid]')||{}).dataset.uid)||byKey(fb.dataset.fav); if(!m) return;
       toggleFav(m); buzz(isFav(m)?15:10); renderList();
       toast(`Retiré de ta liste`,"Annuler",()=>{ if(!isFav(m)) toggleFav(m); renderList(); }); return; }
-    const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t));
+    const it=e.target.closest('[data-uid]'); if(it) openSheet(byUid.get(it.dataset.uid)||byTitle(it.dataset.t), domSeq(it), it.closest('.rscroll'));
   });
 
   /* ====================== PROFIL / RÉGLAGES ====================== */
