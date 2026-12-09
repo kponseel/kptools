@@ -19,6 +19,8 @@ Sauvegarde facile du profil, toujours sans serveur.
   non transféré). Comptent comme sauvegarde : l'envoi du fichier, son enregistrement, le partage du lien.
 - **Stockage protégé** : au premier favori et à chaque sauvegarde, l'app demande au navigateur de ne pas effacer ses données
   quand la place manque (`navigator.storage.persist()`). L'écran de transfert indique si c'est accordé.
+- **Bienvenue, genres** : l'écran devient « 🎬 Tes genres ». Tous les genres sont cochés ; on décoche ceux qu'on ne regarde
+  jamais (avant : on cochait ceux à masquer). Au moins un genre reste coché.
 
 ## 3.9.1 — 9 décembre 2026
 Notes IMDb dans l'app.

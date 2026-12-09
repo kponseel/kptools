@@ -1177,7 +1177,8 @@ window.BB_BOOT=(function(){ try{
   const CHANGELOG = [
     ["3.10.0","2026-12-09",["💾 Sauvegarde facile : « M'envoyer ma sauvegarde » ouvre le menu de partage (mail, Drive, messagerie…) avec le fichier prêt",
       "Rappel discret dans Profil quand ta liste a grandi sans sauvegarde, avec la date de la dernière",
-      "L'app demande au navigateur de ne pas effacer tes données tout seul"]],
+      "L'app demande au navigateur de ne pas effacer tes données tout seul",
+      "Bienvenue : tous les genres sont cochés, tu décoches ceux que tu ne regardes jamais"]],
     ["3.9.1","2026-12-09",["⭐ Notes IMDb : la note affichée vient de la source qui a le plus d'avis, IMDb le plus souvent",
       "Moins de « peu d'avis » et de titres « peu connus » à tort : les avis IMDb comptent aussi (surtout pour les films français)",
       "Notes mises à jour chaque mois, disponibles hors ligne",
@@ -3522,7 +3523,8 @@ window.BB_BOOT=(function(){ try{
       welcome(id);
     };
   }
-  /* Bienvenue (nouveau profil seulement) : 2 questions dans la fenêtre de profil — abonnements, puis genres jamais regardés.
+  /* Bienvenue (nouveau profil seulement) : 2 questions dans la fenêtre de profil — abonnements, puis genres (3.10.0 : tous cochés,
+     on décoche ceux qu'on ne regarde jamais ; un genre décoché = un genre de excl.g).
      Fermer en route (retour, Échap) : on garde ce qui est déjà coché, le reste aux réglages par défaut. */
   let wl=null;   // {step:0|1} tant que la bienvenue est affichée
   function welcome(id){
@@ -3541,10 +3543,10 @@ window.BB_BOOT=(function(){ try{
         <div class="hint">Modifiable à tout moment : Profil › Catalogues à afficher.</div>
         <button class="start" id="wlNext">Continuer →</button>
       </div>` : `
-      <div class="swtop"><h2>🚫 Jamais pour toi ?</h2><span class="wlstep">2 / 2</span></div>
+      <div class="swtop"><h2>🎬 Tes genres</h2><span class="wlstep">2 / 2</span></div>
       <div class="setup wl">
-        <p class="wlq">Y a-t-il des genres que tu ne regardes jamais ? Touche-les : ils seront masqués partout.</p>
-        <div class="qgrid qgenres">${EXCL_GENRES.map(([id,e,l])=>`<button type="button" class="qcard" data-wg="${id}" aria-pressed="${excl.g.includes(id)}"><span class="e">${e}</span><span class="l">${l}</span></button>`).join("")}</div>
+        <p class="wlq">Tout est coché. Décoche les genres que tu ne regardes jamais : ils seront masqués partout.</p>
+        <div class="qgrid qgenres">${EXCL_GENRES.map(([id,e,l])=>`<button type="button" class="qcard" data-wg="${id}" aria-pressed="${!excl.g.includes(id)}"><span class="e">${e}</span><span class="l">${l}</span></button>`).join("")}</div>
         <div class="hint">Modifiable à tout moment : Profil › Filtres permanents.</div>
         <button class="start" id="wlGo">C'est parti →</button>
         <button class="swreset" id="wlAll">Je regarde de tout</button>
@@ -3557,7 +3559,7 @@ window.BB_BOOT=(function(){ try{
         wp.setAttribute('aria-pressed',platSel.has(k)); return; }
       if(wg){ const id=wg.dataset.wg, i=excl.g.indexOf(id);
         if(i>=0) excl.g.splice(i,1); else if(excl.g.length>=EXCL_GENRES.length-1){ toast("Garde au moins un genre"); return; } else excl.g.push(id);
-        wg.setAttribute('aria-pressed',excl.g.includes(id)); return; }
+        wg.setAttribute('aria-pressed',!excl.g.includes(id)); return; }   // coché = genre gardé
       if(e.target.closest('#wlNext')){ wl.step=1; renderWelcome(); box.querySelector('.setup').scrollTop=0; return; }
       if(e.target.closest('#wlAll')){ excl.g=[]; closeOv('login'); return; }
       if(e.target.closest('#wlGo')) closeOv('login');
