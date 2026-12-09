@@ -1,0 +1,39 @@
+name: BingeBuddy · notes IMDb
+
+# Chaque mois : régénère ratings.json (notes IMDb des titres du catalogue) et le publie sur main.
+# Les identifiants IMDb déjà trouvés sont gardés dans data/imdb-ids.json : seuls les nouveaux titres sont demandés à TMDB.
+on:
+  schedule:
+    - cron: "17 3 4 * *"   # le 4 de chaque mois, 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: imdb-ratings
+  cancel-in-progress: false
+
+jobs:
+  ratings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Régénérer ratings.json
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}   # facultatif : sinon la clé publique incluse dans index.html
+        run: node tools/imdb-ratings.mjs
+      - name: Publier sur main
+        run: |
+          git add ratings.json data/imdb-ids.json
+          if git diff --cached --quiet; then echo "Notes inchangées"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Notes IMDb du $(date -u +%Y-%m-%d)"
+          git push origin HEAD:main

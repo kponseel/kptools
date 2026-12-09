@@ -8,6 +8,39 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.9.0 — 9 décembre 2026
+Catalogue complet : tous les films et séries de 1970 à aujourd'hui, sur 8 services.
+- **8 services** : Netflix, Prime Video, Disney+, HBO Max, Canal+, Paramount+, Apple TV+, Ciné+ OCS (Canal+ et Ciné+ OCS :
+  catalogue partiel chez TMDB / JustWatch). Netflix et Prime Video cochés par défaut. Seuls les services cochés par au moins
+  un profil sont chargés ; en cocher un le charge en arrière-plan (pourcentage dans l'en-tête, barre dans Profil), le décocher
+  le masque tout de suite et garde ses données.
+- **Catalogue complet** : plus seulement les mieux notés. Tous les titres disponibles en France par abonnement, de 1970 à
+  aujourd'hui, à condition d'avoir un résumé en français. Chargé par tranches (service × type × période) dans IndexedDB, avec
+  reprise après coupure. Les infos fixes d'un titre ne sont lues qu'une fois ; les tranches récentes (2020 et après) sont
+  revues chaque semaine, les plus anciennes chaque mois.
+- **Bienvenue** (nouveau profil seulement) : deux questions après la création du profil. « Tes abonnements » (les 8 services),
+  puis « Jamais pour toi ? » (les genres à masquer partout, bouton « Je regarde de tout »). Chaque écran rappelle où modifier
+  le choix : Profil › Catalogues à afficher, Profil › Filtres permanents. Les profils existants ne voient pas ces écrans.
+- **Titres peu connus** (moins de 10 avis) : réglage à trois choix dans Filtres permanents, « Seulement si je les cherche »
+  (défaut), « Afficher partout », « Masquer partout ». Découvrir propose « + N peu connus » ; la recherche par nom les trouve
+  toujours. La mention « peu d'avis » remplace la note sous 100 avis.
+- **Plus disponible** : un favori parti de tous les services reste dans Ma liste, marqué « Plus disponible ».
+- **Clés des titres** `type|titre|année` : deux titres de même nom ne se confondent plus. Ma liste, masqués, passés et codes
+  de transfert sont convertis une fois, sans perte (clé ambiguë : le titre le plus voté).
+- **Arrivées** : une référence par service ; cocher un service ne crée pas de fausses nouveautés.
+- **Vitesse** sur environ 23 000 titres : compteurs de filtres, listes de Découvrir et rangées de l'Accueil mémorisés
+  (ouvrir les filtres : 192 → 32 ms ; Accueil : 272 → 71 ms sur un téléphone lent simulé).
+- **Swipe, « Plus de critères »** : les 8 services ; ceux qui ne sont pas chargés sont grisés.
+
+## 3.8.1 — 8 décembre 2026
+Périodes de sortie : des décennies entières, sans chevauchement.
+- **Roulette du Swipe** : 24 derniers mois (défaut), 2020 à aujourd'hui, 2010 – 2019, 2000 – 2009, 1990 – 1999, 1980 – 1989,
+  1970 – 1979, Peu importe. « 5 dernières années » disparaît (une réponse gardée avec cette valeur devient « 2020 à aujourd'hui »).
+  Une décennie que le catalogue ne couvre pas du tout n'est pas proposée.
+- **Découvrir, filtre « Sortie »** : mêmes tranches (« 2020 à aujourd'hui » remplace « 2024 et après » et « 2020 – 2023 »),
+  plus « Avant 1970 » s'il y a des titres.
+- « Élargir » depuis « 24 derniers mois » propose « 2020 à aujourd'hui ».
+
 ## 3.8.0 — 8 décembre 2026
 « Swipe guidé » : trois questions, puis les cartes. Pensé pour le pouce (réponses dans la moitié basse de l'écran).
 - **Accueil** : le bouton devient « 💘 Trouve ton film ou ta série de ce soir / en 30 secondes → ». Sur un écran peu haut,
