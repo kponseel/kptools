@@ -21,6 +21,10 @@ Sauvegarde facile du profil, toujours sans serveur.
   quand la place manque (`navigator.storage.persist()`). L'écran de transfert indique si c'est accordé.
 - **Bienvenue, genres** : l'écran devient « 🎬 Tes genres ». Tous les genres sont cochés ; on décoche ceux qu'on ne regarde
   jamais (avant : on cochait ceux à masquer). Au moins un genre reste coché.
+- **Filtres permanents, genres** : même sens. La section s'appelle « Genres affichés », les genres visibles sont cochés
+  (couleur d'accent, plus de rouge) et on décoche ceux à masquer ; au moins un reste coché. « Tout décocher » devient
+  « Tout afficher ». Les réglages enregistrés ne changent pas (`excl.g` garde la liste des genres masqués).
+- **Ordinateur** : à partir de 700 px de large, l'écran des profils et de bienvenue tient dans une colonne centrée de 560 px.
 
 ## 3.9.1 — 9 décembre 2026
 Notes IMDb dans l'app.
