@@ -1,7 +1,7 @@
 /* Service worker de BingeBuddy (anciennement « On regarde quoi ? »).
    - La version vient de l'adresse d'enregistrement (sw.js?v=X.Y.Z, définie dans index.html) :
      une nouvelle version = un nouveau cache, l'ancien est supprimé.
-   - Page et données (index.html, data.js) : réseau d'abord, toujours revalidé auprès du serveur
+   - Page et données (index.html, data.js, ratings.json) : réseau d'abord, toujours revalidé auprès du serveur
      (cache:"no-cache"), copie hors ligne si pas de réseau (ou après 4 s).
      Icônes / manifeste : cache d'abord, rafraîchi en arrière-plan.
    - Affiches TMDB (image.tmdb.org/t/p/…) : cache d'abord, dans un cache à part (orq-img-v1) gardé d'une version
@@ -14,7 +14,7 @@ const CACHE = PREFIX + VERSION;
 const IMG_CACHE = "orq-img-v1";   // ne commence pas par PREFIX : survit aux mises à jour de l'app
 const IMG_MAX = 500;              // ~500 affiches (≈ 20-40 Mo) ; au-delà, les plus anciennes sont supprimées
 const ASSETS = ["./", "index.html", "data.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
-const FRESH = /(\/|\.html|data\.js)$/;   // ce qui doit être à jour en priorité
+const FRESH = /(\/|\.html|data\.js|ratings\.json)$/;   // ce qui doit être à jour en priorité (ratings.json : notes IMDb, republiées chaque mois)
 const TMDB_IMG = /^https:\/\/image\.tmdb\.org\/t\/p\/([^/]+)(\/.+)$/;   // [1] taille (w342…), [2] fichier
 
 self.addEventListener("install", e => {

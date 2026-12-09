@@ -8,6 +8,17 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.9.1 — 9 décembre 2026
+Notes IMDb dans l'app.
+- **`ratings.json`** (publié le 4 de chaque mois par `tools/imdb-ratings.mjs` : environ 21 900 titres notés sur 22 700) est lu
+  au lancement. Pour chaque titre, la note affichée et triée est celle de la source qui a le plus d'avis (IMDb le plus souvent,
+  TMDB sinon) ; le nombre d'avis retenu est le plus grand des deux.
+- Conséquence : moins de titres « peu connus » (moins de 10 avis) ou « peu d'avis » (moins de 100) à tort, surtout les films
+  français, peu votés sur TMDB.
+- **Hors ligne** : le service worker garde le fichier (réseau d'abord, comme la page). Fichier absent ou illisible : notes
+  TMDB seules, comme avant.
+- **Profil** : le pied de page indique la date des notes et la mention demandée par IMDb.
+
 ## 3.9.0 — 9 décembre 2026
 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, sur 8 services.
 - **8 services** : Netflix, Prime Video, Disney+, HBO Max, Canal+, Paramount+, Apple TV+, Ciné+ OCS (Canal+ et Ciné+ OCS :

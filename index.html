@@ -1168,8 +1168,11 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.9.0", APP_DATE = "2026-12-09";
+  const APP_VERSION = "3.9.1", APP_DATE = "2026-12-09";
   const CHANGELOG = [
+    ["3.9.1","2026-12-09",["⭐ Notes IMDb : la note affichée vient de la source qui a le plus d'avis, IMDb le plus souvent",
+      "Moins de « peu d'avis » et de titres « peu connus » à tort : les avis IMDb comptent aussi (surtout pour les films français)",
+      "Notes mises à jour chaque mois, disponibles hors ligne"]],
     ["3.9.0","2026-12-09",["📚 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, plus seulement les mieux notés",
       "8 services : HBO Max, Canal+, Paramount+, Apple TV+ et Ciné+ OCS s'ajoutent à Netflix, Prime Video et Disney+ (Profil › Catalogues à afficher)",
       "Nouveau profil : deux questions de bienvenue, tes abonnements et les genres que tu ne regardes jamais",
@@ -3073,11 +3076,36 @@ window.BB_BOOT=(function(){ try{
     const date=typeof x[2]==='string'?x[2]:"", year=date?+date.slice(0,4)||0:0, mo=date?+date.slice(5,7)||0:0;
     if(m.t!==x[1]){ m.t=x[1]; delete m._n; }
     if(m.genre!==x[6]){ m.genre=typeof x[6]==='string'?x[6]:"—"; delete m._gs; delete m._cats; }
-    m.year=year; m.rating=+x[3]||0; m.votes=+x[4]||0; m.pop=+x[5]||0; m.lang=x[7]||"";
+    m.year=year; m.tr=+x[3]||0; m.votes=+x[4]||0; m.pop=+x[5]||0; m.lang=x[7]||"";
     m.poster=x[8]?"https://image.tmdb.org/t/p/w342"+x[8]:""; m.bd=x[9]||"";
     if(mo) m.ym=year*100+mo; else delete m.ym;   // année-mois (AAAAMM) : « 24 derniers mois » du Swipe
     if(date && date>=RD_FROM) m.rd=date; else delete m.rd;   // date exacte des sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
+    applyImdb(m);
   }
+  /* ---- notes IMDb (3.9.1) : ratings.json, publié chaque mois par tools/imdb-ratings.mjs ({r:{m<id>|s<id>:[note×10, votes]}}).
+     Note affichée et triée = celle de la source qui a le plus d'avis (IMDb le plus souvent) ; avis(m) compte déjà m.iv.
+     Fichier absent ou illisible (hors ligne sans copie, ouverture en file://) : notes TMDB seules, comme avant. ---- */
+  let IMDB=null, imdbDate="";
+  function applyImdb(m){
+    const r = IMDB && m.id!=null ? IMDB[(m.type==='film'?'m':'s')+m.id] : null;
+    if(m.tr==null) m.tr=m.rating||0;   // titre d'un ancien cache, pas passé par setFields
+    if(Array.isArray(r) && r[0]>0 && r[0]<=100 && r[1]>0){ m.ir=r[0]/10; m.iv=+r[1]; } else { delete m.ir; delete m.iv; }
+    m.rating = m.iv>m.votes ? m.ir : m.tr;
+  }
+  function setImdb(j){   // true si des notes ont été posées
+    if(!j || typeof j!=='object' || !j.r || typeof j.r!=='object' || Array.isArray(j.r)) return false;
+    IMDB=j.r; imdbDate=typeof j.date==='string' && /^\d{4}-\d\d-\d\d$/.test(j.date) ? j.date : "";
+    if(!isLive) return true;   // catalogue pas encore là : setFields posera les notes
+    for(const m of DATA) applyImdb(m);
+    for(const m of GONE.values()) applyImdb(m);
+    catSigV++; reindex(); dirty.home=dirty.list=dirty.profile=true;
+    if(tab==='discover') render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    return true;
+  }
+  function loadImdb(){
+    return fetch('ratings.json').then(r=>r.ok?r.json():null).then(setImdb).catch(()=>false);
+  }
+  loadImdb();
   let catSigV=0;
   function buildCatalog(){
     // ordre fixe (plateforme, type, tranche) : le catalogue a toujours le même ordre, quel que soit l'ordre de chargement ;
@@ -4090,7 +4118,7 @@ window.BB_BOOT=(function(){ try{
         ${row('✨','Quoi de neuf ?',`Version ${APP_VERSION} · ${fmtDate(APP_DATE)}`,'<span class="chev">›</span>','data-act="news"')}
         ${row('🔄','Forcer la mise à jour','Recharge la dernière version (ta liste et tes réglages sont conservés)','<span class="chev">›</span>','data-act="update"')}
       </div></section>
-      <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives.
+      <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives. Notes : TMDB et IMDb${imdbDate?` (${fmtDate(imdbDate)})`:''}.<br>Information courtesy of IMDb (imdb.com). Used with permission.
         ${theme==='pucinette'?'<br><span class="dedicace">🎀 Thème Pucinette — pour Titia, avec amour 💕</span>':''}</p>`;
     syncStatus(); showLoad();
   }
