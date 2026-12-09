@@ -1168,8 +1168,12 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.9.0", APP_DATE = "2026-12-09";
+  const APP_VERSION = "3.9.1", APP_DATE = "2026-12-09";
   const CHANGELOG = [
+    ["3.9.1","2026-12-09",["⭐ Notes IMDb : la note affichée vient de la source qui a le plus d'avis, IMDb le plus souvent",
+      "Moins de « peu d'avis » et de titres « peu connus » à tort : les avis IMDb comptent aussi (surtout pour les films français)",
+      "Notes mises à jour chaque mois, disponibles hors ligne",
+      "Chargement du catalogue en arrière-plan : l'écran ne se redessine plus pour rien"]],
     ["3.9.0","2026-12-09",["📚 Catalogue complet : tous les films et séries de 1970 à aujourd'hui, plus seulement les mieux notés",
       "8 services : HBO Max, Canal+, Paramount+, Apple TV+ et Ciné+ OCS s'ajoutent à Netflix, Prime Video et Disney+ (Profil › Catalogues à afficher)",
       "Nouveau profil : deux questions de bienvenue, tes abonnements et les genres que tu ne regardes jamais",
@@ -3073,11 +3077,36 @@ window.BB_BOOT=(function(){ try{
     const date=typeof x[2]==='string'?x[2]:"", year=date?+date.slice(0,4)||0:0, mo=date?+date.slice(5,7)||0:0;
     if(m.t!==x[1]){ m.t=x[1]; delete m._n; }
     if(m.genre!==x[6]){ m.genre=typeof x[6]==='string'?x[6]:"—"; delete m._gs; delete m._cats; }
-    m.year=year; m.rating=+x[3]||0; m.votes=+x[4]||0; m.pop=+x[5]||0; m.lang=x[7]||"";
+    m.year=year; m.tr=+x[3]||0; m.votes=+x[4]||0; m.pop=+x[5]||0; m.lang=x[7]||"";
     m.poster=x[8]?"https://image.tmdb.org/t/p/w342"+x[8]:""; m.bd=x[9]||"";
     if(mo) m.ym=year*100+mo; else delete m.ym;   // année-mois (AAAAMM) : « 24 derniers mois » du Swipe
     if(date && date>=RD_FROM) m.rd=date; else delete m.rd;   // date exacte des sorties des 45 derniers jours (repli de « Arrivés cette semaine »)
+    applyImdb(m);
   }
+  /* ---- notes IMDb (3.9.1) : ratings.json, publié chaque mois par tools/imdb-ratings.mjs ({r:{m<id>|s<id>:[note×10, votes]}}).
+     Note affichée et triée = celle de la source qui a le plus d'avis (IMDb le plus souvent) ; avis(m) compte déjà m.iv.
+     Fichier absent ou illisible (hors ligne sans copie, ouverture en file://) : notes TMDB seules, comme avant. ---- */
+  let IMDB=null, imdbDate="";
+  function applyImdb(m){
+    const r = IMDB && m.id!=null ? IMDB[(m.type==='film'?'m':'s')+m.id] : null;
+    if(m.tr==null) m.tr=m.rating||0;   // titre d'un ancien cache, pas passé par setFields
+    if(Array.isArray(r) && r[0]>0 && r[0]<=100 && r[1]>0){ m.ir=r[0]/10; m.iv=+r[1]; } else { delete m.ir; delete m.iv; }
+    m.rating = m.iv>m.votes ? m.ir : m.tr;
+  }
+  function setImdb(j){   // true si des notes ont été posées
+    if(!j || typeof j!=='object' || !j.r || typeof j.r!=='object' || Array.isArray(j.r)) return false;
+    IMDB=j.r; imdbDate=typeof j.date==='string' && /^\d{4}-\d\d-\d\d$/.test(j.date) ? j.date : "";
+    if(!isLive) return true;   // catalogue pas encore là : setFields posera les notes
+    for(const m of DATA) applyImdb(m);
+    for(const m of GONE.values()) applyImdb(m);
+    catSigV++; catSum=catChecksum(); reindex(); dirty.home=dirty.list=dirty.profile=true;
+    if(tab==='discover') render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    return true;
+  }
+  function loadImdb(){
+    return fetch('ratings.json').then(r=>r.ok?r.json():null).then(setImdb).catch(()=>false);
+  }
+  loadImdb();
   let catSigV=0;
   function buildCatalog(){
     // ordre fixe (plateforme, type, tranche) : le catalogue a toujours le même ordre, quel que soit l'ordre de chargement ;
@@ -3144,7 +3173,7 @@ window.BB_BOOT=(function(){ try{
         try{ ok=await runJob(j,gmap); }catch(e){}
         jqKeys.delete(j.key); const L=LD[j.p]; if(L){ L.done++; if(!ok) L.fail++; }
         if(!ok){ catOk=false; catFails++; } changed=true;
-        if(j.miss && --LEFT[grp(j.tr)]===0){ dropTeaser(); applyCatalog(); changed=false; }   // une étape du 1er chargement est là : affichée
+        if(j.miss && --LEFT[grp(j.tr)]===0){ dropTeaser(); applyCatalog(false, grp(j.tr)>0); changed=false; }   // une étape du 1er chargement est là : affichée
         showLoad(); } };
       await Promise.all([work(),work(),work()]);
     }catch(e){   // genres introuvables (réseau coupé) : la file est abandonnée, nouvel essai plus tard
@@ -3153,6 +3182,7 @@ window.BB_BOOT=(function(){ try{
       catBusy=false;
       if(!JQ.length){ for(const p in LD) delete LD[p]; LEFT.fill(0); }
       if(changed) applyCatalog();
+      if(homeDefer){ homeDefer=false; dirty.home=true; if(tab==='home') renderTab('home'); }   // Accueil : redessiné une fois, à la fin
       if(REC.size && wantedPlats().every(platComplete)) catDone();
       showLoad(); setStatus(liveStatus(), isLive?'live':''); syncStatus();
     }
@@ -3219,14 +3249,32 @@ window.BB_BOOT=(function(){ try{
   }
   /* catalogue affiché : tranches fusionnées (ou l'ancien catalogue en attendant la 1re tranche) ;
      on dessine la vue affichée, Découvrir suit dès que le navigateur est libre */
-  function applyCatalog(all){   // all : tout dessiner tout de suite (1res pages du 1er lancement : quelques dizaines de titres)
+  /* 3.9.1 : moins de redessins pendant le chargement en arrière-plan (affiches rechargées pour rien, écran qui bouge).
+     - catalogue identique après une mise à jour (mêmes titres, même ordre, mêmes valeurs) : rien n'est redessiné ;
+     - étapes anciennes du 1er chargement (avant les 2 dernières années) : Découvrir suit, l'Accueil attend la fin (homeDefer). */
+  let catSum=null, homeDefer=false;
+  function catChecksum(){
+    let h=DATA.length*31+GONE.size;
+    for(let i=0;i<DATA.length;i++){ const m=DATA[i];
+      let x=(m.id|0) + ((m.rating*10)|0)*7 + (m.votes|0) + ((m.pop*10)|0) + (m.ym|0)*3 + (m.year|0) + (m.iv|0);
+      for(const q of m.plats) x+=(PORDER[q]+1)*131;
+      for(const str of [m.t, m.genre, m.lang, m.poster]) if(str) for(let k=0;k<str.length;k++) x=(x*31+str.charCodeAt(k))|0;
+      h=(h*33+x)|0; }
+    return h;
+  }
+  function applyCatalog(all, noHome){   // all : tout dessiner tout de suite (1res pages du 1er lancement : quelques dizaines de titres)
     const t0=performance.now();
     bootOver();
     if(REC.size) buildCatalog(); else if(oldItems){ DATA=mergeCatalog(oldItems); GONE=new Map(); } else return;
+    const sum=catChecksum(), same=isLive && sum===catSum; catSum=sum;
     isLive = true;
-    reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
-    dirty.home=dirty.list=dirty.profile=true;
-    if(tab==='discover' || all) render(); else { renderTab(tab); discoverPending=true; idle(ensureDiscover); }
+    if(!same){
+      reindex(); updateFavChip(); buildGenres(); updateFilterBtn();
+      dirty.list=dirty.profile=true;
+      if(noHome && tab==='home' && !all){ homeDefer=true; discoverPending=true; idle(ensureDiscover); }
+      else { if(noHome) homeDefer=true; else dirty.home=true;
+        if(tab==='discover' || all){ const dh=dirty.home; render(); if(noHome) dirty.home=dh; } else { renderTab(tab); discoverPending=true; idle(ensureDiscover); } }
+    }
     setStatus(liveStatus(), 'live'); showLoad();
     scheduleArr();   // « Arrivés cette semaine » : relevé en temps libre
     try{ performance.measure('bb-catalogue',{start:t0}); }catch(e){}
@@ -4090,7 +4138,7 @@ window.BB_BOOT=(function(){ try{
         ${row('✨','Quoi de neuf ?',`Version ${APP_VERSION} · ${fmtDate(APP_DATE)}`,'<span class="chev">›</span>','data-act="news"')}
         ${row('🔄','Forcer la mise à jour','Recharge la dernière version (ta liste et tes réglages sont conservés)','<span class="chev">›</span>','data-act="update"')}
       </div></section>
-      <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives.
+      <p class="pfoot">Catalogue live TMDB / JustWatch (France), rafraîchi chaque semaine.<br>Disponibilités et notes indicatives. Notes : TMDB et IMDb${imdbDate?` (${fmtDate(imdbDate)})`:''}.<br>Information courtesy of IMDb (imdb.com). Used with permission.
         ${theme==='pucinette'?'<br><span class="dedicace">🎀 Thème Pucinette — pour Titia, avec amour 💕</span>':''}</p>`;
     syncStatus(); showLoad();
   }
