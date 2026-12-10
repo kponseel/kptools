@@ -853,6 +853,9 @@ window.BB_BOOT=(function(){ try{
   .lmrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:14px;}
   .lmrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lmrow .clearfav{margin:0;min-height:34px;}
+  .lmrow .lmact{flex:none;display:flex;gap:6px;overflow:visible;}   /* 3.12.0 : changer de liste + réafficher */
+  .lmrow .clearfav[data-hmove]{min-width:44px;padding:6px 8px;font-size:15px;}
+  .hidseg{margin-top:10px;} .hidseg button{flex:1;padding:8px 6px;}
   .ltools .clearfav{margin:0;min-height:36px;padding:6px 14px;font-size:12.5px;}
   .lempty{text-align:center;padding:48px 28px;color:var(--dim);}
   .lempty .big{font-size:52px;display:block;margin-bottom:8px;}
@@ -1125,8 +1128,8 @@ window.BB_BOOT=(function(){ try{
   <div class="ov full" id="swipe" role="dialog" aria-modal="true" aria-label="Mode Swipe">
     <div class="box" id="swipeBox"></div>
   </div>
-  <!-- Titres masqués -->
-  <div class="ov bs" id="hid" role="dialog" aria-modal="true" aria-label="Titres masqués">
+  <!-- Titres retirés : déjà vus / pas pour moi -->
+  <div class="ov bs" id="hid" role="dialog" aria-modal="true" aria-label="Titres retirés">
     <div class="back" data-close></div>
     <div class="box" id="hidBox"></div>
   </div>
@@ -1183,8 +1186,12 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.11.1", APP_DATE = "2026-12-10";
+  const APP_VERSION = "3.12.0", APP_DATE = "2026-12-10";
   const CHANGELOG = [
+    ["3.12.0","2026-12-10",["👁️ « Masquer » devient un choix : « Déjà vu » ou « Pas pour moi ». Dans les deux cas le titre n'est plus proposé",
+      "« Déjà vu » ne joue plus contre le genre dans « Pour toi » ; seul « Pas pour moi » en propose moins",
+      "Profil : deux listes, Déjà vus et Pas pour moi, pour réafficher un titre ou le changer de liste",
+      "Tes titres masqués jusqu'ici sont dans « Pas pour moi » : un bouton les classe tous en « déjà vu »"]],
     ["3.11.1","2026-12-10",["Fiche : en glissant, la fiche suivante arrive à côté de la première, comme deux pages (fini le fondu)",
       "Fiche : il faut un geste plus net pour changer de titre",
       "Carrousel de l'Accueil : une affiche à la fois, il ne s'emballe plus",
@@ -1420,7 +1427,7 @@ window.BB_BOOT=(function(){ try{
   }
   const saveProfiles=()=>store(PROFKEY,JSON.stringify(profiles));
   const pkey = suf => `orq_p_${curProf}_${suf}`;
-  const PROF_SUFS=['fav','hide','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint','obs','bak'];   // tout ce qui est rangé par profil (suppression, transfert)
+  const PROF_SUFS=['fav','hide','seen','plats','theme','view','excl','hideconfirm','herosyn','vibe','pass','swq','swhint','obs','bak'];   // tout ce qui est rangé par profil (suppression, transfert)
   const curProfile = () => profiles.find(p=>p.id===curProf)||null;
 
   /* clés « type|titre|année » (3.9.0) : un film et une série du même nom ne sont pas confondus, ni deux films du même nom
@@ -1456,8 +1463,10 @@ window.BB_BOOT=(function(){ try{
   const saveExcl = () => store(pkey('excl'),JSON.stringify(excl));
   syncExcl();   // défaut (visiteur sans profil)
 
-  /* titres masqués (par profil) — exclus partout */
-  let hidden = new Set();
+  /* titres retirés (par profil), exclus partout. Deux raisons (3.12.0) : « déjà vu » ou « pas pour moi ».
+     hidden = tous les titres retirés (orq_p_<id>_hide, comme avant) ; vus = ceux marqués « déjà vu » (orq_p_<id>_seen), toujours inclus dans hidden.
+     Les titres masqués avant la 3.12.0 n'ont pas de raison : ils sont rangés dans « pas pour moi » (leur effet d'avant sur « Pour toi »). */
+  let hidden = new Set(), vus = new Set();
   const isHidden = m => hidden.size>0 && hidden.has(fk(m));   // liste vide : pas de clé à fabriquer
   const blocked = m => isHidden(m) || isPrefExcluded(m);   // masqué à la main OU filtre permanent
   /* ---- avis (3.9.0) : votes TMDB, ou votes IMDb s'ils sont connus (m.iv, partie B) ; aucun vote connu (sélection curée) = titre célèbre ---- */
@@ -1469,24 +1478,20 @@ window.BB_BOOT=(function(){ try{
   const OBS_OPTS=[['search','Seulement si je les cherche'],['all','Afficher partout'],['none','Masquer partout']];
   let obsPref='search';
   const obsHidden = m => obsPref!=='all' && obscure(m);   // Accueil, Swipe, Pour toi, Arrivés cette semaine
-  /* confirmation avant de masquer (désactivable : « Ne plus me demander », réactivable dans Profil) */
-  let confirmHidePref=true, hideNoteOnce=false;
-  const hiddenToast = m => `👎 « ${esc(m.t)} » masqué` + (hideNoteOnce ? (hideNoteOnce=false, `<br><small>Plus de confirmation : réactivable dans Profil</small>`) : '');
-  function setConfirmHide(on){ confirmHidePref=on; try{ localStorage.setItem(pkey('hideconfirm'), on?'1':'0'); }catch(e){} dirty.profile=true; }
+  const hiddenToast = (m, why) => why==='seen' ? `👁️ « ${esc(m.t)} » : déjà vu` : `🚫 « ${esc(m.t)} » : pas pour moi`;
   /* vibrations (retour haptique, par profil) : seulement si l'appareil sait vibrer (écran tactile + API ; absente sur iPhone) */
   const CAN_VIBRATE = (()=>{ try{ return typeof navigator.vibrate==='function' && !!(window.matchMedia && matchMedia('(any-pointer: coarse)').matches); }catch(e){ return false; } })();
   let vibePref=true;
   function buzz(ms){ if(!CAN_VIBRATE || !vibePref || document.hidden) return; try{ navigator.vibrate(ms); }catch(e){} }   // 10-20 ms : discret
   function setVibe(on){ vibePref=on; store(pkey('vibe'), on?'1':'0'); dirty.profile=true; if(on) buzz(15); }   // petit essai quand on réactive
-  async function confirmHide(m){
-    if(!confirmHidePref) return true;
-    const ok=await ask({title:`Ne plus voir « ${esc(m.t)} » ?`,
-      msg:"Il disparaîtra de l'Accueil, de Découvrir et du Swipe. Tu pourras le réafficher à tout moment dans Profil → Titres masqués.",
-      ok:"👎 Ne plus voir", check:"Ne plus me demander"});
-    if(ok && dlgChecked){ setConfirmHide(false); hideNoteOnce=true; }   // signalé DANS la notification « masqué / Annuler » (qui reste 5 s)
-    return ok;
+  /* retirer un titre : on choisit la raison. Résout 'seen' (déjà vu), 'nope' (pas pour moi) ou false (annulé).
+     Remplace la confirmation « Ne plus voir » et sa case « Ne plus me demander » : c'est un choix, plus une confirmation. */
+  function askRemove(m){
+    return ask({title:`Ne plus proposer « ${esc(m.t)} » ?`,
+      msg:"Il ne sera plus proposé. Avec « Pas pour moi », « Pour toi » propose aussi moins de titres du même genre.",
+      choices:[{v:'seen',label:'👁️ Déjà vu',main:true},{v:'nope',label:'🚫 Pas pour moi'}]});
   }
-  const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])); };
+  const saveHidden = () => { tasteVer++; hidVer++; return store(pkey('hide'),JSON.stringify([...hidden])) & store(pkey('seen'),JSON.stringify([...vus])); };
   /* titres « passés » en Swipe (✕ = pas ce soir, par profil) : clé -> jour. PAS masqués : visibles partout, mais plus proposés dans le Swipe.
      Liste bornée : au-delà de PASS_MAX, les plus anciens reviennent en jeu. */
   let passed = new Map(); const PASS_MAX=2000;
@@ -1499,17 +1504,18 @@ window.BB_BOOT=(function(){ try{
   async function resetPassed(){
     if(!passed.size) return;
     const n=passed.size, pl=n>1?'s':'', old=passed;
-    if(!await ask({title:`Remettre à zéro ${n} titre${pl} passé${pl} ?`, msg:"Le Swipe pourra de nouveau te les proposer. Ta liste et tes titres masqués ne changent pas.", ok:"Remettre à zéro"})) return;
+    if(!await ask({title:`Remettre à zéro ${n} titre${pl} passé${pl} ?`, msg:"Le Swipe pourra de nouveau te les proposer. Ta liste et tes titres retirés ne changent pas.", ok:"Remettre à zéro"})) return;
     passed=new Map(); savePassed(); if(tab==='profile') renderProfile();
     toast(`🔁 ${n} titre${pl} de nouveau proposé${pl} en Swipe`, "Annuler", ()=>{ passed=old; savePassed(); if(tab==='profile') renderProfile(); });
   }
-  function addHidden(m){ hidden.add(fk(m)); saveHidden(); }
-  function removeHidden(m){ hidden.delete(fk(m)); saveHidden(); }
-  async function unhideAll(){
-    if(!hidden.size) return;
-    const n=hidden.size, pl=n>1?'s':'';
-    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres masqués (bouton 👎, ou 🚫 en Swipe) réapparaîtront dans le catalogue.`, ok:"Réafficher"})) return;
-    hidden.clear(); saveHidden(); render();
+  function addHidden(m, why){ const k=fk(m); hidden.add(k); if(why==='seen') vus.add(k); else vus.delete(k); saveHidden(); }
+  function removeHidden(m){ const k=fk(m); hidden.delete(k); vus.delete(k); saveHidden(); }
+  const hidKeys = which => [...hidden].filter(k=>vus.has(k)===(which==='seen'));   // 'seen' : déjà vus ; sinon : pas pour moi
+  async function unhideAll(which){
+    const ks=hidKeys(which); if(!ks.length) return;
+    const n=ks.length, pl=n>1?'s':'';
+    if(!await ask({title:`Réafficher ${n} titre${pl} ?`, msg:`Les titres classés « ${which==='seen'?'déjà vu':'pas pour moi'} » seront de nouveau proposés.`, ok:"Réafficher"})) return;
+    ks.forEach(k=>{ hidden.delete(k); vus.delete(k); }); saveHidden(); render();
     toast(`👀 ${n} titre${pl} réaffiché${pl}`);
   }
 
@@ -1949,7 +1955,7 @@ window.BB_BOOT=(function(){ try{
     resultsEl.removeAttribute('aria-busy');
     computeFiltered();
     const clearBtn = "";
-    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>` : "";   // ouvre la liste des masqués
+    const hideBtn = hidden.size ? ` <button class="clearfav" id="unhideAll">👁️ ${hidden.size} retiré${hidden.size>1?'s':''}</button>` : "";   // ouvre les listes « déjà vus » / « pas pour moi »
     const on=obsOn(), obsBtn = obsPref!=='search' ? "" : obsN ? ` <button type="button" class="obschip" id="obsChip" aria-pressed="false">+ ${obsN} peu connu${obsN>1?'s':''}</button>`
       : on && obsIn ? ` <button type="button" class="obschip" id="obsChip" aria-pressed="true">✓ ${obsIn} peu connu${obsIn>1?'s':''} inclus</button>` : "";
     countEl.innerHTML = `<b>${filtered.length}</b> titre${filtered.length>1?'s':''}${clearBtn}${obsBtn}${hideBtn}`;
@@ -2324,7 +2330,7 @@ window.BB_BOOT=(function(){ try{
           <button type="button" class="qa ${isFav(m)?'on':''}" id="sFav">${favLblOf(m)}</button>
           <a class="qa" href="${ytUrl(m)}" target="_blank" rel="noopener"><span class="i">🎬</span>Bande-annonce</a>
           <a class="qa" id="sGoogle" href="${ggUrl(m)}" target="_blank" rel="noopener"><span class="i">🔍</span>Google</a>
-          <button type="button" class="qa" id="sHide"><span class="i">👎</span>Masquer</button>
+          <button type="button" class="qa" id="sHide"><span class="i">👁️</span>Déjà vu…</button>
         </div>
         <section class="dsec" id="sCastSec" hidden><h4>Distribution</h4><div class="dcast" id="sCast"></div><p class="dcrew" id="sCrew"></p></section>
         ${fromSwipe?'':'<button type="button" class="againbtn" id="sAgain">🎲 Une autre idée</button>'}
@@ -2431,13 +2437,13 @@ window.BB_BOOT=(function(){ try{
                    $('sdLike').onclick=()=>{ closeOv('sheet'); setTimeout(()=>trigger('like'),60); }; }
     if($('sAgain')) $('sAgain').onclick=()=>{const base=tab==='discover'&&filtered.length?filtered:homePool(); const pool=base.filter(x=>x!==m); if(pool.length) openSheet(pool[Math.floor(Math.random()*pool.length)]);};
     $('sHide').onclick=async ()=>{
-      if(!await confirmHide(m)) return;
+      const why=await askRemove(m); if(!why) return;
       const wasFav=isFav(m), fromSwipe = isOpen('swipe') && sw.deck[sw.idx]===m && topCard;
       if(wasFav) toggleFav(m);
       closeOv('sheet');
-      if(fromSwipe){ fly('hide',{removedFav:wasFav}); toast(`👎 « ${esc(m.t)} » masqué · ↩ pour annuler`); return; }   // la carte part aussi (masquée, pas seulement passée)
-      addHidden(m); buzz(12); render();
-      toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav && !isFav(m)) toggleFav(m); render(); });
+      if(fromSwipe){ fly('hide',{removedFav:wasFav, why}); toast(`${hiddenToast(m,why)} · ↩ pour annuler`); return; }   // la carte part aussi (retirée, pas seulement passée)
+      addHidden(m, why); buzz(12); render();
+      toast(hiddenToast(m,why), "Annuler", ()=>{ removeHidden(m); if(wasFav && !isFav(m)) toggleFav(m); render(); });
     };
     $('sShare').onclick=()=>shareTitle(m);
     $('sClose').onclick=()=>closeOv('sheet');
@@ -2833,7 +2839,7 @@ window.BB_BOOT=(function(){ try{
         ${ctl('nope','swNope','✕','Pas ce soir','Pas ce soir')}
         ${ctl('info','swInfo','ⓘ','Détails','Détails')}
         ${ctl('like','swLike','♥',"J'aime",'Je garde')}
-        ${ctl('hide','swHide','🚫','Ne plus jamais proposer','Jamais')}
+        ${ctl('hide','swHide','👁️','Déjà vu ou pas pour moi : ne plus proposer','Déjà vu…')}
       </div>`;
     $('swClose').onclick=()=>closeOv('swipe');
     $('swUndo').onclick=undo;
@@ -2902,14 +2908,14 @@ window.BB_BOOT=(function(){ try{
     else { topCard.style.transition='transform .25s'; topCard.style.transform=''; stampsOff(); }
   }
   function trigger(action){ if(!topCard||dragging)return; dy=0; fly(action); }
-  /* 🚫 : masquage définitif (même confirmation que 👎 ailleurs dans l'app) */
+  /* 👁️ : retrait définitif, déjà vu ou pas pour moi (même choix qu'ailleurs dans l'app) */
   async function swHide(){
     if(!topCard || dragging) return;
     const m=sw.deck[sw.idx];
-    if(!await confirmHide(m)) return;
+    const why=await askRemove(m); if(!why) return;
     if(!isOpen('swipe') || sw.view!=='deck' || sw.deck[sw.idx]!==m || !topCard) return;
-    dy=0; fly('hide');
-    toast(`🚫 « ${esc(m.t)} » masqué · ↩ pour annuler`);
+    dy=0; fly('hide',{why});
+    toast(`${hiddenToast(m,why)} · ↩ pour annuler`);
   }
   let flyT=null;
   function fly(action, extra){   // like : à droite (Ma liste) ; nope : à gauche (passé, « pas ce soir ») ; hide : vers le bas (masqué)
@@ -2941,7 +2947,7 @@ window.BB_BOOT=(function(){ try{
     if(action==='like'){ if(!isFav(m)){ toggleFav(m); h.addedFav=true; } }
     else if(action==='nope'){ if(!isPassed(m)){ addPassed(m); h.addedPass=true; } }   // passer n'est pas masquer : le titre reste visible partout ailleurs
     else if(action==='hide'){
-      if(!isHidden(m)){ addHidden(m); h.addedHide=true; }
+      if(!isHidden(m)){ addHidden(m, extra&&extra.why); h.addedHide=true; }
       if(isFav(m)){ toggleFav(m); h.removedFav=true; }      // masquer retire aussi de Ma liste
     }
     sw.history.push(h);
@@ -3479,9 +3485,11 @@ window.BB_BOOT=(function(){ try{
       for(const e of ps){ if(!Array.isArray(e)) continue; const k=res(e[0]); if(seen.has(k)) continue; seen.add(k); p2.push([k,e[1]]); }
       if(R===false) return;   // pas encore de quoi convertir : plus tard
       store(K('fav'),JSON.stringify(f2)); store(K('hide'),JSON.stringify(h2)); store(K('pass'),JSON.stringify(p2));
+      { const v=loadJSON(K('seen'),[],Array.isArray); if(v.length) store(K('seen'),JSON.stringify([...new Set(v.map(res))].filter(k=>h2.includes(k)))); }   // déjà vus : mêmes clés que les retirés
       if(p.id===curProf) cur=true;
     }
     if(cur){ favs=new Set(loadJSON(pkey('fav'),[],Array.isArray)); hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray));
+      vus=new Set(loadJSON(pkey('seen'),[],Array.isArray).filter(k=>hidden.has(k)));
       passed=new Map(loadJSON(pkey('pass'),[],Array.isArray).filter(e=>Array.isArray(e) && typeof e[0]==='string' && Number.isInteger(e[1])).map(e=>[e[0],e[1]]));
       tasteVer++; hidVer++; updateFavChip(); render(); }
   }
@@ -3542,13 +3550,13 @@ window.BB_BOOT=(function(){ try{
     dirty.profile=true;
   }
   function loadUserData(){
-    favs=new Set(); hidden=new Set(); passed=new Map(); platSel=new Set(["netflix","prime"]); theme='';
+    favs=new Set(); hidden=new Set(); vus=new Set(); passed=new Map(); platSel=new Set(["netflix","prime"]); theme='';
     favs=new Set(loadJSON(pkey('fav'),[],Array.isArray).filter(x=>typeof x==='string'));
     hidden=new Set(loadJSON(pkey('hide'),[],Array.isArray).filter(x=>typeof x==='string'));
+    vus=new Set(loadJSON(pkey('seen'),[],Array.isArray).filter(x=>typeof x==='string' && hidden.has(x)));
     passed=new Map(loadJSON(pkey('pass'),[],Array.isArray).filter(e=>Array.isArray(e) && typeof e[0]==='string' && Number.isInteger(e[1]) && e[1]>=0).slice(-PASS_MAX).map(e=>[e[0],e[1]]));
     swLast=swClean(loadJSON(pkey('swq'),null,isObj));   // dernières réponses du Swipe guidé
     try{ swHintSeen = localStorage.getItem(pkey('swhint'))==='1'; }catch(e){ swHintSeen=false; }
-    try{ confirmHidePref = localStorage.getItem(pkey('hideconfirm'))!=='0'; }catch(e){ confirmHidePref=true; }
     try{ vibePref = localStorage.getItem(pkey('vibe'))!=='0'; }catch(e){ vibePref=true; }
     try{ const v=localStorage.getItem(pkey('herosyn')); heroSynDelay = v!=null && /^\d+$/.test(v) ? +v : 1500; }catch(e){ heroSynDelay=1500; }
     { const e=loadJSON(pkey('excl'),null,isObj);
@@ -3573,7 +3581,7 @@ window.BB_BOOT=(function(){ try{
   }
   async function deleteProfile(id){
     const p=profiles.find(x=>x.id===id); if(!p) return;
-    if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres masqués, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
+    if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres retirés, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
     try{ PROF_SUFS.forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
@@ -3740,7 +3748,7 @@ window.BB_BOOT=(function(){ try{
         <button type="button" class="navarrow next" data-scroll="1" aria-label="Défiler vers la droite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`;
   }
   /* ---- « ✨ Pour toi » : suggestions d'après les goûts du profil ----
-     Signaux : ♥ = Ma liste (Swipe compris), ✕ = masqués (le ✕ du Swipe masque). Profil de goût par genre, langue VO, film/série,
+     Signaux : ♥ = Ma liste (Swipe compris), 🚫 = retirés « pas pour moi » (les « déjà vu » ne comptent ni pour ni contre). Profil de goût par genre, langue VO, film/série,
      époque, plateforme : « lift » lissé (part chez tes ♥ / part dans le catalogue), donc un gros genre (Drame) ne domine pas.
      Masqués : poids négatifs plus faibles. Score = affinité + note fiable + un peu de popularité, puis diversité (plafond par genre principal).
      Mémorisé : recalculé seulement quand Ma liste, les masqués, les filtres permanents, les plateformes ou le catalogue changent. */
@@ -3760,7 +3768,7 @@ window.BB_BOOT=(function(){ try{
   }
   function computeForYou(pool){
     const seen=new Set(), take=keys=>{ const r=[]; for(const k of keys){ const m=byKey(k); if(m && !seen.has(m)){ seen.add(m); r.push(m); } } return r; };
-    const liked=take(favs), disliked=take(hidden), skipped=take(passed.keys());   // passés en Swipe (« pas ce soir »)
+    const liked=take(favs), disliked=take(hidKeys('nope')), skipped=take(passed.keys());   // passés en Swipe (« pas ce soir »)
     if(liked.length<FY_MIN || !pool.length) return {liked, items:[], top:[]};
     const N=pool.length, L=liked.length, H=disliked.length, P=skipped.length, A=1.5;   // A : lissage (quelques ♥ ne donnent pas des poids extrêmes)
     // parts : chaque titre compte 1, réparti entre ses valeurs (un titre à 2 genres = ½ + ½) ; 0 genre, 1 langue, 2 type, 3 époque, 4 plateformes
@@ -4030,7 +4038,7 @@ window.BB_BOOT=(function(){ try{
       <div class="hscroll" id="heroScroll">${heroItems.map((m,i)=>`<div class="hcard" role="button" tabindex="0" data-i="${i}" data-uid="${esc(uidOf(m))}" data-t="${esc(m.t)}" data-poster aria-label="${esc(m.t)}" style="--g:${grad(m.t)}"><span class="wm">${initials(m.t)}</span>
         <div class="hsyn" aria-hidden="true"><p></p></div>
         ${m.year?`<span class="hbadge y">${m.year}</span>`:''}${m.lang?`<span class="hbadge vo" title="Version originale"><b>VO</b> ${langLabel(m.lang)}</span>`:''}
-        <button type="button" class="hact hide" data-hact="hide" aria-label="Masquer ce titre" title="Ne plus afficher">👎</button>
+        <button type="button" class="hact hide" data-hact="hide" aria-label="Déjà vu ou pas pour moi : ne plus proposer ce titre" title="Déjà vu ou pas pour moi">👁️</button>
         <button type="button" class="hact fav ${isFav(m)?'on':''}" data-hact="fav" data-fav="${esc(fk(m))}" aria-label="Ma liste" aria-pressed="${isFav(m)}" title="Ma liste">${isFav(m)?'♥':'♡'}</button></div>`).join("")}</div>
       <button type="button" class="navarrow hprev" id="heroPrev" data-go="-1" aria-label="Affiche précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button type="button" class="navarrow hnext" id="heroNext" data-go="1" aria-label="Affiche suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -4128,10 +4136,10 @@ window.BB_BOOT=(function(){ try{
     const act=e.target.closest('[data-hact]');
     if(act){ const m=heroItems[i];
       if(act.dataset.hact==='fav'){ toggleFav(m); buzz(isFav(m)?15:10); toast(isFav(m)?`❤️ Ajouté à ta liste`:`Retiré de ta liste`); return; }
-      (async()=>{ if(!await confirmHide(m)) return;
+      (async()=>{ const why=await askRemove(m); if(!why) return;
       const wasFav=isFav(m); if(wasFav) toggleFav(m);
-      addHidden(m); buzz(12); heroKeepIdx=i; render();
-      toast(hiddenToast(m), "Annuler", ()=>{ removeHidden(m); if(wasFav&&!isFav(m)) toggleFav(m); heroKeepIdx=i; render(); });
+      addHidden(m, why); buzz(12); heroKeepIdx=i; render();
+      toast(hiddenToast(m,why), "Annuler", ()=>{ removeHidden(m); if(wasFav&&!isFav(m)) toggleFav(m); heroKeepIdx=i; render(); });
       })(); return; }
     openSheet(heroItems[i], heroItems);
   });
@@ -4196,7 +4204,7 @@ window.BB_BOOT=(function(){ try{
     $('listBody').innerHTML=`<div class="lstats">${statsHTML(items)}</div>
       <div class="ltools">
         <button type="button" class="clearfav" data-act="clear">🗑️ Vider ma liste</button>
-        ${hidden.size?`<button type="button" class="clearfav" data-act="unhide">👎 ${hidden.size} masqué${hidden.size>1?'s':''}</button>`:''}
+        ${hidden.size?`<button type="button" class="clearfav" data-act="unhide">👁️ ${hidden.size} retiré${hidden.size>1?'s':''}</button>`:''}
       </div>
       <div class="results grid" id="listGrid">${sorted.map(tileHTML).join("")}</div>
       ${missingKeys.length?missingHTML(missingKeys):''}`;
@@ -4244,11 +4252,10 @@ window.BB_BOOT=(function(){ try{
           <button type="button" class="pillbtn ghost" id="profRefresh" style="padding:9px 12px;font-size:12.5px">↻ Mettre à jour</button></div>
         ${row('🔑','Clés API','TMDB (catalogue, affiches) · OMDb (notes)','<span class="chev">›</span>','data-act="keys"')}
         ${row('🚫','Filtres permanents',exclSummary(),'<span class="chev">›</span>','data-act="excl"')}
-        <div class="srowx"><span class="ic">❓</span><span class="tx"><b>Confirmer avant de masquer</b><small>Demander avant de cacher un titre avec 👎</small></span>
-          <button type="button" class="switch" role="switch" data-pref="hideconfirm" aria-checked="${confirmHidePref}" aria-label="Confirmer avant de masquer"></button></div>
-        ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou masques un titre</small></span>
+        ${CAN_VIBRATE?`<div class="srowx"><span class="ic">📳</span><span class="tx"><b>Vibrations</b><small>Petite vibration quand tu aimes, passes, ajoutes ou retires un titre</small></span>
           <button type="button" class="switch" role="switch" data-pref="vibe" aria-checked="${vibePref}" aria-label="Vibrations"></button></div>`:''}
-        ${row('👎','Titres masqués',hidden.size?`${hidden.size} titre${hidden.size>1?'s':''} masqué${hidden.size>1?'s':''}`:'Aucun','<span class="chev">›</span>','data-act="unhide"')}
+        ${row('👁️',`Déjà vus · ${vus.size}`,'Retirés partout, sans effet sur tes suggestions','<span class="chev">›</span>','data-act="unhide" data-w="seen"')}
+        ${row('🚫',`Pas pour moi · ${hidden.size-vus.size}`,'Retirés partout ; « Pour toi » en propose moins du même genre','<span class="chev">›</span>','data-act="unhide" data-w="nope"')}
         <div class="srowx" id="passRow"><span class="ic">⏭️</span><span class="tx"><b>Titres passés · ${passed.size}</b><small>« Pas ce soir » en Swipe : ils restent visibles ailleurs</small></span>
           ${passed.size?`<button type="button" class="pillbtn ghost" id="passReset" style="padding:9px 12px;font-size:12.5px">Remettre à zéro</button>`:''}</div>
       </div></section>
@@ -4271,8 +4278,6 @@ window.BB_BOOT=(function(){ try{
       savePlatSel(); sw_.setAttribute('aria-checked',platSel.has(k));
       if(platSel.has(k) && isLive) syncCatalog();   // chargement (ou mise à jour si ses données ont vieilli pendant qu'elle était décochée) en arrière-plan, indicateur discret ; décochée : masquée, données gardées
       render(); return; }
-    const pf=e.target.closest('[data-pref=hideconfirm]');
-    if(pf){ setConfirmHide(!confirmHidePref); pf.setAttribute('aria-checked',confirmHidePref); return; }
     const pv=e.target.closest('[data-pref=vibe]');
     if(pv){ setVibe(!vibePref); pv.setAttribute('aria-checked',vibePref); return; }
     const sg=e.target.closest('[data-seg]');
@@ -4288,7 +4293,7 @@ window.BB_BOOT=(function(){ try{
     const a=e.target.closest('[data-act]'); if(!a) return;
     const k=a.dataset.act;
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
-    else if(k==='unhide') openHidden();
+    else if(k==='unhide') openHidden(a.dataset.w);
     else if(k==='excl') openExcl();
     else if(k==='install') installApp();
     else if(k==='xfer') openXfer();
@@ -4296,26 +4301,42 @@ window.BB_BOOT=(function(){ try{
     else if(k==='baklater'){ bak.s=Date.now()+BAK_SNOOZE*864e5; store(pkey('bak'),JSON.stringify(bak)); bakUI(); toast(`D'accord, je te le rappelle dans ${BAK_SNOOZE} jours`); }
   });
 
-  /* ---- tiroir « Titres masqués » : réafficher un titre précis ---- */
-  let hidShown=150;
+  /* ---- tiroir « Titres retirés » : deux listes (déjà vus / pas pour moi) ; réafficher un titre, ou le changer de liste ---- */
+  let hidShown=150, hidTab='seen';
   function renderHidden(){
-    const keys=[...hidden].reverse();   // les plus récents d'abord
-    const typeOf=k=>k.startsWith('film|')?'Film':'Série';
+    const prev=$('hidBox').querySelector('.setup'), scroll=prev?prev.scrollTop:0;
+    const nS=vus.size, nN=hidden.size-nS, keys=hidKeys(hidTab).reverse();   // les plus récents d'abord
+    const typeOf=k=>k.startsWith('film|')?'Film':'Série', other=hidTab==='seen'?['nope','🚫','pas pour moi']:['seen','👁️','déjà vu'];
     $('hidBox').innerHTML=`<span class="grab"></span>
-      <div class="swtop"><h2>👎 Titres masqués <span class="fb">${keys.length}</span></h2><button class="close" id="hClose" aria-label="Fermer">✕</button></div>
-      <div class="setup">${keys.length?keys.slice(0,hidShown).map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))} <small class="hint">· ${typeOf(k)}</small></span>
-          <button type="button" class="clearfav" data-unhide="${esc(k)}">Réafficher</button></div>`).join("")
+      <div class="swtop"><h2>Titres retirés <span class="fb">${hidden.size}</span></h2><button class="close" id="hClose" aria-label="Fermer">✕</button></div>
+      <div class="setup">
+        <div class="seg hidseg" role="group" aria-label="Liste affichée">${[['seen',`👁️ Déjà vus · ${nS}`],['nope',`🚫 Pas pour moi · ${nN}`]].map(([v,l])=>`<button type="button" data-htab="${v}" aria-pressed="${hidTab===v}">${l}</button>`).join("")}</div>
+        <p class="hint" style="margin:10px 0 4px;text-align:left">${hidTab==='seen'?"Tu les as vus : ils ne sont plus proposés, sans effet sur tes suggestions.":"Ils ne t'intéressent pas : ils ne sont plus proposés, et « Pour toi » propose moins de titres du même genre."}</p>
+        ${hidTab==='nope' && keys.length>1?`<button type="button" class="chip morechip" id="hMove" style="margin:6px 0 4px">👁️ Tout classer en « déjà vu »</button>`:''}
+        ${keys.length?keys.slice(0,hidShown).map(k=>`<div class="lmrow"><span>${esc(keyTitle(k))} <small class="hint">· ${typeOf(k)}</small></span>
+          <span class="lmact"><button type="button" class="clearfav" data-hmove="${esc(k)}" aria-label="Classer en « ${other[2]} »" title="Classer en « ${other[2]} »">${other[1]}</button>
+          <button type="button" class="clearfav" data-unhide="${esc(k)}">Réafficher</button></span></div>`).join("")
           +(keys.length>hidShown?`<button type="button" class="chip morechip" data-more="1" style="margin-top:10px">Afficher ${Math.min(150,keys.length-hidShown)} de plus</button>`:'')
-        :'<p class="hint" style="margin-top:12px">Aucun titre masqué.</p>'}</div>
+        :`<p class="hint" style="margin-top:12px">${hidTab==='seen'?"Aucun titre « déjà vu ». Sur une fiche ou une affiche : 👁️ Déjà vu…":"Aucun titre « pas pour moi »."}</p>`}</div>
       <div class="fbar">${keys.length?`<button class="ghost" id="hAll">Tout réafficher</button>`:''}<button class="primary" id="hDone">OK</button></div>`;
+    const box=$('hidBox').querySelector('.setup'); if(box) box.scrollTop=scroll;
   }
-  function openHidden(){ hidShown=150; renderHidden(); openOv('hid'); }
+  function openHidden(which){ hidShown=150; hidTab = which==='seen'||which==='nope' ? which : (vus.size || !hidden.size ? 'seen' : 'nope'); $('hidBox').innerHTML=''; renderHidden(); openOv('hid'); }
   $('hidBox').addEventListener('click',async e=>{
     if(e.target.closest('#hClose')||e.target.closest('#hDone')){ closeOv('hid'); return; }
-    if(e.target.closest('#hAll')){ closeOv('hid'); unhideAll(); return; }
+    if(e.target.closest('#hAll')){ closeOv('hid'); unhideAll(hidTab); return; }
     if(e.target.closest('[data-more]')){ hidShown+=150; renderHidden(); return; }
+    const tb=e.target.closest('[data-htab]'); if(tb){ if(tb.dataset.htab!==hidTab){ hidTab=tb.dataset.htab; hidShown=150; $('hidBox').innerHTML=''; renderHidden(); } return; }
+    if(e.target.closest('#hMove')){ const ks=hidKeys('nope'), n=ks.length;
+      if(!await ask({title:`Classer ${n} titres en « déjà vu » ?`, msg:"Ils restent retirés, mais ne comptent plus contre leur genre dans « Pour toi ».", ok:"Classer"})) return;
+      ks.forEach(k=>vus.add(k)); saveHidden(); dirty.home=dirty.profile=true; hidTab='seen'; renderHidden(); if(tab==='profile') renderProfile();
+      toast(`👁️ ${n} titres classés « déjà vu »`, "Annuler", ()=>{ ks.forEach(k=>vus.delete(k)); saveHidden(); dirty.home=dirty.profile=true; if(isOpen('hid')) renderHidden(); if(tab==='profile') renderProfile(); }); return; }
+    const mv=e.target.closest('[data-hmove]');
+    if(mv){ const k=mv.dataset.hmove, toSeen=!vus.has(k); if(toSeen) vus.add(k); else vus.delete(k);
+      saveHidden(); dirty.home=dirty.profile=true; renderHidden(); if(tab==='profile') renderProfile();
+      toast(`${toSeen?'👁️':'🚫'} « ${esc(keyTitle(k))} » : ${toSeen?'déjà vu':'pas pour moi'}`); return; }
     const b=e.target.closest('[data-unhide]'); if(!b) return;
-    const k=b.dataset.unhide; hidden.delete(k); saveHidden(); renderHidden(); render();
+    const k=b.dataset.unhide; hidden.delete(k); vus.delete(k); saveHidden(); renderHidden(); render();
     toast(`👀 « ${esc(keyTitle(k))} » réaffiché`);
   });
   dragToClose('hid','.swtop,.grab');
@@ -4396,15 +4417,15 @@ window.BB_BOOT=(function(){ try{
   const XF_HS=[0,1000,1500,2500,4000];   // délais connus du synopsis sur l'affiche
   const XF_DEF={p:['netflix','prime'], t:'', w:'grid', x:{g:[],l:[],m:'in'}, c:true, d:1500, b:true, o:'search'};   // réglages d'un nouveau profil
   // clés courtes : n prénom, y année, f Ma liste, h masqués, k passés en Swipe [clé, jour], s réglages (p plateformes, t thème, w vue,
-  // x filtres permanents, c confirmation avant de masquer, d délai du synopsis, b vibrations, q dernières réponses du Swipe guidé)
+  // x filtres permanents, c (ancienne confirmation avant de masquer, plus utilisée : toujours 1), d délai du synopsis, b vibrations, q dernières réponses du Swipe guidé)
   // k et q sont facultatifs : un code d'avant la 3.8.0 reste valable, et une version plus ancienne ignore ces deux champs
   // s.o (3.9.0, facultatif) : titres peu connus ('search' | 'all' | 'none') ; clés « type|titre » d'avant la 3.9.0 acceptées, converties ensuite
   function xfPayload(){
     const p=curProfile(), o={v:1, n:p.name};
     if(p.year) o.y=p.year;
-    o.f=[...favs]; o.h=[...hidden];
+    o.f=[...favs]; o.h=[...hidden]; if(vus.size) o.d=[...vus];   // d (3.12.0, facultatif) : ceux de h marqués « déjà vu »
     if(passed.size) o.k=[...passed];
-    o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice(), m:excl.m}, c:confirmHidePref?1:0, d:heroSynDelay, b:vibePref?1:0};
+    o.s={p:[...platSel], t:theme, w:state.view, x:{g:excl.g.slice(), l:excl.l.slice(), m:excl.m}, c:1, d:heroSynDelay, b:vibePref?1:0};
     if(swLast) o.s.q=swLast;
     if(obsPref!=='search') o.s.o=obsPref;
     return o;
@@ -4461,6 +4482,7 @@ window.BB_BOOT=(function(){ try{
       for(const k of a) if(k.length>XF_MAXK || !/^(film|serie)\|\S/.test(k)) bad();
       return [...new Set(a)]; };
     const f=keys(o.f), fs=new Set(f), h=keys(o.h).filter(k=>!fs.has(k));   // aimé ET masqué : il reste aimé
+    const hs0=new Set(h), dv=keys(o.d).filter(k=>hs0.has(k));   // déjà vus : seulement parmi les retirés (code d'avant la 3.12.0 : aucun)
     let k=[];   // passés : [clé, jour] ; un titre aimé ou masqué n'y reste pas ; jour dans le futur (autre horloge) ramené à aujourd'hui
     if(o.k!=null){
       if(!Array.isArray(o.k) || o.k.length>XF_MAXN) bad();
@@ -4486,7 +4508,7 @@ window.BB_BOOT=(function(){ try{
       if(si.o!=null){ if(typeof si.o!=='string') bad(); if(OBS_OPTS.some(x=>x[0]===si.o)) s.o=si.o; }   // valeur inconnue : ignorée
       if(si.q!=null) s.q=swClean(si.q, true);   // mauvais type : code refusé ; valeur inconnue : ignorée
     }
-    return {n, y, f, h, k, s};
+    return {n, y, f, h, k, s, dv};
   }
   function uniqName(n, except){   // « KEVIN » existe déjà -> « KEVIN (2) » (30 caractères max)
     const taken=new Set(profiles.filter(p=>p.id!==except).map(p=>p.name));
@@ -4496,18 +4518,20 @@ window.BB_BOOT=(function(){ try{
   /* écrit les données importées dans le profil id ; fusion : réglages du profil gardés ; prénom et année : jamais touchés ici */
   function xfWrite(id, d, mode){
     const k=suf=>`orq_p_${id}_${suf}`;
-    let f=d.f, h=d.h, ps=d.k||[], added=f.length;
+    let f=d.f, h=d.h, ps=d.k||[], added=f.length, dv=d.dv||[];
     if(mode==='merge'){
       const F=new Set([...favs, ...d.f]), H=new Set([...hidden, ...d.h]);
       for(const x of F) H.delete(x);   // masqué d'un côté, aimé de l'autre : il reste aimé
       const K=new Map(passed); for(const [x,day] of ps) K.set(x, Math.max(day, K.get(x)||0));   // passé des deux côtés : le jour le plus récent
       for(const x of F) K.delete(x); for(const x of H) K.delete(x);
-      added=F.size-favs.size; f=[...F]; h=[...H]; ps=[...K].slice(-PASS_MAX);
+      // raison d'un titre retiré des deux côtés : celle de ce profil ; retiré seulement dans le code : celle du code
+      const D=new Set([...vus].filter(x=>H.has(x))); for(const x of dv) if(H.has(x) && !hidden.has(x)) D.add(x);
+      added=F.size-favs.size; f=[...F]; h=[...H]; ps=[...K].slice(-PASS_MAX); dv=[...D];
     }
-    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h)) & store(k('pass'),JSON.stringify(ps));
+    let ok=store(k('fav'),JSON.stringify(f)) & store(k('hide'),JSON.stringify(h)) & store(k('seen'),JSON.stringify(dv)) & store(k('pass'),JSON.stringify(ps));
     if(mode!=='merge'){ const s={...XF_DEF, ...d.s};
       ok &= store(k('plats'),JSON.stringify(s.p)) & store(k('theme'),s.t) & store(k('view'),s.w) & store(k('excl'),JSON.stringify(s.x))
-        & store(k('hideconfirm'),s.c?'1':'0') & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0') & store(k('obs'),s.o);
+        & store(k('herosyn'),String(s.d)) & store(k('vibe'),s.b?'1':'0') & store(k('obs'),s.o);
       if(s.q) ok &= store(k('swq'),JSON.stringify(s.q)); else { try{ localStorage.removeItem(k('swq')); }catch(e){} }   // réponses du Swipe : celles du code, sinon aucune
     }
     return {f:f.length, h:h.length, p:ps.length, added, ok:!!ok};
@@ -4529,7 +4553,7 @@ window.BB_BOOT=(function(){ try{
       if(cur) choices.push({v:'merge', label:`Fusionner avec ${esc(cur.name)}`, main:true}, {v:'replace', label:`Remplacer la liste et les réglages de ${esc(cur.name)}`});   // le prénom et l'année restent
       if(!full) choices.push({v:'new', label:cur?'Nouveau profil':`Créer le profil ${esc(uniqName(d.n))}`, main:!cur});
       const v=await ask({title:"📦 Importer des données",
-        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} masqué${M>1?'s':''}${K?`, ${K} passé${K>1?'s':''} en Swipe`:''}, réglages.`
+        msg:`Importer le profil de <b>${esc(d.n)}</b> : ${N} titre${N>1?'s':''} dans Ma liste, ${M} retiré${M>1?'s':''} (déjà vus ou pas pour moi)${K?`, ${K} passé${K>1?'s':''} en Swipe`:''}, réglages.`
           +(full?`<br><small>4 profils maximum sur cet appareil : pas de nouveau profil possible.</small>`:''),
         choices, cancel:"Annuler"});
       if(!v || !choices.some(c=>c.v===v)) return false;
@@ -4625,7 +4649,7 @@ window.BB_BOOT=(function(){ try{
     $('xferBox').innerHTML=`<span class="grab"></span>
       <div class="swtop"><h2>📦 Transférer mes données</h2><button class="close" id="xfClose" aria-label="Fermer">✕</button></div>
       <div class="setup">
-        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres masqués (${M})${K?`, passés en Swipe (${K})`:''} et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
+        <p class="xfnote">Pour passer ton profil sur un autre téléphone, ou en garder une sauvegarde.${p?` Inclus : ton prénom, <b>Ma liste (${N} titre${N>1?'s':''})</b>, tes titres déjà vus ou « pas pour moi » (${M})${K?`, passés en Swipe (${K})`:''} et tes réglages (catalogues, thème, filtres…).`:''} <b>Rien ne passe par un serveur</b> : tout tient dans le lien, le code ou le fichier.</p>
         <p class="xfnote" id="xfPersist" hidden></p>
         ${p?`<section class="sgroup"><h4>Envoyer</h4><div class="slist">
           ${row('📤',"M'envoyer ma sauvegarde",`Mail, Drive, messagerie… · ${bakSub()}`,'bak')}

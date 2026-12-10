@@ -8,6 +8,23 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.12.0 — 10 décembre 2026
+« Masquer » devient « Déjà vu » ou « Pas pour moi ».
+- **Deux raisons de retirer un titre** : le bouton 👎 « Masquer » (fiche, affiche du carrousel, 🚫 du Swipe) devient
+  👁️ « Déjà vu… » et ouvre un choix : **« 👁️ Déjà vu »** ou **« 🚫 Pas pour moi »**. Dans les deux cas le titre disparaît de
+  l'Accueil, de Découvrir et du Swipe, et quitte Ma liste s'il y était. La notification garde « Annuler ».
+- **« Pour toi »** : seuls les « pas pour moi » comptent contre un genre, une langue ou une époque. Un titre « déjà vu » ne
+  compte ni pour ni contre (avant : tout titre masqué jouait contre son genre, même un film vu et aimé).
+- **Profil** : « Titres masqués » devient deux lignes, « Déjà vus » et « Pas pour moi », qui ouvrent le même panneau à deux
+  onglets. Chaque titre peut être réaffiché ou changé de liste. « Tout réafficher » ne concerne que l'onglet ouvert.
+- **Titres masqués avant cette version** : sans raison connue, ils sont rangés dans « Pas pour moi » (même effet qu'avant).
+  Le bouton « Tout classer en déjà vu » les déplace d'un coup, avec « Annuler ».
+- **Plus de réglage « Confirmer avant de masquer »** ni de case « Ne plus me demander » : le choix de la raison remplace la
+  confirmation. « Pas ce soir » (✕ du Swipe) ne change pas : le titre reste visible ailleurs.
+- **Données** : `orq_p_<id>_hide` garde tous les titres retirés ; `orq_p_<id>_seen` liste ceux marqués « déjà vu ». Sauvegarde
+  et transfert : champ `d` en plus (facultatif) ; un code d'avant reste valable, et une version plus ancienne qui lit un code
+  récent retrouve tous les titres retirés. Fusion : un titre retiré des deux côtés garde la raison du profil de l'appareil.
+
 ## 3.11.1 — 10 décembre 2026
 Retours sur la navigation entre fiches.
 - **Passage d'une fiche à l'autre** : les deux fiches glissent ensemble, comme deux pages côte à côte. Pendant le glisser, la
