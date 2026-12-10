@@ -883,6 +883,7 @@ window.BB_BOOT=(function(){ try{
   .slist{border-radius:18px;border:1px solid var(--border);background:var(--bg2);overflow:hidden;}
   .srowx{display:flex;align-items:center;flex-wrap:wrap;row-gap:8px;gap:12px;min-height:56px;padding:10px 14px;border:none;background:none;width:100%;color:var(--txt);font:inherit;text-align:left;}
   .srowx+.srowx{border-top:1px solid var(--border);}
+  .srowx[data-act="delprof"] b{color:#ff7a8c;} body.pucinette .srowx[data-act="delprof"] b{color:#c2123a;}   /* action définitive */
   button.srowx{cursor:pointer;}
   .srowx .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex:none;background:var(--bg3);}
   .srowx .tx{flex:1;min-width:110px;}
@@ -1198,7 +1199,8 @@ window.BB_BOOT=(function(){ try{
       "Profil : deux listes, Déjà vus et Pas pour moi, pour réafficher un titre ou le changer de liste",
       "Un seul appui si tu veux : coche « Ne plus me demander » dans le choix, ou règle-le dans Profil",
       "Tes titres masqués jusqu'ici sont dans « Pas pour moi » : un bouton les classe tous en « déjà vu »",
-      "Bienvenue : une 3e étape propose le thème (Violet, Noir & or, Rose), avec aperçu immédiat"]],
+      "Bienvenue : une 3e étape propose le thème (Violet, Noir & or, Rose), avec aperçu immédiat",
+      "Profil › Mes données : « Supprimer ce profil » (avant, seulement la petite croix de l'écran « Qui regarde ? »)"]],
     ["3.11.1","2026-12-10",["Fiche : en glissant, la fiche suivante arrive à côté de la première, comme deux pages (fini le fondu)",
       "Fiche : il faut un geste plus net pour changer de titre",
       "Carrousel de l'Accueil : une affiche à la fois, il ne s'emballe plus",
@@ -3607,11 +3609,12 @@ window.BB_BOOT=(function(){ try{
   }
   async function deleteProfile(id){
     const p=profiles.find(x=>x.id===id); if(!p) return;
-    if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres retirés, réglages) seront effacés de cet appareil.", ok:"Supprimer", danger:true})) return;
+    if(!await ask({title:`Supprimer ${esc(p.name)} ?`, msg:"Le profil et toutes ses données (liste, titres retirés, réglages) seront effacés de cet appareil. Impossible à annuler : pour le garder, fais d'abord une sauvegarde (Profil › Transférer mes données).", ok:"Supprimer", danger:true})) return;
     profiles=profiles.filter(x=>x.id!==id); saveProfiles();
     try{ PROF_SUFS.forEach(s=>localStorage.removeItem(`orq_p_${id}_${s}`)); }catch(e){}
     if(curProf===id){ curProf=null; try{ localStorage.removeItem(CURKEY); }catch(e){} }
     renderLogin();
+    if(!isOpen('login')) openOv('login');   // supprimé depuis Profil : on arrive sur « Qui regarde ? » (autre profil, ou nouveau)
   }
   function renderLogin(){
     const canAdd = profiles.length<4;
@@ -4301,6 +4304,7 @@ window.BB_BOOT=(function(){ try{
       </div></section>
       <section class="sgroup"><h4>Mes données</h4><div class="slist">
         ${row('📦','Transférer mes données',p?`${bakSub()} · vers un autre téléphone, ou en sauvegarde`:'Vers un autre téléphone, ou en sauvegarde','<span class="chev">›</span>','data-act="xfer"')}
+        ${p?row('🗑️','Supprimer ce profil',`Efface ${esc(p.name)} de cet appareil : liste, titres retirés et réglages`,'<span class="chev">›</span>','data-act="delprof"'):''}
       </div></section>
       <section class="sgroup"><h4>À propos</h4><div class="slist">
         ${(!isStandalone() && !installedNow) ? row('📲','Installer l\'app', installEvt ? 'Ajoute BingeBuddy à ton écran d\'accueil, comme une vraie app' : isIOSDevice() ? 'Sur ton écran d\'accueil, en 3 étapes' : 'Depuis le menu de ton navigateur','<span class="chev">›</span>','data-act="install"') : ''}
@@ -4336,6 +4340,7 @@ window.BB_BOOT=(function(){ try{
     const k=a.dataset.act;
     if(k==='switch') switchProfile(); else if(k==='keys') openKeys(); else if(k==='news') showChangelog(); else if(k==='update') forceUpdate();
     else if(k==='unhide') openHidden(a.dataset.w);
+    else if(k==='delprof') deleteProfile(curProf);
     else if(k==='excl') openExcl();
     else if(k==='install') installApp();
     else if(k==='xfer') openXfer();

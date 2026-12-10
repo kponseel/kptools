@@ -29,6 +29,9 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur,
   récent retrouve tous les titres retirés. Fusion : un titre retiré des deux côtés garde la raison du profil de l'appareil.
 - **Bienvenue, thème** : l'écran d'un nouveau profil gagne une 3e étape, « 🎨 Ton thème » (Violet, Noir & or, Rose). Le
   thème est appliqué dès qu'on le touche : l'écran sert d'aperçu. « Je regarde de tout » passe aussi par cette étape.
+- **Supprimer son profil** : nouvelle ligne « 🗑️ Supprimer ce profil » dans Profil › Mes données, avec confirmation. Avant,
+  la suppression n'existait que par la petite croix de l'écran « Qui regarde ? » (Profil › Changer). Après suppression, on
+  arrive sur « Qui regarde ? » pour choisir un autre profil ou en créer un.
 
 ## 3.11.1 — 10 décembre 2026
 Retours sur la navigation entre fiches.
