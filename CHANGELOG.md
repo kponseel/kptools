@@ -8,6 +8,21 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.11.1 — 10 décembre 2026
+Retours sur la navigation entre fiches.
+- **Passage d'une fiche à l'autre** : les deux fiches glissent ensemble, comme deux pages côte à côte. Pendant le glisser, la
+  fiche voisine est déjà affichée à côté (image, titre, étiquettes, boutons) ; au relâchement, l'ancienne sort pendant que la
+  nouvelle entre, à la même vitesse. Avant : la fiche disparaissait puis la suivante apparaissait d'un coup. Cause : l'animation
+  d'ouverture de la fiche restait posée après sa fin (`animation-fill-mode: both`) et annulait toute transition ; elle ne
+  l'est plus, ce qui rend aussi progressif le retour en place après un glisser trop court.
+- **Geste moins sensible** : le titre change si le doigt a parcouru un tiers de l'écran (150 px au plus), ou sur un geste vif
+  (au moins 45 px à 0,45 px/ms). Avant : 80 px, ou 28 px en moins de 260 ms.
+- **Carrousel de l'Accueil** : cran d'arrêt sur chaque affiche (`scroll-snap-stop: always`) : un geste = une affiche, même
+  vif. Ouvert depuis le carrousel, le passage d'une fiche à l'autre le fait suivre : au retour, il est sur le dernier titre vu.
+- **Liens protégés à l'ouverture** : la fiche s'ouvre sous le doigt, et « Regarder sur… », ▶ ou Google peuvent se trouver à
+  cet endroit. Un lien de la fiche ne part plus que si l'appui a commencé sur la fiche déjà ouverte, et pas dans les 350 ms
+  qui suivent son ouverture. Clavier et lecteurs d'écran : inchangés.
+
 ## 3.11.0 — 9 décembre 2026
 Passer d'une fiche à l'autre sans revenir à la liste.
 - **Glisser à gauche / à droite sur la fiche** : titre suivant / précédent de la liste d'où elle a été ouverte (rangée de
