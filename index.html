@@ -741,7 +741,7 @@ window.BB_BOOT=(function(){ try{
     padding:6px calc(50% - var(--hcw) / 2) 10px;-webkit-overflow-scrolling:touch;}
   .hscroll::-webkit-scrollbar{display:none;}
   .hcard{position:relative;flex:0 0 var(--hcw);height:calc(var(--hcw) * 1.5);border:none;padding:0;border-radius:24px;overflow:hidden;cursor:pointer;
-    background:var(--g);scroll-snap-align:center;transform:scale(.86);opacity:.55;transition:transform .35s cubic-bezier(.2,.8,.25,1),opacity .35s;
+    background:var(--g);scroll-snap-align:center;scroll-snap-stop:always;transform:scale(.86);opacity:.55;transition:transform .35s cubic-bezier(.2,.8,.25,1),opacity .35s;
     box-shadow:0 24px 50px -22px rgba(0,0,0,.9);color:#fff;}
   .hcard.active{transform:none;opacity:1;}
   .hbadge{position:absolute;top:10px;z-index:2;font-size:12px;font-weight:800;padding:5px 9px;border-radius:10px;color:#fff;line-height:1.2;
@@ -924,9 +924,9 @@ window.BB_BOOT=(function(){ try{
   .obschip[aria-pressed="true"]{border-style:solid;border-color:var(--accent);background:var(--bg3);}
 
   /* ---- fiche plein écran ---- */
-  .ov.page{z-index:70;background:var(--bg);}
+  .ov.page{z-index:70;background:var(--bg);overflow:hidden;}
   .ov.page .box{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(28px + var(--sb));max-width:none;}
-  .ov.page.show .box{animation:pageIn .32s cubic-bezier(.2,.8,.25,1) both;}
+  .ov.page.show .box{animation:pageIn .32s cubic-bezier(.2,.8,.25,1) backwards;}   /* pas « both » : une animation qui reste posée après sa fin empêche toute transition de la fiche (passage à la suivante, retour en place) */
   .ov.page.leaving .box{animation:pageOut .2s ease-in both;}
   @keyframes pageIn{from{opacity:0;transform:translateY(40px);}}
   @keyframes pageOut{to{opacity:0;transform:translateY(40px);}}
@@ -941,7 +941,8 @@ window.BB_BOOT=(function(){ try{
     padding:7px 13px;border-radius:999px;background:rgba(10,6,24,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:navHint 3.6s ease both;}
   @keyframes navHint{0%{opacity:0;}12%,80%{opacity:1;}100%{opacity:0;}}
   .dhero .pimg,.dhero .bimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;}
-  .dhero .bimg{opacity:0;transition:opacity .4s;} .dhero .bimg.on{opacity:1;}
+  .dhero .bimg{opacity:0;transition:opacity .4s;} .dhero .bimg.on{opacity:1;} .dhero .bimg.now{transition:none;}
+  .dpane{position:absolute;inset:0;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform;}   /* fiche voisine (aperçu) ou fiche qui sort, pendant le passage de l'une à l'autre */
   .dhero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,6,24,.35) 0%,transparent 30%,transparent 55%,var(--bg) 100%);pointer-events:none;}
   .dhero .wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:800;color:rgba(255,255,255,.16);}
   .dtop{position:absolute;top:calc(12px + var(--st));left:12px;right:12px;z-index:3;display:flex;justify-content:space-between;}
@@ -1182,8 +1183,12 @@ window.BB_BOOT=(function(){ try{
   const resultsEl=$('results'), countEl=$('count');
   /* ---- VERSION (source unique : à incrémenter à chaque publication, + une entrée dans CHANGELOG) ----
      Elle est transmise au service worker (sw.js?v=…) : nouvelle version = nouveau cache hors-ligne. */
-  const APP_VERSION = "3.11.0", APP_DATE = "2026-12-09";
+  const APP_VERSION = "3.11.1", APP_DATE = "2026-12-10";
   const CHANGELOG = [
+    ["3.11.1","2026-12-10",["Fiche : en glissant, la fiche suivante arrive à côté de la première, comme deux pages (fini le fondu)",
+      "Fiche : il faut un geste plus net pour changer de titre",
+      "Carrousel de l'Accueil : une affiche à la fois, il ne s'emballe plus",
+      "Ouvrir une fiche ne peut plus lancer par erreur Netflix, Prime… ou la bande-annonce"]],
     ["3.11.0","2026-12-09",["👉 Fiche : glisse à gauche ou à droite pour passer au titre suivant ou précédent de la liste, sans revenir en arrière",
       "Sur ordinateur : flèches ‹ › sur la fiche et touches ← → du clavier",
       "En fermant la fiche, la rangée est déjà sur le dernier titre vu"]],
@@ -2283,38 +2288,16 @@ window.BB_BOOT=(function(){ try{
   const IMG = (size,path) => path ? `https://image.tmdb.org/t/p/${size}${path}` : "";
   /* 3.11.0 : seq = liste d'où vient la fiche (rangée, grille, Ma liste, carrousel) : glisser à gauche / droite (ou ← → au clavier,
      flèches à la souris) passe au titre suivant / précédent sans revenir en arrière. Sans seq (Swipe, « Une autre idée ») : pas de navigation. */
-  let sheetSeq=null, sheetRail=null, sheetCur=null, navBusy=false;
+  let sheetSeq=null, sheetRail=null, sheetCur=null, navBusy=false, sheetAt=0, sheetDown=false;
   const NAVKEY="orq_nav_hint";   // aide du geste : montrée 3 fois au plus, plus jamais après un premier passage réussi
   const domSeq = it => { const c=it.closest('.rscroll')||it.parentElement, out=[], seen=new Set();
     c.querySelectorAll('[data-uid]').forEach(el=>{ const m=byUid.get(el.dataset.uid); if(m && !seen.has(m)){ seen.add(m); out.push(m); } }); return out; };
   const sheetStep = dir => { if(!sheetSeq) return null; const i=sheetSeq.indexOf(sheetCur); return i<0 ? null : (sheetSeq[i+dir]||null); };
-  function sheetGo(dir){
-    const n=sheetStep(dir); if(!n || navBusy || topOv()!=='sheet') return false;
-    const box=$('sheetBox'), seq=sheetSeq, rail=sheetRail;
-    try{ localStorage.setItem(NAVKEY,'9'); }catch(e){}
-    const swap=()=>{ navBusy=false; if(!isOpen('sheet')) return;
-      openSheet(n, seq, rail);
-      if(rail && rail.isConnected){ const el=rail.querySelector(`[data-uid="${cssEsc(uidOf(n))}"]`);   // la rangée d'origine suit : au retour, on est sur le bon titre
-        if(el){ const r=el.getBoundingClientRect(), R=rail.getBoundingClientRect(); rail.scrollLeft+=r.left-R.left-(R.width-r.width)/2; } }
-      if(REDUCED) return;
-      box.style.transition='none'; box.style.transform=`translateX(${dir*26}%)`; box.style.opacity='0'; void box.offsetWidth;
-      box.style.transition='transform .22s cubic-bezier(.2,.8,.25,1),opacity .18s ease'; box.style.transform=''; box.style.opacity='';
-    };
-    if(REDUCED){ swap(); return true; }
-    navBusy=true; box.style.transition='transform .13s ease-in,opacity .13s ease-in'; box.style.transform=`translateX(${-dir*60}%)`; box.style.opacity='0';
-    setTimeout(swap,130); return true;
-  }
-  function openSheet(m, seq, rail){
-    if(!m)return;
-    const box=$('sheetBox');
-    sheetSeq = Array.isArray(seq) && seq.length>1 && seq.includes(m) ? seq : null; sheetRail = sheetSeq ? rail||null : null; sheetCur=m;
-    box.style.opacity='';
-    box.dataset.cur=uidOf(m);
-    const favLbl = () => isFav(m) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
-    const chips=[typeLabel(m), ...catShort(m), m.lang?langLabel(m.lang):null].filter(Boolean);
-    const fromSwipe = isOpen('swipe') && sw.idx<sw.deck.length && sw.deck[sw.idx]===m && !!topCard;   // fiche de la carte Swipe en cours
-    const ov0 = ovOf(m);   // résumé gardé avec le catalogue (3.9.0) : affiché tout de suite
-    box.innerHTML = `<div class="dwrap">
+  const favLblOf = m => isFav(m) ? `<span class="i">♥</span>Dans ma liste` : `<span class="i">♡</span>Ma liste`;
+  /* contenu d'une fiche (aussi pour l'aperçu de la fiche voisine pendant le glisser) ; seq : liste d'origine, pour les flèches */
+  function sheetHTML(m, fromSwipe, seq){
+    const chips=[typeLabel(m), ...catShort(m), m.lang?langLabel(m.lang):null].filter(Boolean), ov0=ovOf(m), si=seq?seq.indexOf(m):-1;
+    return `<div class="dwrap">
       <div class="dhero" id="sHero" data-poster data-t="${esc(m.t)}" style="--g:${grad(m.t)}">
         <span class="wm">${initials(m.t)}</span>
         <div class="dtop">
@@ -2323,7 +2306,7 @@ window.BB_BOOT=(function(){ try{
           <button type="button" id="sFavTop" class="${isFav(m)?'on':''}" aria-label="Ma liste" aria-pressed="${isFav(m)}">${isFav(m)?'♥':'♡'}</button>
         </div>
         <a class="dplay" href="${ytUrl(m)}" target="_blank" rel="noopener" aria-label="Voir la bande-annonce">▶</a>
-        ${sheetSeq?`<button type="button" class="dnav prev" id="sPrev" aria-label="Titre précédent"${sheetStep(-1)?'':' hidden'}>‹</button><button type="button" class="dnav next" id="sNext" aria-label="Titre suivant"${sheetStep(1)?'':' hidden'}>›</button>`:''}
+        ${seq?`<button type="button" class="dnav prev" id="sPrev" aria-label="Titre précédent"${si>0?'':' hidden'}>‹</button><button type="button" class="dnav next" id="sNext" aria-label="Titre suivant"${si<seq.length-1?'':' hidden'}>›</button>`:''}
       </div>
       <div class="dbody">
         <div class="ddate" id="sDate">${m.year||''}</div>
@@ -2338,7 +2321,7 @@ window.BB_BOOT=(function(){ try{
           <button type="button" class="dmore" id="sMore" hidden>Lire la suite</button></section>
         <div class="scta">${m.plats.length?watchBtns(m):'<p class="hint">Plus disponible sur les plateformes suivies. Il reste dans Ma liste, au cas où il reviendrait.</p>'}</div>
         <div class="qactions">
-          <button type="button" class="qa ${isFav(m)?'on':''}" id="sFav">${favLbl()}</button>
+          <button type="button" class="qa ${isFav(m)?'on':''}" id="sFav">${favLblOf(m)}</button>
           <a class="qa" href="${ytUrl(m)}" target="_blank" rel="noopener"><span class="i">🎬</span>Bande-annonce</a>
           <a class="qa" id="sGoogle" href="${ggUrl(m)}" target="_blank" rel="noopener"><span class="i">🔍</span>Google</a>
           <button type="button" class="qa" id="sHide"><span class="i">👎</span>Masquer</button>
@@ -2348,6 +2331,55 @@ window.BB_BOOT=(function(){ try{
       </div>
       ${fromSwipe?`<div class="sdecide"><button type="button" class="sdn" id="sdNope">✕ Pas ce soir</button><button type="button" class="sdl" id="sdLike">♥ J'aime</button></div>`:''}
       </div>`;
+  }
+  function heroBd(hero, path){   // image de fond (paysage) par-dessus l'affiche ; déjà en mémoire : affichée tout de suite, sans fondu
+    if(!hero || !path || hero.querySelector('.bimg')) return;
+    const im=new Image(); im.className='bimg'; im.alt=''; im.decoding='async'; im.onerror=()=>im.remove(); im.src=IMG('w780',path);
+    if(im.complete && im.naturalWidth) im.classList.add('on','now'); else im.onload=()=>im.classList.add('on');
+    hero.insertBefore(im, hero.querySelector('.dtop'));
+  }
+  const NAV_GAP=14, NAV_EASE='cubic-bezier(.22,.78,.26,1)';
+  const navPane = cls => { const d=document.createElement('div'); d.className='dpane '+cls; $('sheet').appendChild(d); return d; };   // après la boîte : ses éléments ne masquent pas ceux de la fiche (recherche par id)
+  function sheetPeek(n, seq){   // aperçu de la fiche voisine, à côté de la fiche pendant le glisser
+    const d=navPane('peek'); d.innerHTML=sheetHTML(n,false,seq);
+    const h=d.querySelector('.dhero'); loadHeadPoster(h,n); heroBd(h,n.bd);
+    if(tmdbKey) fetchDetail(n).catch(()=>{});   // détails prêts à l'arrivée
+    return d;
+  }
+  /* 3.11.1 : les deux fiches glissent ensemble, comme deux pages côte à côte (avant : fondu de l'une puis de l'autre).
+     L'ancienne passe dans un calque avec ses vrais éléments ; la nouvelle est rendue tout de suite dans la boîte, à sa place à côté. */
+  function sheetGo(dir, dx, peek){
+    const n=sheetStep(dir); if(!n || navBusy || topOv()!=='sheet') return false;
+    const box=$('sheetBox'), seq=sheetSeq, rail=sheetRail; dx=dx||0;
+    try{ localStorage.setItem(NAVKEY,'9'); }catch(e){}
+    const follow=()=>{   // la liste d'origine suit : au retour, on est sur le bon titre
+      if(rail && rail.isConnected){ const el=rail.querySelector(`[data-uid="${cssEsc(uidOf(n))}"]`);
+        if(el){ const r=el.getBoundingClientRect(), R=rail.getBoundingClientRect(); rail.scrollLeft+=r.left-R.left-(R.width-r.width)/2; } }
+      if(seq===heroItems){ const hs=$('heroScroll'), c=hs&&hs.children[seq.indexOf(n)]; if(c){ heroTarget=null; hs.scrollLeft=c.offsetLeft-(hs.clientWidth-c.clientWidth)/2; } } };
+    if(REDUCED){ if(peek) peek.remove(); openSheet(n, seq, rail); follow(); return true; }
+    navBusy=true;
+    const W=box.offsetWidth+NAV_GAP, top=box.scrollTop, ghost=navPane('ghost');
+    while(box.firstChild) ghost.appendChild(box.firstChild);
+    ghost.scrollTop=top; ghost.style.transform=`translateX(${dx}px)`;
+    openSheet(n, seq, rail);
+    if(peek) peek.remove();
+    box.style.transition='none'; box.style.transform=`translateX(${dx+dir*W}px)`; void box.offsetWidth;
+    const T=Math.round(Math.max(170, Math.min(300, 300*(W-Math.abs(dx))/W))), tr=`transform ${T}ms ${NAV_EASE}`;   // d'autant plus court que le doigt a déjà fait le chemin
+    box.style.transition=tr; ghost.style.transition=tr;
+    box.style.transform='translateX(0)'; ghost.style.transform=`translateX(${-dir*W}px)`;
+    setTimeout(()=>{ ghost.remove(); box.style.transition=''; box.style.transform=''; navBusy=false; }, T+40);
+    follow(); return true;
+  }
+  function openSheet(m, seq, rail){
+    if(!m)return;
+    const box=$('sheetBox');
+    sheetSeq = Array.isArray(seq) && seq.length>1 && seq.includes(m) ? seq : null; sheetRail = sheetSeq ? rail||null : null; sheetCur=m;
+    if(!isOpen('sheet')){ sheetAt=performance.now(); sheetDown=false; }   // fiche qui s'ouvre : ses liens attendent un vrai appui (voir plus bas)
+    box.dataset.cur=uidOf(m);
+    const favLbl = () => favLblOf(m);
+    const fromSwipe = isOpen('swipe') && sw.idx<sw.deck.length && sw.deck[sw.idx]===m && !!topCard;   // fiche de la carte Swipe en cours
+    const ov0 = ovOf(m);   // résumé gardé avec le catalogue (3.9.0) : affiché tout de suite
+    box.innerHTML = sheetHTML(m, fromSwipe, sheetSeq);
     box.scrollTop=0;
     const hero=$('sHero');
     if(sheetSeq){ $('sPrev').onclick=()=>sheetGo(-1); $('sNext').onclick=()=>sheetGo(1);
@@ -2355,9 +2387,7 @@ window.BB_BOOT=(function(){ try{
       if(SW_TOUCH && seen<3){ try{ localStorage.setItem(NAVKEY,String(seen+1)); }catch(e){}
         const h=document.createElement('span'); h.className='dnavhint'; h.textContent='‹  Glisse pour changer de titre  ›'; hero.appendChild(h); setTimeout(()=>h.remove(),3600); } }
     loadHeadPoster(hero, m);
-    const setBackdrop = path => { if(!path || hero.querySelector('.bimg')) return;   // image de fond (paysage) par-dessus l'affiche
-      const im=new Image(); im.className='bimg'; im.alt=''; im.decoding='async'; im.onload=()=>im.classList.add('on'); im.onerror=()=>im.remove();
-      im.src=IMG('w780',path); hero.insertBefore(im, hero.querySelector('.dtop')); };
+    const setBackdrop = path => heroBd(hero, path);
     if(m.bd) setBackdrop(m.bd);
     if(tmdbKey) fetchDetail(m).then(d=>{
       if(box.dataset.cur!==uidOf(m) || !isOpen('sheet')) return;   // l'utilisateur a changé de fiche entre-temps
@@ -2434,22 +2464,38 @@ window.BB_BOOT=(function(){ try{
     box.addEventListener('pointerup',end); box.addEventListener('pointercancel',end);
   }
   dragToClose('sheet','.dhero'); dragToClose('filters','.swtop,.grab');
-  /* fiche : glisser à gauche = titre suivant, à droite = précédent (au doigt ; la fiche suit le doigt, résiste en bout de liste) */
-  { const box=$('sheetBox'); let x0=null, y0=0, dx=0, pid=null, lock=false, t0=0;
+  /* 3.11.1 : la fiche s'ouvre sous le doigt, et un lien (« Regarder sur… », ▶ bande-annonce, Google) peut se trouver pile à cet endroit.
+     Un lien ne part donc que si l'appui a commencé sur la fiche déjà ouverte, et pas dans les 350 ms qui suivent son ouverture :
+     l'appui qui a ouvert la fiche ne peut plus lancer une appli de streaming. Clavier et lecteurs d'écran (pas de pointeur) : inchangés. */
+  { const box=$('sheetBox');
+    box.addEventListener('pointerdown',()=>{ if(performance.now()-sheetAt>=350) sheetDown=true; },true);
+    box.addEventListener('click',e=>{ if(!e.pointerType || !e.target.closest('a[href]')) return;
+      if(!sheetDown || performance.now()-sheetAt<350){ e.preventDefault(); e.stopPropagation(); } },true);
+  }
+  /* fiche : glisser à gauche = titre suivant, à droite = précédent (au doigt). La fiche suit le doigt, la voisine arrive à côté ;
+     en bout de liste, elle résiste. Changement si le doigt a fait un tiers de l'écran, ou sur un geste vif (≥ 45 px, ≥ 0,45 px/ms). */
+  { const box=$('sheetBox'); let x0=null, y0=0, dx=0, pid=null, lock=false, W=0, vx=0, lx=0, lt=0, peek=null, peekDir=0;
     const scrollsX = el => { const c=el.closest('.dchips,.dcast'); return !!c && c.scrollWidth>c.clientWidth+2; };   // rangées qui défilent déjà de côté
+    const dropPeek = () => { if(peek) peek.remove(); peek=null; peekDir=0; };
     box.addEventListener('pointerdown',e=>{ box._hx=false;
       if(e.pointerType==='mouse' || !e.isPrimary || !sheetSeq || navBusy || scrollsX(e.target)) return;
-      x0=e.clientX; y0=e.clientY; dx=0; lock=false; pid=e.pointerId; t0=e.timeStamp; });
+      dropPeek(); x0=lx=e.clientX; y0=e.clientY; dx=0; vx=0; lt=e.timeStamp; lock=false; pid=e.pointerId; W=box.offsetWidth+NAV_GAP; });
     box.addEventListener('pointermove',e=>{ if(x0==null || e.pointerId!==pid) return;
       const ax=e.clientX-x0, ay=e.clientY-y0;
-      if(!lock){ if(Math.abs(ax)>12 && Math.abs(ax)>Math.abs(ay)*1.4){ lock=true; box._hx=true; box.style.transition='none'; }
+      if(!lock){ if(Math.abs(ax)>14 && Math.abs(ax)>Math.abs(ay)*1.6){ lock=true; box._hx=true; box.style.transition='none'; }
         else { if(Math.abs(ay)>12) x0=null; return; } }   // geste vertical : défilement ou fermeture, pas pour nous
-      dx=ax; box.style.transform=`translateX(${sheetStep(dx<0?1:-1)?dx:dx*.22}px)`; });
+      const dt=e.timeStamp-lt; if(dt>0){ vx=vx*.5+((e.clientX-lx)/dt)*.5; lx=e.clientX; lt=e.timeStamp; }   // vitesse lissée (px/ms)
+      dx=ax; const dir=dx<0?1:-1, n=sheetStep(dir), sx=n?dx:dx*.22;
+      if(dir!==peekDir){ dropPeek(); peekDir=dir; if(n && !REDUCED) peek=sheetPeek(n, sheetSeq); }
+      box.style.transform=`translateX(${sx}px)`; if(peek) peek.style.transform=`translateX(${sx+dir*W}px)`; });
     const end=e=>{ if(x0==null || e.pointerId!==pid) return; x0=null; if(!lock) return;
-      const dir=dx<0?1:-1, quick=Math.abs(dx)>28 && e.timeStamp-t0<260;
-      if(e.type==='pointerup' && (Math.abs(dx)>80 || quick) && sheetGo(dir)) return;
-      box.style.transition='transform .2s ease'; box.style.transform=''; };
+      const dir=dx<0?1:-1, far=Math.abs(dx)>Math.min(150,W*.34),
+        flick=Math.abs(dx)>45 && Math.abs(vx)>.45 && (vx<0)===(dx<0) && e.timeStamp-lt<120;
+      if(e.type==='pointerup' && (far || flick) && sheetStep(dir)){ const pk=peek; peek=null; peekDir=0; if(sheetGo(dir, dx, pk)) return; if(pk) pk.remove(); }
+      const tr=`transform .22s ${NAV_EASE}`; box.style.transition=tr; box.style.transform='';   // pas assez loin : tout revient en place
+      if(peek){ const pk=peek; peek=null; peekDir=0; pk.style.transition=tr; pk.style.transform=`translateX(${dir*W}px)`; setTimeout(()=>pk.remove(),260); } };
     box.addEventListener('pointerup',end); box.addEventListener('pointercancel',end);
+    ON_CLOSE.sheet = () => { dropPeek(); document.querySelectorAll('#sheet .dpane').forEach(d=>d.remove()); };
   }
   const cssEsc = s => (window.CSS&&CSS.escape)?CSS.escape(s):s.replace(/["\\]/g,"\\$&");
 
