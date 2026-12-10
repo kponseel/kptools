@@ -19,11 +19,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur,
   onglets. Chaque titre peut être réaffiché ou changé de liste. « Tout réafficher » ne concerne que l'onglet ouvert.
 - **Titres masqués avant cette version** : sans raison connue, ils sont rangés dans « Pas pour moi » (même effet qu'avant).
   Le bouton « Tout classer en déjà vu » les déplace d'un coup, avec « Annuler ».
-- **Plus de réglage « Confirmer avant de masquer »** ni de case « Ne plus me demander » : le choix de la raison remplace la
-  confirmation. « Pas ce soir » (✕ du Swipe) ne change pas : le titre reste visible ailleurs.
+- **En un appui** : la case « Ne plus me demander : garder ce choix » du choix applique ensuite la même raison sans
+  question. Profil › « Quand je retire un titre » : Demander (défaut), Déjà vu, Pas pour moi. Sans question, la notification
+  propose l'autre raison en plus d'« Annuler », et le bouton de la fiche affiche la raison appliquée.
+- Le réglage « Confirmer avant de masquer » disparaît (remplacé par le précédent ; l'ancien choix « ne plus me demander »
+  n'est pas repris, faute de savoir quelle raison appliquer). « Pas ce soir » (✕ du Swipe) ne change pas.
 - **Données** : `orq_p_<id>_hide` garde tous les titres retirés ; `orq_p_<id>_seen` liste ceux marqués « déjà vu ». Sauvegarde
-  et transfert : champ `d` en plus (facultatif) ; un code d'avant reste valable, et une version plus ancienne qui lit un code
+  et transfert : champs `d` et `s.r` (réglage en un appui) en plus, facultatifs ; un code d'avant reste valable, et une version plus ancienne qui lit un code
   récent retrouve tous les titres retirés. Fusion : un titre retiré des deux côtés garde la raison du profil de l'appareil.
+- **Bienvenue, thème** : l'écran d'un nouveau profil gagne une 3e étape, « 🎨 Ton thème » (Violet, Noir & or, Rose). Le
+  thème est appliqué dès qu'on le touche : l'écran sert d'aperçu. « Je regarde de tout » passe aussi par cette étape.
 
 ## 3.11.1 — 10 décembre 2026
 Retours sur la navigation entre fiches.
