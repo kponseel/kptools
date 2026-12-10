@@ -8,6 +8,31 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.12.0 — 10 décembre 2026
+« Masquer » devient « Déjà vu » ou « Pas pour moi ».
+- **Deux raisons de retirer un titre** : le bouton 👎 « Masquer » (fiche, affiche du carrousel, 🚫 du Swipe) devient
+  👁️ « Déjà vu… » et ouvre un choix : **« 👁️ Déjà vu »** ou **« 🚫 Pas pour moi »**. Dans les deux cas le titre disparaît de
+  l'Accueil, de Découvrir et du Swipe, et quitte Ma liste s'il y était. La notification garde « Annuler ».
+- **« Pour toi »** : seuls les « pas pour moi » comptent contre un genre, une langue ou une époque. Un titre « déjà vu » ne
+  compte ni pour ni contre (avant : tout titre masqué jouait contre son genre, même un film vu et aimé).
+- **Profil** : « Titres masqués » devient deux lignes, « Déjà vus » et « Pas pour moi », qui ouvrent le même panneau à deux
+  onglets. Chaque titre peut être réaffiché ou changé de liste. « Tout réafficher » ne concerne que l'onglet ouvert.
+- **Titres masqués avant cette version** : sans raison connue, ils sont rangés dans « Pas pour moi » (même effet qu'avant).
+  Le bouton « Tout classer en déjà vu » les déplace d'un coup, avec « Annuler ».
+- **En un appui** : la case « Ne plus me demander : garder ce choix » du choix applique ensuite la même raison sans
+  question. Profil › « Quand je retire un titre » : Demander (défaut), Déjà vu, Pas pour moi. Sans question, la notification
+  propose l'autre raison en plus d'« Annuler », et le bouton de la fiche affiche la raison appliquée.
+- Le réglage « Confirmer avant de masquer » disparaît (remplacé par le précédent ; l'ancien choix « ne plus me demander »
+  n'est pas repris, faute de savoir quelle raison appliquer). « Pas ce soir » (✕ du Swipe) ne change pas.
+- **Données** : `orq_p_<id>_hide` garde tous les titres retirés ; `orq_p_<id>_seen` liste ceux marqués « déjà vu ». Sauvegarde
+  et transfert : champs `d` et `s.r` (réglage en un appui) en plus, facultatifs ; un code d'avant reste valable, et une version plus ancienne qui lit un code
+  récent retrouve tous les titres retirés. Fusion : un titre retiré des deux côtés garde la raison du profil de l'appareil.
+- **Bienvenue, thème** : l'écran d'un nouveau profil gagne une 3e étape, « 🎨 Ton thème » (Violet, Noir & or, Rose). Le
+  thème est appliqué dès qu'on le touche : l'écran sert d'aperçu. « Je regarde de tout » passe aussi par cette étape.
+- **Supprimer son profil** : nouvelle ligne « 🗑️ Supprimer ce profil » dans Profil › Mes données, avec confirmation. Avant,
+  la suppression n'existait que par la petite croix de l'écran « Qui regarde ? » (Profil › Changer). Après suppression, on
+  arrive sur « Qui regarde ? » pour choisir un autre profil ou en créer un.
+
 ## 3.11.1 — 10 décembre 2026
 Retours sur la navigation entre fiches.
 - **Passage d'une fiche à l'autre** : les deux fiches glissent ensemble, comme deux pages côte à côte. Pendant le glisser, la
