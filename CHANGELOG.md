@@ -8,6 +8,17 @@ et dans `CHANGELOG` (index.html).
 
 Numérotation : `MAJEUR.MINEUR.CORRECTIF` — nouvelle fonctionnalité = mineur, correctif seul = correctif.
 
+## 3.13.0 — 12 décembre 2026
+Filtres du Swipe plus visibles et plus nombreux.
+- **Bouton « 🎚️ Filtres »** en haut de chacune des 3 questions, et pendant les cartes (à côté du compteur). Avant : un lien
+  discret « Plus de critères », à la 3e question seulement. Le bouton affiche le nombre de filtres actifs. Ouvert depuis les
+  cartes, le panneau refait le paquet avec les nouveaux filtres en revenant.
+- **Note minimale** : ★ 6+, ★ 6,5+ (nouveau), ★ 7+, ★ 7,5+, ★ 8+. Le cran 6,5 vaut aussi dans Découvrir.
+- **Titres connus** (nouveau) : au moins 1 000, 10 000 ou 100 000 avis (le plus grand de TMDB et IMDb).
+- **Ordre des cartes** (nouveau) : au hasard (défaut), mieux notés d'abord, plus récents d'abord.
+- Ces choix sont gardés avec « Comme la dernière fois » et dans la sauvegarde (champs `v` et `o`, facultatifs). « Élargir »
+  sait aussi proposer « sans minimum d'avis ».
+
 ## 3.12.0 — 10 décembre 2026
 « Masquer » devient « Déjà vu » ou « Pas pour moi ».
 - **Deux raisons de retirer un titre** : le bouton 👎 « Masquer » (fiche, affiche du carrousel, 🚫 du Swipe) devient
